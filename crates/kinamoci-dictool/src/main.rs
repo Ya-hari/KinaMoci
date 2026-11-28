@@ -4,7 +4,7 @@ fn main() {
     // `env!` はコンパイル時に環境変数を文字列として埋め込むマクロ。
     // CARGO_PKG_VERSION は Cargo が自動で設定する(Cargo.toml の version)
     println!(
-        "mochi-dictool {}(まだ何もできません)",
+        "kinamoci-dictool {}(まだ何もできません)",
         env!("CARGO_PKG_VERSION")
     );
 }

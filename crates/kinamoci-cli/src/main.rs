@@ -1,10 +1,10 @@
-//! Mochi の CLI。
+//! KinaMoci の CLI。
 //!
 //! ```text
-//! mochi romaji kyouha konnnichiha     # 引数を変換
-//! echo kyouha | mochi romaji          # 標準入力から1行ずつ変換
-//! mochi romaji --chunks gakkou        # ローマ字とかなの対応も表示
-//! mochi romaji --live kyouha          # 1文字ずつ入力したときの表示を順に表示
+//! kinamoci romaji kyouha konnnichiha     # 引数を変換
+//! echo kyouha | kinamoci romaji          # 標準入力から1行ずつ変換
+//! kinamoci romaji --chunks gakkou        # ローマ字とかなの対応も表示
+//! kinamoci romaji --live kyouha          # 1文字ずつ入力したときの表示を順に表示
 //! ```
 
 use std::error::Error;
@@ -13,13 +13,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use clap::{Args, Parser, Subcommand};
-use mochi_core::romaji::{Composer, RomajiTable};
+use kinamoci_core::romaji::{Composer, RomajiTable};
 
 // clap の derive 機能を使うと、構造体の定義からコマンドライン引数の解析処理が自動で作られる。
 // `///` のドキュメントコメントは、そのまま `--help` の説明文になる
-/// Mochi(自作の日本語入力)をターミナルで試す
+/// KinaMoci(自作の日本語入力)をターミナルで試す
 #[derive(Parser)]
-#[command(name = "mochi", version)]
+#[command(name = "kinamoci", version)]
 struct Cli {
     #[command(subcommand)]
     command: Command,

@@ -1,20 +1,20 @@
 [package]
-name = "mochi-cli"
-description = "Mochi をターミナルで試す CLI"
+name = "kinamoci-cli"
+description = "KinaMoci をターミナルで試す CLI"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-# 実行ファイル名はクレート名(mochi-cli)ではなく `mochi` にする
+# 実行ファイル名はクレート名(kinamoci-cli)ではなく `kinamoci` にする
 [[bin]]
-name = "mochi"
+name = "kinamoci"
 path = "src/main.rs"
 
 [dependencies]
 clap = { version = "4.5", features = ["derive"] }
-mochi-core.workspace = true
+kinamoci-core.workspace = true
 
 [lints]
 workspace = true

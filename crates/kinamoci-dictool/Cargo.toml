@@ -1,6 +1,6 @@
 [package]
-name = "mochi-dict"
-description = "Mochi の辞書形式(読み書き・トライ)"
+name = "kinamoci-dictool"
+description = "元データ(Mozc・SudachiDict など)から KinaMoci の辞書を作るツール"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,6 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+kinamoci-dict.workspace = true
 
 [lints]
 workspace = true

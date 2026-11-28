@@ -1,4 +1,4 @@
-# Mochi のワークスペース全体の設定。
+# KinaMoci のワークスペース全体の設定。
 # 「ワークスペース」= 複数のクレートをまとめて1つのリポジトリで管理する仕組み。
 # ここに書いた設定は、各クレートの Cargo.toml から `xxx.workspace = true` で引き継げる。
 [workspace]
@@ -14,10 +14,10 @@ license = "MIT"
 publish = false
 
 # クレート同士の依存はここでまとめて宣言しておき、各クレートでは
-# `mochi-dict.workspace = true` のように書くだけにする
+# `kinamoci-dict.workspace = true` のように書くだけにする
 [workspace.dependencies]
-mochi-dict = { path = "crates/mochi-dict" }
-mochi-core = { path = "crates/mochi-core" }
+kinamoci-dict = { path = "crates/kinamoci-dict" }
+kinamoci-core = { path = "crates/kinamoci-core" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
