@@ -4,10 +4,10 @@
 # 辞書の元データ・ダンプ・作業用ファイル(取得スクリプトで用意する。リポジトリには入れない)
 /work/
 
-# 生成した辞書(.mdic / .mcon)
+# 生成した辞書(.kmdic / .kmcon)
 /build/
-*.mdic
-*.mcon
+*.kmdic
+*.kmcon
 
 # エディタ・OS
 .vscode/
