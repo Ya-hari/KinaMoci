@@ -1,0 +1,333 @@
+# Mochi の組み込みローマ字表
+#
+# 形式: 入力<TAB>出力[<TAB>残り]
+# - 入力をすべて打つと「出力」が確定し、「残り」が次の入力の頭として残る
+#   例: 「kk」→「っ」で「k」が残るので、続けて「a」を打つと「か」になる(kka → っか)
+# - 「残り」は「入力」の末尾と一致し、入力より短くなければならない
+# - 「#」で始まる行はコメント、空行は無視する
+# - 表にない文字(数字・大文字など)は、そのまま出力される
+# - 「n」は単独で「ん」になるが、続く文字で「な」「にゃ」などになりうるので、
+#   次の文字が来るまで(または確定するまで)保留される
+
+# 母音
+a	あ
+i	い
+u	う
+e	え
+o	お
+
+# か行
+ka	か
+ki	き
+ku	く
+ke	け
+ko	こ
+kya	きゃ
+kyi	きぃ
+kyu	きゅ
+kye	きぇ
+kyo	きょ
+kwa	くぁ
+
+# さ行
+sa	さ
+si	し
+shi	し
+su	す
+se	せ
+so	そ
+sya	しゃ
+syi	しぃ
+syu	しゅ
+sye	しぇ
+syo	しょ
+sha	しゃ
+shu	しゅ
+she	しぇ
+sho	しょ
+
+# た行
+ta	た
+ti	ち
+chi	ち
+tu	つ
+tsu	つ
+te	て
+to	と
+tya	ちゃ
+tyi	ちぃ
+tyu	ちゅ
+tye	ちぇ
+tyo	ちょ
+cha	ちゃ
+chu	ちゅ
+che	ちぇ
+cho	ちょ
+tsa	つぁ
+tsi	つぃ
+tse	つぇ
+tso	つぉ
+tha	てゃ
+thi	てぃ
+thu	てゅ
+the	てぇ
+tho	てょ
+twu	とぅ
+
+# な行
+na	な
+ni	に
+nu	ぬ
+ne	ね
+no	の
+nya	にゃ
+nyi	にぃ
+nyu	にゅ
+nye	にぇ
+nyo	にょ
+
+# は行
+ha	は
+hi	ひ
+hu	ふ
+fu	ふ
+he	へ
+ho	ほ
+hya	ひゃ
+hyi	ひぃ
+hyu	ひゅ
+hye	ひぇ
+hyo	ひょ
+fa	ふぁ
+fi	ふぃ
+fe	ふぇ
+fo	ふぉ
+fya	ふゃ
+fyu	ふゅ
+fyo	ふょ
+
+# ま行
+ma	ま
+mi	み
+mu	む
+me	め
+mo	も
+mya	みゃ
+myi	みぃ
+myu	みゅ
+mye	みぇ
+myo	みょ
+
+# や行
+ya	や
+yi	い
+yu	ゆ
+ye	いぇ
+yo	よ
+
+# ら行
+ra	ら
+ri	り
+ru	る
+re	れ
+ro	ろ
+rya	りゃ
+ryi	りぃ
+ryu	りゅ
+rye	りぇ
+ryo	りょ
+
+# わ行
+wa	わ
+wi	うぃ
+wu	う
+we	うぇ
+wo	を
+wha	うぁ
+whi	うぃ
+whu	う
+whe	うぇ
+who	うぉ
+wyi	ゐ
+wye	ゑ
+
+# ん
+n	ん
+nn	ん
+n'	ん
+xn	ん
+
+# が行
+ga	が
+gi	ぎ
+gu	ぐ
+ge	げ
+go	ご
+gya	ぎゃ
+gyi	ぎぃ
+gyu	ぎゅ
+gye	ぎぇ
+gyo	ぎょ
+gwa	ぐぁ
+
+# ざ行
+za	ざ
+zi	じ
+ji	じ
+zu	ず
+ze	ぜ
+zo	ぞ
+zya	じゃ
+zyi	じぃ
+zyu	じゅ
+zye	じぇ
+zyo	じょ
+ja	じゃ
+ju	じゅ
+je	じぇ
+jo	じょ
+jya	じゃ
+jyi	じぃ
+jyu	じゅ
+jye	じぇ
+jyo	じょ
+
+# だ行
+da	だ
+di	ぢ
+du	づ
+de	で
+do	ど
+dya	ぢゃ
+dyi	ぢぃ
+dyu	ぢゅ
+dye	ぢぇ
+dyo	ぢょ
+dha	でゃ
+dhi	でぃ
+dhu	でゅ
+dhe	でぇ
+dho	でょ
+dwu	どぅ
+
+# ば行・ぱ行
+ba	ば
+bi	び
+bu	ぶ
+be	べ
+bo	ぼ
+bya	びゃ
+byi	びぃ
+byu	びゅ
+bye	びぇ
+byo	びょ
+pa	ぱ
+pi	ぴ
+pu	ぷ
+pe	ぺ
+po	ぽ
+pya	ぴゃ
+pyi	ぴぃ
+pyu	ぴゅ
+pye	ぴぇ
+pyo	ぴょ
+
+# ゔ
+va	ゔぁ
+vi	ゔぃ
+vu	ゔ
+ve	ゔぇ
+vo	ゔぉ
+vya	ゔゃ
+vyu	ゔゅ
+vyo	ゔょ
+
+# c・q(か行・ち・くぁ などの別の書き方)
+ca	か
+ci	し
+cu	く
+ce	せ
+co	こ
+cya	ちゃ
+cyi	ちぃ
+cyu	ちゅ
+cye	ちぇ
+cyo	ちょ
+qa	くぁ
+qi	くぃ
+qu	く
+qe	くぇ
+qo	くぉ
+qwa	くぁ
+
+# 小さい文字(x と l のどちらでも打てる)
+xa	ぁ
+xi	ぃ
+xu	ぅ
+xe	ぇ
+xo	ぉ
+la	ぁ
+li	ぃ
+lu	ぅ
+le	ぇ
+lo	ぉ
+xya	ゃ
+xyu	ゅ
+xyo	ょ
+lya	ゃ
+lyu	ゅ
+lyo	ょ
+xtu	っ
+ltu	っ
+xtsu	っ
+ltsu	っ
+xwa	ゎ
+lwa	ゎ
+xka	ヵ
+lka	ヵ
+xke	ヶ
+lke	ヶ
+
+# 促音(同じ子音を2つ続けると「っ」になり、子音が1つ残る)
+kk	っ	k
+ss	っ	s
+tt	っ	t
+hh	っ	h
+mm	っ	m
+yy	っ	y
+rr	っ	r
+ww	っ	w
+gg	っ	g
+zz	っ	z
+jj	っ	j
+dd	っ	d
+bb	っ	b
+pp	っ	p
+vv	っ	v
+cc	っ	c
+qq	っ	q
+ff	っ	f
+tch	っ	ch
+
+# 記号
+-	ー
+,	、
+.	。
+[	「
+]	」
+~	〜
+/	・
+?	？
+!	！
+
+# z + 記号・hjkl
+z-	〜
+z.	…
+z,	‥
+z/	・
+z[	『
+z]	』
+zh	←
+zj	↓
+zk	↑
+zl	→

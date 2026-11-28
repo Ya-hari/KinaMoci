@@ -13,6 +13,7 @@ name = "mochi"
 path = "src/main.rs"
 
 [dependencies]
+clap = { version = "4.5", features = ["derive"] }
 mochi-core.workspace = true
 
 [lints]
