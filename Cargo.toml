@@ -1,0 +1,27 @@
+# Mochi のワークスペース全体の設定。
+# 「ワークスペース」= 複数のクレートをまとめて1つのリポジトリで管理する仕組み。
+# ここに書いた設定は、各クレートの Cargo.toml から `xxx.workspace = true` で引き継げる。
+[workspace]
+members = ["crates/*"]
+# edition 2024 の依存解決方式。仮想ワークスペース(ルートにパッケージがない形)では明示が必要
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT"
+publish = false
+
+# クレート同士の依存はここでまとめて宣言しておき、各クレートでは
+# `mochi-dict.workspace = true` のように書くだけにする
+[workspace.dependencies]
+mochi-dict = { path = "crates/mochi-dict" }
+mochi-core = { path = "crates/mochi-core" }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+# unsafe ブロックには必ず「なぜ安全か」の SAFETY コメントを付ける方針(clippy 側で検査)
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"

@@ -1,0 +1,13 @@
+[package]
+name = "mochi-dict"
+description = "Mochi の辞書形式(読み書き・トライ)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true

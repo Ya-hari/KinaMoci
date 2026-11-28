@@ -1,0 +1,16 @@
+# Rust のビルド結果
+/target/
+
+# 辞書の元データ・ダンプ・作業用ファイル(取得スクリプトで用意する。リポジトリには入れない)
+/work/
+
+# 生成した辞書(.mdic / .mcon)
+/build/
+*.mdic
+*.mcon
+
+# エディタ・OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
