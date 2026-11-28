@@ -1,6 +1,6 @@
 [package]
-name = "mochi-dictool"
-description = "元データ(Mozc・SudachiDict など)から Mochi の辞書を作るツール"
+name = "kinamoci-eval"
+description = "KinaMoci の変換の正解率を測る評価ツール"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-mochi-dict.workspace = true
+kinamoci-core.workspace = true
 
 [lints]
 workspace = true

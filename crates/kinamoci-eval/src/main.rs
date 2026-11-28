@@ -2,7 +2,7 @@
 
 fn main() {
     println!(
-        "mochi-eval {}(まだ何もできません)",
+        "kinamoci-eval {}(まだ何もできません)",
         env!("CARGO_PKG_VERSION")
     );
 }

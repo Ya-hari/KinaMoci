@@ -1,18 +1,26 @@
-# Mochi
+# KinaMoci
 
-Rust で一から書いている日本語入力(IME)です。変換エンジンも自作で、Mozc のフォークではありません。
+KinaMoci-IME(きなもち)は、Rust で一から書いている日本語入力(IME)です。変換エンジンも自作で、Mozc のフォークではありません。
 
 いまはフェーズ1(エンジン単体)の開発中です。OS への組み込みはまだありません。
+
+## 名前
+
+| 表記 | 使う場面 |
+|---|---|
+| **KinaMoci** | 固有名詞として呼ぶとき(文章の中、リポジトリ名など)。読みは「きなもち」 |
+| **KinaMoci-IME** | 何のソフトかを示したいとき(説明文、OS の入力方式の一覧に出す名前など) |
+| `kinamoci` | コードやコマンドの中(クレート名 `kinamoci-*`、実行ファイル名 `kinamoci`) |
 
 ## 構成
 
 | クレート | 役割 |
 |---|---|
-| [`mochi-dict`](crates/mochi-dict) | 辞書形式の読み書き、ダブル配列トライ |
-| [`mochi-core`](crates/mochi-core) | ローマ字変換、ラティス、ビタビ探索、N-best、公開 API |
-| [`mochi-dictool`](crates/mochi-dictool) | 元データ(Mozc・SudachiDict など)から辞書を作るツール |
-| [`mochi-cli`](crates/mochi-cli) | ターミナルで試す CLI(`mochi` コマンド) |
-| [`mochi-eval`](crates/mochi-eval) | 変換の正解率を測る評価ツール |
+| [`kinamoci-dict`](crates/kinamoci-dict) | 辞書形式の読み書き、ダブル配列トライ |
+| [`kinamoci-core`](crates/kinamoci-core) | ローマ字変換、ラティス、ビタビ探索、N-best、公開 API |
+| [`kinamoci-dictool`](crates/kinamoci-dictool) | 元データ(Mozc・SudachiDict など)から辞書を作るツール |
+| [`kinamoci-cli`](crates/kinamoci-cli) | ターミナルで試す CLI(`kinamoci` コマンド) |
+| [`kinamoci-eval`](crates/kinamoci-eval) | 変換の正解率を測る評価ツール |
 
 `data/` には、リポジトリに入れる小さいデータ(ローマ字表、品詞の対応表、テスト用の辞書、評価用のテストセット)を置きます。
 辞書の元データや生成した辞書は大きいのでリポジトリに入れず、`work/` と `build/` に置きます(どちらも `.gitignore` で除外)。

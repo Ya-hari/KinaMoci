@@ -111,36 +111,36 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a6cb138bb79a146c1bd460005623e142ef0181e3d0219cb493e02f7d08a35695"
 
 [[package]]
-name = "mochi-cli"
+name = "kinamoci-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
- "mochi-core",
+ "kinamoci-core",
 ]
 
 [[package]]
-name = "mochi-core"
+name = "kinamoci-core"
 version = "0.1.0"
 dependencies = [
- "mochi-dict",
+ "kinamoci-dict",
 ]
 
 [[package]]
-name = "mochi-dict"
+name = "kinamoci-dict"
 version = "0.1.0"
 
 [[package]]
-name = "mochi-dictool"
+name = "kinamoci-dictool"
 version = "0.1.0"
 dependencies = [
- "mochi-dict",
+ "kinamoci-dict",
 ]
 
 [[package]]
-name = "mochi-eval"
+name = "kinamoci-eval"
 version = "0.1.0"
 dependencies = [
- "mochi-core",
+ "kinamoci-core",
 ]
 
 [[package]]
