@@ -1,0 +1,4 @@
+# Windows でも改行を LF にそろえる(TSV やスクリプトが CRLF になると読み違いの原因になる)
+* text=auto eol=lf
+*.tsv text eol=lf
+*.sh text eol=lf
