@@ -42,3 +42,18 @@ notices = ["LICENSE-2.0.txt", "LEGAL"]
 #   日本郵便の郵便番号データ・日本全国駅名一覧などへの謝辞と参照の URL がある
 # - Apache-2.0 の条件どおり、LICENSE-2.0.txt と LEGAL(NOTICE に当たる)を辞書パックの META に入れて同梱する
 # - 取り込むのは名詞だけで、表記・読み・品詞を使い、コストは Mozc に合わせて決め直す(改変にあたる)
+
+[sources.wikipedia-ja]
+name = "Wikipedia 日本語版(CirrusSearch のダンプ、content)"
+homepage = "https://dumps.wikimedia.org/other/cirrussearch/"
+revision = "20251229"  # ダンプの日付。CirrusSearch のダンプは、この版のあと配布が止まっている
+license = "CC-BY-SA-4.0"
+attribution = """
+Wikipedia 日本語版の執筆者(https://ja.wikipedia.org/)
+Text is available under the Creative Commons Attribution-ShareAlike 4.0 License."""
+notices = []
+# ライセンスの確認メモ(2026-11-29)
+# - Wikipedia の文章は CC BY-SA 4.0(GFDL とのデュアルライセンス)
+# - ここから作るもの(区切り直したコーパス・n-gram・評価セット)は CC BY-SA として扱う。
+#   base とは別のパックにしてライセンスを分け、コーパスと評価セットはリポジトリに入れない
+# - 文を取り出すツールとスクリプト自体は MIT

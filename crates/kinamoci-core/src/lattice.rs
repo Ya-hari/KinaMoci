@@ -64,6 +64,20 @@ impl Lattice {
     /// どの位置にも、辞書にない場合に備えて1文字の語([`Origin::Unknown`])を必ず置く。
     /// こうしておくと、どんな読みでも文の始めから終わりまでの並び方が少なくとも1つある。
     pub fn build(reading: &str, dictionaries: &[Dictionary], unknown: UnknownWord) -> Lattice {
+        Lattice::build_filtered(reading, dictionaries, unknown, &|_| true)
+    }
+
+    /// 表記が `keep` に合う辞書の語だけを置いて、ラティスを作る。1文字の語は `keep` に関係なく必ず置く。
+    ///
+    /// 強制アラインメントでは、文の表記に含まれない語は使えないので、先に除いておくと速くなる
+    /// (語の表記の文字列を作る前に除けるため)。
+    // `&dyn Fn(&str) -> bool` は「&str を受け取って bool を返す関数なら何でも」の意味
+    pub fn build_filtered(
+        reading: &str,
+        dictionaries: &[Dictionary],
+        unknown: UnknownWord,
+        keep: &dyn Fn(&str) -> bool,
+    ) -> Lattice {
         let chars: Vec<char> = reading.chars().collect();
         // 文字ごとの符号。辞書の読みに使えない文字(漢字など)は None
         let codes: Vec<Option<u8>> = chars.iter().map(|&c| kana::code_of(c)).collect();
@@ -77,7 +91,7 @@ impl Lattice {
 
         for start in 0..lattice.chars.len() {
             for (index, dict) in dictionaries.iter().enumerate() {
-                lattice.add_words_from(start, &codes, index, dict);
+                lattice.add_words_from(start, &codes, index, dict, keep);
             }
             lattice.push(Node {
                 start,
@@ -100,6 +114,7 @@ impl Lattice {
         codes: &[Option<u8>],
         index: usize,
         dict: &Dictionary,
+        keep: &dyn Fn(&str) -> bool,
     ) {
         let trie = dict.trie();
         let mut node = trie.root();
@@ -116,6 +131,9 @@ impl Lattice {
             };
             let end = start + offset + 1;
             for entry in dict.entries(group) {
+                if !keep(entry.surface) {
+                    continue;
+                }
                 self.push(Node {
                     start,
                     end,
@@ -158,6 +176,12 @@ impl Lattice {
     /// すべての節点。
     pub fn nodes(&self) -> &[Node] {
         &self.nodes
+    }
+
+    /// 節点を足す(強制アラインメントで、辞書にない語の代わりの節点を置くのに使う)。
+    pub(crate) fn add_node(&mut self, node: Node) -> usize {
+        self.push(node);
+        self.nodes.len() - 1
     }
 
     /// すべての節点(書き換え用。ペナルティを足すのに使う)。

@@ -1,0 +1,157 @@
+//! コーパス(Wikipedia など)から、KinaMoci の語の単位に区切り直した文を作るツール。
+//!
+//! ```text
+//! kinamoci-corpus extract jawiki-…-cirrussearch-content.json.gz --out-dir work/corpus/sentences
+//! cut -f3 sentences-00.tsv | sudachi -a -m C --split-sentences no \
+//!   | kinamoci-corpus realign --sentences sentences-00.tsv -o aligned-00.tsv.gz --oov oov-00.tsv
+//! kinamoci-corpus make-eval work/corpus/aligned/aligned-*.tsv.gz -o work/corpus/eval/wiki.tsv
+//! ```
+//!
+//! まとめて動かすときは `scripts/corpus/wiki.sh` を使う。重い処理なので、Linux の VM で動かす想定。
+//! **Wikipedia から作ったものは CC BY-SA になる。出力は `work/` に置き、リポジトリには入れない。**
+
+mod eval_set;
+mod extract;
+mod realign;
+mod record;
+mod sudachi;
+
+use std::error::Error;
+use std::path::PathBuf;
+
+use clap::{Parser, Subcommand};
+use kinamoci_core::Converter;
+use kinamoci_dict::{Connection, Dictionary};
+
+/// コーパスから、KinaMoci の語の単位に区切り直した文を作る
+#[derive(Parser)]
+#[command(name = "kinamoci-corpus", version)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Wikipedia の CirrusSearch のダンプから文を取り出す
+    Extract {
+        /// `*-cirrussearch-content.json.gz`
+        dump: PathBuf,
+        /// 出力するディレクトリ(sentences-NN.tsv を書く)
+        #[arg(long)]
+        out_dir: PathBuf,
+        /// 出力を何個のファイルに分けるか
+        #[arg(long, default_value_t = extract::Options::default().shards)]
+        shards: usize,
+        /// 記事の ID がこの数で割り切れる記事を、評価用に取り置く
+        #[arg(long, default_value_t = extract::Options::default().held_out_modulo)]
+        held_out_modulo: u64,
+    },
+    /// 文と、それを Sudachi に通した出力(標準入力)から、KinaMoci の語の単位に区切り直す
+    Realign {
+        /// extract で作った文のファイル
+        #[arg(long)]
+        sentences: PathBuf,
+        /// 出力(gzip)
+        #[arg(short, long)]
+        output: PathBuf,
+        /// 辞書になかった語の一覧を書くファイル
+        #[arg(long)]
+        oov: Option<PathBuf>,
+        /// 辞書(.kmdic)。何度でも指定できる
+        #[arg(long = "dict", default_values = ["build/base-mozc.kmdic", "build/sudachi.kmdic"])]
+        dictionaries: Vec<PathBuf>,
+        /// 連接表(.kmcon)
+        #[arg(long, default_value = "build/mozc.kmcon")]
+        connection: PathBuf,
+    },
+    /// 取り置いた記事の文から、評価用のテストセットを作る
+    MakeEval {
+        /// realign の出力(gzip)
+        inputs: Vec<PathBuf>,
+        /// 出力(work/ の下に置くこと)
+        #[arg(short, long)]
+        output: PathBuf,
+        /// 文の数
+        #[arg(long, default_value_t = eval_set::Options::default().count)]
+        count: usize,
+    },
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
+    match Cli::parse().command {
+        Command::Extract {
+            dump,
+            out_dir,
+            shards,
+            held_out_modulo,
+        } => {
+            let options = extract::Options {
+                shards,
+                held_out_modulo,
+                ..extract::Options::default()
+            };
+            let start = std::time::Instant::now();
+            let r = extract::extract(&dump, &out_dir, options)?;
+            println!("記事               {}", r.pages);
+            println!(
+                "書いた文           {}(うち取り置き {})",
+                r.sentences, r.held_out
+            );
+            println!("長さが範囲の外     {}", r.too_short_or_long);
+            println!("ひらがながない     {}", r.no_hiragana);
+            println!("表などの残り       {}", r.markup);
+            println!("{:.0} 秒", start.elapsed().as_secs_f64());
+        }
+        Command::Realign {
+            sentences,
+            output,
+            oov,
+            dictionaries,
+            connection,
+        } => {
+            let mut dicts = Vec::new();
+            for path in &dictionaries {
+                dicts.push(
+                    Dictionary::open(path)
+                        .map_err(|e| format!("{} を開けません: {e}", path.display()))?,
+                );
+            }
+            let conn = Connection::open(&connection)
+                .map_err(|e| format!("{} を開けません: {e}", connection.display()))?;
+            let converter = Converter::new(dicts, conn)?;
+            let start = std::time::Instant::now();
+            let stdin = std::io::stdin().lock();
+            let r = realign::realign(&sentences, stdin, &converter, &output, oov.as_deref())?;
+            println!("文                 {}", r.sentences);
+            println!(
+                "書いた文           {}(すべて辞書の語 {})",
+                r.written, r.all_known
+            );
+            println!("空白を除いた文     {}", r.spaces_removed);
+            println!("読みが使えない文   {}", r.rejected_reading);
+            println!(
+                "語                 {}(辞書になかった語 {})",
+                r.words, r.unknown_words
+            );
+            println!("{:.0} 秒", start.elapsed().as_secs_f64());
+        }
+        Command::MakeEval {
+            inputs,
+            output,
+            count,
+        } => {
+            let options = eval_set::Options {
+                count,
+                ..eval_set::Options::default()
+            };
+            let usable = eval_set::make_eval(&inputs, &output, options)?;
+            println!(
+                "使える文 {usable} から {} 文を選び、{} に書きました",
+                usable.min(count),
+                output.display()
+            );
+        }
+    }
+    Ok(())
+}

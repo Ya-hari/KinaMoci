@@ -4,7 +4,8 @@
 //! - ラティスの構築([`lattice`])とビタビ探索([`converter`]、PR4)
 //! - N-best([`nbest`]、PR5)
 //! - 不自然な候補を出にくくするペナルティ([`penalty`])
-//! - 入力中の状態を持つ `Session` と差分更新(PR9)
+//! - 表記と読みがわかっている文を、KinaMoci の語の単位に区切り直す強制アラインメント([`align`]。コーパス用)
+//! - 入力中の状態を持つ `Session` と差分更新
 //!
 //! OS への組み込み(TSF・fcitx5・macOS)はこのクレートの外で行う。
 //!
@@ -23,6 +24,7 @@
 //! ```
 
 // `pub mod romaji;` で、同じフォルダの romaji.rs をこのクレートのモジュールとして公開する
+pub mod align;
 pub mod converter;
 pub mod lattice;
 pub mod nbest;
