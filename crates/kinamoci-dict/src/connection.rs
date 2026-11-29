@@ -71,6 +71,72 @@ impl ConnectionBuilder {
         }
     }
 
+    /// 手書き用のテキスト形式から連接表を作る(テスト用の小さな表のため)。
+    ///
+    /// 1行に1つ、タブ区切りで書く。空の行と `#` で始まる行は読み飛ばす。
+    ///
+    /// ```text
+    /// pos      0  BOS/EOS,*,*,*,*,*,*   品詞の名前(ID は 0 から順に)
+    /// default  4000                     書いていない組のコスト
+    /// cost     1-4  7  100              前の語の右 ID・次の語の左 ID・コスト
+    /// ```
+    ///
+    /// `cost` の ID は `1-4`(範囲)や `1,3`(並べる)でも書ける。同じ組を2回書いたら、後の行が勝つ。
+    /// 品詞体系の ID は、品詞の名前から [`pos_system_id`] で作る。
+    pub fn from_text(text: &str) -> Result<ConnectionBuilder, DictError> {
+        let mut names = Vec::new();
+        let mut default = 0;
+        // (行番号, 右 ID の一覧, 左 ID の一覧, コスト)。品詞の数がわかってから表に入れる
+        let mut costs = Vec::new();
+
+        for (index, line) in text.lines().enumerate() {
+            let line_no = index + 1;
+            let bad = |what: &str| DictError::format(format!("{line_no} 行目: {what}"));
+            if line.trim().is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let fields: Vec<&str> = line.split('\t').collect();
+            // スライスのパターンで、列の数と中身を同時に調べる
+            match fields.as_slice() {
+                ["pos", id, name] => {
+                    if id.parse::<usize>().ok() != Some(names.len()) {
+                        return Err(bad("pos の ID が 0 から順に並んでいません"));
+                    }
+                    names.push(name.to_string());
+                }
+                ["default", cost] => {
+                    default = cost
+                        .parse()
+                        .map_err(|_| bad("コストが i16 ではありません"))?;
+                }
+                ["cost", right, left, cost] => {
+                    let right = parse_ids(right).ok_or_else(|| bad("右 ID が読めません"))?;
+                    let left = parse_ids(left).ok_or_else(|| bad("左 ID が読めません"))?;
+                    let cost: i16 = cost
+                        .parse()
+                        .map_err(|_| bad("コストが i16 ではありません"))?;
+                    costs.push((line_no, right, left, cost));
+                }
+                _ => return Err(bad("pos・default・cost のどれかの形で書いてください")),
+            }
+        }
+
+        let size = names.len();
+        let mut builder = ConnectionBuilder::new(size, size, pos_system_id(&names));
+        builder.costs.fill(default);
+        for (line_no, rights, lefts, cost) in costs {
+            for &right in &rights {
+                for &left in &lefts {
+                    builder
+                        .set(right, left, cost)
+                        .map_err(|e| DictError::format(format!("{line_no} 行目: {e}")))?;
+                }
+            }
+        }
+        builder.set_pos_names(names);
+        Ok(builder)
+    }
+
     /// 前の語の右文脈 ID `right_id` と、次の語の左文脈 ID `left_id` の組のコストを決める。
     pub fn set(&mut self, right_id: usize, left_id: usize, cost: i16) -> Result<(), DictError> {
         if right_id >= self.rows || left_id >= self.cols {
@@ -123,6 +189,25 @@ impl ConnectionBuilder {
     pub fn write_to(&self, path: &Path) -> Result<(), DictError> {
         write_atomically(path, &self.build()?)
     }
+}
+
+/// `1-4,7` のような ID の書き方を、ID の一覧にする。読めなければ `None`。
+fn parse_ids(text: &str) -> Option<Vec<usize>> {
+    let mut ids = Vec::new();
+    for part in text.split(',') {
+        match part.split_once('-') {
+            Some((from, to)) => {
+                let (from, to): (usize, usize) = (from.parse().ok()?, to.parse().ok()?);
+                if from > to {
+                    return None;
+                }
+                // `a..=b` は b を含む範囲
+                ids.extend(from..=to);
+            }
+            None => ids.push(part.parse().ok()?),
+        }
+    }
+    Some(ids)
 }
 
 /// 読み込んだ連接表。
@@ -292,6 +377,44 @@ mod tests {
         let b = pos_system_id(&["a".to_string(), "bc".to_string()]);
         assert_ne!(a, b);
         assert_eq!(a, pos_system_id(&["ab".to_string(), "c".to_string()]));
+    }
+
+    #[test]
+    fn from_text() {
+        let text = "# 注釈\n\
+                    pos\t0\tBOS/EOS\n\
+                    pos\t1\t名詞\n\
+                    pos\t2\t助詞\n\
+                    default\t4000\n\
+                    cost\t0\t1-2\t100\n\
+                    cost\t1\t0,2\t50\n\
+                    cost\t1\t2\t10\n";
+        let conn =
+            Connection::from_bytes(ConnectionBuilder::from_text(text).unwrap().build().unwrap())
+                .unwrap();
+        assert_eq!((conn.rows(), conn.cols()), (3, 3));
+        assert_eq!(conn.cost(0, 0), 4000);
+        assert_eq!(conn.cost(0, 1), 100);
+        assert_eq!(conn.cost(0, 2), 100);
+        assert_eq!(conn.cost(1, 0), 50);
+        // 後の行が勝つ
+        assert_eq!(conn.cost(1, 2), 10);
+        assert_eq!(conn.cost(2, 2), 4000);
+        assert_eq!(conn.pos_name(2), Some("助詞"));
+        let names: Vec<String> = ["BOS/EOS", "名詞", "助詞"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(conn.pos_system_id(), pos_system_id(&names));
+    }
+
+    #[test]
+    fn from_text_rejects_bad_lines() {
+        assert!(ConnectionBuilder::from_text("pos\t1\t名詞\n").is_err());
+        assert!(ConnectionBuilder::from_text("pos\t0\tA\ncost\t0\t1\t5\n").is_err());
+        assert!(ConnectionBuilder::from_text("pos\t0\tA\ncost\t0\t0\tx\n").is_err());
+        assert!(ConnectionBuilder::from_text("pos\t0\tA\ncost\t0-x\t0\t1\n").is_err());
+        assert!(ConnectionBuilder::from_text("what\n").is_err());
     }
 
     #[test]
