@@ -23,3 +23,22 @@ notices = ["LICENSE", "src/data/dictionary_oss/README.txt"]
 #   沖縄辞書(パブリックドメイン)の許諾が書かれている
 # - IPAdic の許諾は、著作権表示と許諾の文面を同梱すれば、改変・再配布してよい
 # - dictionary_oss/README.txt に、語彙は基本的に IPAdic(mecab-ipadic-2.7.0-20070801)と同じとある
+
+[sources.sudachi]
+name = "SudachiDict (core)"
+homepage = "https://github.com/WorksApplications/SudachiDict"
+revision = "20261015"  # sudachidict-raw の日付(small_lex・core_lex、v0 の形式)
+notices_revision = "830bf9e1313f6f75235ba87ee041e144dbcad8c1"  # LEGAL・LICENSE-2.0.txt を取る SudachiDict のコミット(2026-10-15)
+license = "Apache-2.0 AND BSD-3-Clause"
+attribution = """
+Copyright (c) 2017-2023 Works Applications Co., Ltd.
+Copyright (c) 2011-2013, The UniDic Consortium (small_lex.csv contains a part of UniDic)
+Copyright (C) 2015-2019 Toshinori Sato (@overlast) (a part of mecab-unidic-NEologd)"""
+notices = ["LICENSE-2.0.txt", "LEGAL"]
+# ライセンスの確認メモ(2026-11-29)
+# - SudachiDict は Apache-2.0(LICENSE-2.0.txt)
+# - LEGAL に、small_lex.csv が UniDic の一部を含むこと(UniDic は BSD-3-Clause の条文が LEGAL にある)と、
+#   NEologd(Apache-2.0)の一部を含むことが書かれている。NEologd の部分には、はてなキーワード・
+#   日本郵便の郵便番号データ・日本全国駅名一覧などへの謝辞と参照の URL がある
+# - Apache-2.0 の条件どおり、LICENSE-2.0.txt と LEGAL(NOTICE に当たる)を辞書パックの META に入れて同梱する
+# - 取り込むのは名詞だけで、表記・読み・品詞を使い、コストは Mozc に合わせて決め直す(改変にあたる)
