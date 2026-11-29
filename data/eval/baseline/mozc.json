@@ -18,6 +18,11 @@
       }
     }
   ],
+  "penalties": {
+    "mixed_script": 3000,
+    "prefix_at_end": 3000,
+    "symbol": 5000
+  },
   "summary": {
     "cases": 12,
     "top1": 0.8333333333333334,
@@ -25,7 +30,7 @@
     "char_accuracy": 0.9625,
     "mean_rank": 1.7272727272727273,
     "unwanted_cases": 2,
-    "unwanted_hits": 2
+    "unwanted_hits": 0
   },
   "tags": {
     "daily": {
@@ -80,7 +85,7 @@
       "char_accuracy": 1.0,
       "mean_rank": 1.0,
       "unwanted_cases": 1,
-      "unwanted_hits": 1
+      "unwanted_hits": 0
     },
     "symbol": {
       "cases": 1,
@@ -89,7 +94,7 @@
       "char_accuracy": 1.0,
       "mean_rank": 1.0,
       "unwanted_cases": 1,
-      "unwanted_hits": 1
+      "unwanted_hits": 0
     },
     "work": {
       "cases": 1,
@@ -235,9 +240,7 @@
       "unwanted": [
         "アイ上お"
       ],
-      "unwanted_hits": [
-        "アイ上お"
-      ]
+      "unwanted_hits": []
     },
     {
       "file": "data/eval/sample.tsv",
@@ -255,9 +258,7 @@
       "unwanted": [
         "′′"
       ],
-      "unwanted_hits": [
-        "生活習慣′′"
-      ]
+      "unwanted_hits": []
     },
     {
       "file": "data/eval/sample.tsv",
