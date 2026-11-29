@@ -98,5 +98,8 @@ mod tests {
         assert_eq!(mozc.revision.len(), 40);
         assert!(mozc.license.contains("NAIST-2003"));
         assert!(mozc.notices.contains(&"LICENSE".to_string()));
+        let sudachi = file.get("sudachi").unwrap();
+        assert!(sudachi.license.contains("Apache-2.0"));
+        assert!(sudachi.notices.contains(&"LEGAL".to_string()));
     }
 }
