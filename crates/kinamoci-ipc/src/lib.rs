@@ -7,13 +7,16 @@
 //! - [`protocol`] … 要求・応答・エラーの型
 //! - [`framing`] … 4 バイトの長さ + 本文、の読み書き
 //! - [`client`] … 管理用パイプのクライアント(`Read` + `Write` なら、どこでも動く。Windows では `connect()` でパイプにつながる)
-//! - [`pipe`] … パイプの名前
+//! - [`pipe`] … パイプの名前(Windows では、ユーザーの SID を調べる)
+//! - `pipe_stream`(Windows のみ)… 時間切れ付きの、名前付きパイプのクライアント側
 //!
 //! 依存は小さく保つ(`serde`、`serde_json`、Windows でユーザーの SID を調べる `windows`)。
 
 pub mod client;
 pub mod framing;
 pub mod pipe;
+#[cfg(windows)]
+pub mod pipe_stream;
 pub mod protocol;
 pub mod settings;
 pub mod timefmt;

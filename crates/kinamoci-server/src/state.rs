@@ -141,8 +141,8 @@ impl ServerState {
         Status {
             server_version: self.version.clone(),
             uptime_secs: self.started.elapsed().as_secs(),
-            // PR 3 までは、サーバーが動いていれば "running"(エンジンは、まだ載っていない)
-            engine: EngineState::Running,
+            // エンジンは、まだ載っていない(PR 3 で、つなぐ)
+            engine: EngineState::NotConnected,
             dictionaries: Vec::<DictionaryInfo>::new(),
             learned_words: None,
             settings: SettingsStatus {
@@ -193,7 +193,7 @@ mod tests {
         let status = state.status();
         assert_eq!(status.server_version, "1.2.3");
         assert!(status.settings.warnings.is_empty());
-        assert_eq!(status.engine, EngineState::Running);
+        assert_eq!(status.engine, EngineState::NotConnected);
         assert!(status.dictionaries.is_empty());
         assert_eq!(status.learned_words, None);
         assert!(status.settings.loaded_at.ends_with('Z'));

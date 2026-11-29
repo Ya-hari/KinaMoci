@@ -31,12 +31,26 @@ pub struct HelloResult {
 }
 
 /// エンジンの状態。
+///
+/// サーバーに、まだエンジンが載っていない間は `NotConnected`(PR 3 で、エンジンをつなぐまで)。
+/// 知らない値は `Unknown` として読む(新しいサーバーが、値を足しても、古い設定画面が読めなくならないように)。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
 pub enum EngineState {
-    Running,
+    /// エンジンが、まだつながっていない
+    #[serde(rename = "not_connected")]
+    NotConnected,
+    /// エンジン(辞書など)を読み込んでいる
+    #[serde(rename = "loading")]
     Loading,
+    /// 動いている
+    #[serde(rename = "running")]
+    Running,
+    /// 失敗した
+    #[serde(rename = "error")]
     Error,
+    /// このクレートが知らない値
+    #[serde(other)]
+    Unknown,
 }
 
 /// 読み込んでいる辞書。
@@ -298,6 +312,24 @@ mod tests {
         };
         let value = serde_json::to_value(&status).unwrap();
         assert_eq!(value["engine"], "running");
+        // 全部の値の、線の上の名前
+        for (state, name) in [
+            (EngineState::NotConnected, "not_connected"),
+            (EngineState::Loading, "loading"),
+            (EngineState::Running, "running"),
+            (EngineState::Error, "error"),
+        ] {
+            assert_eq!(serde_json::to_value(state).unwrap(), name);
+            assert_eq!(
+                serde_json::from_value::<EngineState>(json!(name)).unwrap(),
+                state
+            );
+        }
+        // 知らない値は、読めなくならずに Unknown
+        assert_eq!(
+            serde_json::from_value::<EngineState>(json!("paused")).unwrap(),
+            EngineState::Unknown
+        );
         assert!(value["learned_words"].is_null());
         assert_eq!(value["settings"]["warnings"], json!([]));
         assert_eq!(serde_json::from_value::<Status>(value).unwrap(), status);

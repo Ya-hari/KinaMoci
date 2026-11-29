@@ -67,7 +67,7 @@ fn full_conversation_over_a_real_named_pipe() {
     assert_eq!(hello.server_version, "0.1.0");
 
     let status = client.get_status().unwrap();
-    assert_eq!(status.engine, EngineState::Running);
+    assert_eq!(status.engine, EngineState::NotConnected);
     assert_eq!(status.settings.path, settings_path.display().to_string());
     assert!(client.get_effective_settings().unwrap().settings == Settings::default());
 

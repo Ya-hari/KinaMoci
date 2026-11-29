@@ -1,7 +1,10 @@
 //! 管理用パイプのクライアント。`Read` + `Write` なら、何の上でも動く(テストでは、メモリの上で動かす)。
 //! Windows では、`ControlClient::connect()` で、ユーザーの管理用パイプにつながる。
 //!
-//! 応答を待つ間は、ブロックする(読み取りに、時間切れはない)。画面を止めたくない設定画面は、別のスレッドで呼ぶこと。
+//! **時間切れ:** `connect()` でつないだクライアントは、読み書き 1 回ごとに、既定で 3 秒の時間切れがある
+//! ([`ControlClient::set_timeout`] で変えられる)。サーバーが返事をしなくても、`ClientError::Timeout` で戻るので、
+//! うっかり画面のスレッドで呼んでも、固まらない(それでも、重い処理は別のスレッドに置くのがよい)。
+//! **時間切れになった接続は、途中まで読んだかもしれないので、使えなくなる。** そのあとの呼び出しは `Disconnected` を返す。つなぎ直すこと。
 
 use std::io::{Read, Write};
 
@@ -18,6 +21,10 @@ use crate::settings::{Loaded, Settings};
 /// 呼び出しの失敗。
 #[derive(Debug)]
 pub enum ClientError {
+    /// 時間内に、サーバーの応答が返らなかった(この接続は、もう使えない。つなぎ直すこと)
+    Timeout,
+    /// 前の呼び出しが失敗して、この接続は、もう使えない。つなぎ直すこと
+    Disconnected,
     Io(std::io::Error),
     Frame(FrameError),
     /// 応答が、約束の形ではない(JSON でない、`id` が違う、など)
@@ -29,6 +36,11 @@ pub enum ClientError {
 impl std::fmt::Display for ClientError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            ClientError::Timeout => write!(f, "サーバーの応答が、時間内に返りませんでした"),
+            ClientError::Disconnected => write!(
+                f,
+                "前の呼び出しが失敗したので、この接続は使えません。つなぎ直してください"
+            ),
             ClientError::Io(e) => write!(f, "{e}"),
             ClientError::Frame(e) => write!(f, "{e}"),
             ClientError::Protocol(m) => write!(f, "応答が読めません: {m}"),
@@ -39,30 +51,64 @@ impl std::fmt::Display for ClientError {
 
 impl std::error::Error for ClientError {}
 
+impl ClientError {
+    /// 時間切れか。
+    pub fn is_timeout(&self) -> bool {
+        matches!(self, ClientError::Timeout)
+    }
+}
+
 impl From<std::io::Error> for ClientError {
     fn from(e: std::io::Error) -> ClientError {
-        ClientError::Io(e)
+        if e.kind() == std::io::ErrorKind::TimedOut {
+            ClientError::Timeout
+        } else {
+            ClientError::Io(e)
+        }
     }
 }
 
 impl From<FrameError> for ClientError {
     fn from(e: FrameError) -> ClientError {
-        ClientError::Frame(e)
+        match e {
+            FrameError::Io(e) => e.into(),
+            other => ClientError::Frame(other),
+        }
     }
 }
 
 pub struct ControlClient<T: Read + Write> {
     stream: T,
     next_id: u64,
+    /// 通信に失敗して、使えなくなったか(サーバーが、エラーを返しただけなら、使える)
+    broken: bool,
 }
 
 impl<T: Read + Write> ControlClient<T> {
     pub fn new(stream: T) -> ControlClient<T> {
-        ControlClient { stream, next_id: 1 }
+        ControlClient {
+            stream,
+            next_id: 1,
+            broken: false,
+        }
     }
 
     /// 要求を送って、応答の `result` を返す。サーバーのエラーは [`ClientError::Server`]。
+    ///
+    /// 通信の失敗(時間切れ・切断・読めない応答)のあとは、この接続は使えない(以後は [`ClientError::Disconnected`])。
     pub fn call(&mut self, request: &Request) -> Result<Value, ClientError> {
+        if self.broken {
+            return Err(ClientError::Disconnected);
+        }
+        let result = self.exchange(request);
+        // サーバーが返したエラーは、接続が壊れたことではない
+        if !matches!(result, Ok(_) | Err(ClientError::Server(_))) {
+            self.broken = true;
+        }
+        result
+    }
+
+    fn exchange(&mut self, request: &Request) -> Result<Value, ClientError> {
         let id = self.next_id;
         self.next_id += 1;
         let message: RequestMessage = request.to_message(id);
@@ -86,7 +132,6 @@ impl<T: Read + Write> ControlClient<T> {
             .result
             .ok_or_else(|| ClientError::Protocol("`result` も `error` もありません".into()))
     }
-
     fn call_typed<R: DeserializeOwned>(&mut self, request: &Request) -> Result<R, ClientError> {
         let value = self.call(request)?;
         serde_json::from_value(value).map_err(|e| ClientError::Protocol(e.to_string()))
@@ -127,35 +172,30 @@ impl<T: Read + Write> ControlClient<T> {
 }
 
 #[cfg(windows)]
-impl ControlClient<std::fs::File> {
-    /// このユーザーの管理用パイプにつなぐ。サーバーが動いていなければ、`NotFound`。
-    pub fn connect() -> std::io::Result<ControlClient<std::fs::File>> {
+impl ControlClient<crate::pipe_stream::PipeStream> {
+    /// このユーザーの管理用パイプに、既定の時間切れ(3 秒)でつなぐ。サーバーが動いていなければ、`NotFound`。
+    pub fn connect() -> std::io::Result<ControlClient<crate::pipe_stream::PipeStream>> {
         ControlClient::connect_to(&crate::pipe::control_pipe_path()?)
     }
 
-    /// 名前を指定してつなぐ(テスト用)。ほかの接続で、パイプが埋まっているときは、500 ミリ秒まで待つ。
-    pub fn connect_to(path: &str) -> std::io::Result<ControlClient<std::fs::File>> {
-        const ERROR_PIPE_BUSY: i32 = 231;
-        let started = std::time::Instant::now();
-        loop {
-            match std::fs::OpenOptions::new()
-                .read(true)
-                .write(true)
-                .open(path)
-            {
-                Ok(file) => return Ok(ControlClient::new(file)),
-                Err(e)
-                    if e.raw_os_error() == Some(ERROR_PIPE_BUSY)
-                        && started.elapsed() < std::time::Duration::from_millis(500) =>
-                {
-                    std::thread::sleep(std::time::Duration::from_millis(10));
-                }
-                Err(e) => return Err(e),
-            }
-        }
+    /// 名前を指定して、既定の時間切れ(3 秒)でつなぐ(テスト用)。
+    pub fn connect_to(
+        path: &str,
+    ) -> std::io::Result<ControlClient<crate::pipe_stream::PipeStream>> {
+        crate::pipe_stream::PipeStream::connect_to(path, crate::pipe_stream::DEFAULT_TIMEOUT)
+            .map(ControlClient::new)
+    }
+
+    /// 読み書き 1 回ごとの時間切れを変える。
+    pub fn set_timeout(&mut self, timeout: std::time::Duration) {
+        self.stream.set_timeout(timeout);
+    }
+
+    /// いまの、時間切れ。
+    pub fn timeout(&self) -> std::time::Duration {
+        self.stream.timeout()
     }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -234,6 +274,37 @@ mod tests {
         assert!(matches!(client.shutdown(), Err(ClientError::Protocol(_))));
     }
 
+    #[test]
+    fn a_failed_call_makes_the_client_unusable_but_server_errors_do_not() {
+        // サーバーのエラーは、接続を壊さない(続けて呼べる)
+        let mut client = fake(&[
+            json!({"id": 1, "error": {"code": "unknown_method", "message": "x"}}),
+            json!({"id": 2, "result": {"warnings": []}}),
+        ]);
+        assert!(matches!(client.get_status(), Err(ClientError::Server(_))));
+        assert!(client.reload_settings().is_ok());
+
+        // 通信の失敗(`id` の食い違い)のあとは、使えない。2 回目は、何も送らない
+        let mut client = fake(&[
+            json!({"id": 99, "result": {}}),
+            json!({"id": 2, "result": {}}),
+        ]);
+        assert!(matches!(client.shutdown(), Err(ClientError::Protocol(_))));
+        let sent_after_first = client.stream.sent.len();
+        assert!(matches!(client.shutdown(), Err(ClientError::Disconnected)));
+        assert_eq!(client.stream.sent.len(), sent_after_first);
+    }
+
+    #[test]
+    fn timed_out_io_errors_become_timeouts() {
+        let e: ClientError = std::io::Error::new(std::io::ErrorKind::TimedOut, "x").into();
+        assert!(e.is_timeout());
+        let e: ClientError =
+            FrameError::Io(std::io::Error::new(std::io::ErrorKind::TimedOut, "x")).into();
+        assert!(e.is_timeout());
+        let e: ClientError = FrameError::Truncated.into();
+        assert!(!e.is_timeout());
+    }
     #[test]
     fn effective_settings_are_parsed_with_the_same_rules() {
         let settings = Settings::default().to_value();

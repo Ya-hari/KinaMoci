@@ -55,7 +55,7 @@
 result: {
   "server_version": "0.1.0",
   "uptime_secs": 1234,
-  "engine": "running",                       // "running" | "loading" | "error"(PR 3 までは、サーバーが動いていれば "running"。エンジンは、まだ載っていない)
+  "engine": "not_connected",                 // "not_connected" | "loading" | "running" | "error"(下の注)
   "dictionaries": [ { "id": "mozc", "name": "Mozc" }, { "id": "sudachi", "name": "Sudachi(名詞)" } ],   // PR 3 までは、空の配列
   "learned_words": null,                     // 学習ができるまで null(整数になったら、学習した語の数)
   "settings": {
@@ -65,6 +65,8 @@ result: {
   }
 }
 ```
+
+`engine` の値: `"not_connected"`(エンジンが、まだつながっていない)、`"loading"`(辞書などを読み込み中)、`"running"`(動いている)、`"error"`(失敗した)。**PR 3 でエンジンをつなぐまでは、いつも `"not_connected"`**(サーバーは動いているが、まだ変換できない)。設定画面の下のステータスバーは、`"running"` のときだけ「エンジン動作中」と出し、`"not_connected"` は「エンジン未接続」のように出す。知らない値は、`kinamoci-ipc` では `EngineState::Unknown` として読む(新しい値が足されても、古い設定画面が読めなくならない)。
 
 ### `GetEffectiveSettings`
 
@@ -112,7 +114,8 @@ result: {}
 ## サーバーが動いていないとき
 
 - パイプが開けない(ファイルがない)= サーバーが、動いていない。設定画面は、ステータスバーに「停止中」と出す。設定ファイルの編集は、それでもできる(次に、サーバーが起動したときに、読まれる)
-- 接続のタイムアウトは 500 ミリ秒、要求の応答を待つのは 2 秒を、目安にする
+- **時間切れ:** `ControlClient::connect()` でつないだクライアントは、つなぐのに最大 500 ミリ秒(ほかの接続で、パイプが埋まっているとき)、読み書きは 1 回ごとに既定で 3 秒の時間切れがある(`set_timeout` で変えられる)。サーバーが返事をしなくても、`ClientError::Timeout` で戻るので、うっかり画面のスレッドで呼んでも、固まらない
+- **時間切れになった接続は、使えなくなる**(途中まで読んだかもしれないため)。そのあとの呼び出しは `ClientError::Disconnected` を返すので、つなぎ直す。通信の失敗(切断・読めない応答)のあとも、同じ。サーバーが返したエラー(`error`)は、接続を壊さない
 - サーバーの起動は、設定画面ではなく、DLL(入力しようとしたとき)が行う。設定画面からの起動ボタンは、サーバーの場所を、インストール先から求める仕組みができてから(PR 5)
 
 ## `kinamoci-ipc` クレート(PR 2 で作る)
@@ -121,7 +124,7 @@ result: {}
 
 - `Settings`(`serde`、既定値、`validate()` が、範囲外を直して、警告の一覧を返す)と、設定ファイルの読み書き(一時ファイルからの置き換え、知らないキーを残す)
 - `Request` / `Response` / `ErrorCode` の型と、メッセージの読み書き(`Read` / `Write` に対する関数。パイプに依存しない)
-- Windows 用の `ControlClient`(`connect()`、`hello()`、`get_status()`、`reload_settings()` など)
+- `ControlClient`(`Read` + `Write` を渡せば、どこでも動く。Windows では、`connect()` で、管理用パイプに、時間切れ付きでつながる。`hello()`、`get_status()`、`reload_settings()` など)
 - サーバーの実装は、このクレートに含めない(`kinamoci-server` に置く)。依存を、`serde` / `serde_json` だけに、小さく保つ
 
 ## 手で試す(設定画面を作る前の確認)

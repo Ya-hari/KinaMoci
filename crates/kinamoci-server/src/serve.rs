@@ -219,7 +219,7 @@ mod tests {
         assert_eq!(responses[0]["id"], 1);
         // Hello のあとは、通る
         assert_eq!(responses[1]["result"]["server_version"], "9.9.9");
-        assert_eq!(responses[2]["result"]["engine"], "running");
+        assert_eq!(responses[2]["result"]["engine"], "not_connected");
     }
 
     #[test]
@@ -384,6 +384,6 @@ mod tests {
         let hello = client.hello("lib", "").unwrap();
         assert_eq!(hello.server_version, "1.0.0");
         let status = client.get_status().unwrap();
-        assert_eq!(status.engine, EngineState::Running);
+        assert_eq!(status.engine, EngineState::NotConnected);
     }
 }

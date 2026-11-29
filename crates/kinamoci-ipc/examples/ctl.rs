@@ -29,7 +29,7 @@ fn main() {
         eprintln!("サーバーにつながりません(動いていますか?): {e}");
         std::process::exit(1);
     });
-    let run = |client: &mut ControlClient<std::fs::File>| -> Result<(), kinamoci_ipc::client::ClientError> {
+    let run = |client: &mut ControlClient<kinamoci_ipc::pipe_stream::PipeStream>| -> Result<(), kinamoci_ipc::client::ClientError> {
         let hello = client.hello("ctl", env!("CARGO_PKG_VERSION"))?;
         eprintln!("つなぎました(サーバー {}、protocol {})", hello.server_version, hello.protocol);
         match command {
