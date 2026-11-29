@@ -18,6 +18,7 @@ publish = false
 [workspace.dependencies]
 kinamoci-dict = { path = "crates/kinamoci-dict" }
 kinamoci-core = { path = "crates/kinamoci-core" }
+kinamoci-ipc = { path = "crates/kinamoci-ipc" }
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

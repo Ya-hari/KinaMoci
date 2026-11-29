@@ -1,0 +1,32 @@
+[package]
+name = "kinamoci-ipc"
+description = "KinaMoci の設定ファイルと、管理用パイプ(設定画面 ↔ サーバー)の型・読み書き・クライアント"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Windows でだけ、ユーザーの SID(パイプの名前に使う)を調べるために使う
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Threading",
+]
+
+# テストで、返事をしない名前付きパイプのサーバーを作るために使う
+[target.'cfg(windows)'.dev-dependencies.windows]
+version = "0.62"
+features = ["Win32_System_Pipes"]
+
+[lints]
+workspace = true

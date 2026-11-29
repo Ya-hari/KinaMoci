@@ -1,0 +1,33 @@
+[package]
+name = "kinamoci-server"
+description = "KinaMoci のサーバー(別プロセス)。管理用パイプで、設定画面とやり取りする。エンジンと IME 用パイプは、あとの PR で載せる"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "kinamoci_server"
+
+[[bin]]
+name = "kinamoci-server"
+path = "src/main.rs"
+
+[dependencies]
+kinamoci-ipc.workspace = true
+serde_json = "1"
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Security_Authorization",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Pipes",
+]
+
+[lints]
+workspace = true

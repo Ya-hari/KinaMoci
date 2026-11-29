@@ -260,6 +260,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "kinamoci-ipc"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "windows",
+]
+
+[[package]]
+name = "kinamoci-server"
+version = "0.1.0"
+dependencies = [
+ "kinamoci-ipc",
+ "serde_json",
+ "windows",
+]
+
+[[package]]
 name = "kinamoci-tsf"
 version = "0.1.0"
 dependencies = [
