@@ -24,7 +24,6 @@
 //! | 14 | u16 | 語義の番号(予約。0 は未指定。説明文の辞書パックと結びつけるときに使う) |
 
 use std::collections::HashMap;
-use std::fs::File;
 use std::ops::Range;
 use std::path::Path;
 
@@ -32,6 +31,7 @@ use crate::bytes::{i16_at, u16_at, u32_at};
 use crate::container::{ContainerHeader, ContainerWriter, KIND_DICT};
 use crate::error::DictError;
 use crate::kana;
+use crate::storage::{Storage, write_atomically};
 use crate::trie::{self, Trie, UNIT_SIZE};
 
 /// 辞書形式のバージョン。形式を変えたら上げる。0 は「まだ固まっていない」の意味。
@@ -207,29 +207,7 @@ impl DictionaryBuilder {
     /// また、使用中の辞書ファイルの中身が書き換わることもない([`Dictionary::open`] の安全性の前提)。
     pub fn write_to(self, path: &Path) -> Result<(), DictError> {
         let bytes = self.build()?;
-        let mut tmp = path.as_os_str().to_owned();
-        tmp.push(".tmp");
-        std::fs::write(&tmp, bytes)?;
-        std::fs::rename(&tmp, path)?;
-        Ok(())
-    }
-}
-
-/// 辞書のバイト列の持ち方。
-enum Storage {
-    /// ファイルをメモリに割り当てたもの(mmap)
-    Mapped(memmap2::Mmap),
-    /// メモリ上のバイト列(テスト用など)
-    Owned(Vec<u8>),
-}
-
-impl Storage {
-    fn bytes(&self) -> &[u8] {
-        match self {
-            // `Mmap` は `&[u8]` として扱える(`Deref` を実装している)
-            Storage::Mapped(map) => map,
-            Storage::Owned(bytes) => bytes,
-        }
+        write_atomically(path, &bytes)
     }
 }
 
@@ -247,21 +225,10 @@ pub struct Dictionary {
 impl Dictionary {
     /// 辞書ファイルを mmap で開く。中身は開くときにひととおり検査する。
     ///
-    /// 前提: 開いている間、ほかのプロセスがこのファイルの中身を書き換えたり切り詰めたりしないこと。
-    /// KinaMoci の辞書ツールは、一時ファイルに書いてから名前を変えるので、この前提を守る。
+    /// 前提: 開いている間、ほかのプロセスがこのファイルの中身を書き換えたり切り詰めたりしないこと
+    /// (unsafe の理由は `storage.rs` の SAFETY コメントを参照)。
     pub fn open(path: &Path) -> Result<Dictionary, DictError> {
-        let file = File::open(path)?;
-        // SAFETY: `Mmap::map` が unsafe なのは、割り当てたあとにファイルの中身が別のプロセスに
-        // 書き換えられたり切り詰められたりすると、Rust の「借りている間は中身が変わらない」という
-        // 約束が破れ、最悪の場合はプロセスが落ちる(SIGBUS など)ためである。
-        // ここでは次の理由から、その状況は起きないものとして扱う。
-        // - ファイルは読み取り専用で開いている。このプロセス自身は書き換えない
-        // - 辞書ファイルは KinaMoci が配布・生成する読み取り専用のデータで、使用中に書き換える運用はしない
-        // - KinaMoci の辞書ツールは、使用中のファイルに上書きせず、別名で書いてから名前を変える
-        //   (Linux では古い中身が割り当てたまま残り、Windows では割り当て中のファイルは置き換えられない)
-        // また、中身はすべて範囲を確かめながら読むので、ファイルが壊れていてもパニックや未定義動作にはならない。
-        let map = unsafe { memmap2::Mmap::map(&file)? };
-        Dictionary::from_storage(Storage::Mapped(map))
+        Dictionary::from_storage(Storage::map(path)?)
     }
 
     /// メモリ上のバイト列から読み込む。
