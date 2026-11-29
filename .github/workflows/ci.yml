@@ -48,6 +48,7 @@ jobs:
       - name: PowerShell スクリプトの構文を、Windows PowerShell 5.1 で確かめる(BOM なしの UTF-8 だと、日本語が化けて構文エラーになる)
         if: matrix.os == 'windows-latest'
         shell: powershell
+        # run の中身は、BOM なしの一時ファイルとして 5.1 に渡される。日本語を書くと文字化けするので、ASCII だけにする
         run: |
           $bad = 0
           Get-ChildItem scripts/windows -Filter *.ps1 | ForEach-Object {
@@ -55,7 +56,7 @@ jobs:
             [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$t, [ref]$e)
             if ($e) { $e | ForEach-Object { Write-Host "$($_.Extent.File):$($_.Extent.StartLineNumber): $($_.Message)" }; $bad++ }
             $b = [IO.File]::ReadAllBytes($_.FullName)
-            if (-not ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)) { Write-Host "$($_.Name): BOM 付きの UTF-8 で保存してください"; $bad++ }
+            if (-not ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)) { Write-Host "$($_.Name): save this file as UTF-8 with BOM"; $bad++ }
           }
           if ($bad -gt 0) { exit 1 }
 
