@@ -89,6 +89,12 @@ cargo run --release -p kinamoci-cli -- convert --dict build/mini.kmdic --connect
 cargo run --release -p kinamoci-eval -- --failures --compare data/eval/baseline/mozc.json
 ```
 
+## コーパスを作る
+
+Wikipedia 日本語版を Sudachi で解析し、KinaMoci の語の単位に区切り直したコーパスと、評価セットを作ります。語のつながりの統計(n-gram)と連接コストの数え直しに使います。重い処理なので Linux の VM で動かす想定で、作り方は [docs/corpus.md](docs/corpus.md) にあります。
+
+Wikipedia の文章は CC BY-SA 4.0 なので、作ったもの(`work/corpus/`)はリポジトリに入れません。
+
 ## フェーズ1の予定
 
 | PR | 内容 |
