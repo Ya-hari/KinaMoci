@@ -31,7 +31,8 @@ scripts\windows\uninstall.ps1                    # 登録を消す(-Clean で、
 
 - `install.ps1` は、DLL を `%ProgramFiles%\KinaMoci\<ハッシュ>\` にコピーして、`regsvr32` で登録する。作り直すたびに別のフォルダになるので、使用中のアプリを閉じなくても登録し直せる(古いフォルダは、`uninstall.ps1 -Clean` で消す)
 - 登録しても、既定の入力メソッドは変わらない。**Win+Space** で「日本語 - KinaMoci」に切り替えて使う。Microsoft IME は、そのまま残る
-- `status.ps1` は、COM のクラス、TSF の入力メソッドとプロファイル・カテゴリ、DLL のファイル、ログを調べて、最後に OK/NG の一覧を出す。`install.ps1` の前後で実行して、比べる。登録しただけでは、このユーザーの言語リストには入らない(最後の項目が NG でよい)。「設定 > 時刻と言語 > 言語と地域 > 日本語 > キーボードの追加」で追加すると、Win+Space に出る
+- KinaMoci は「既定で有効」で登録する(この PC の全ユーザーで有効)。そのため、設定の言語リストに追加しなくても Win+Space に出る。Microsoft IME は逆で、ユーザーが追加して初めて有効になる。設定の「キーボードの追加」の一覧には、すでに有効なので出ない、と考えられる
+- `status.ps1` は、COM のクラス、TSF の入力メソッドとプロファイル・カテゴリ、DLL のファイル、ログを調べて、最後に OK/NG の一覧を出す。`install.ps1` の前後で実行して、比べる。読み込んでいるアプリごとに、DLL のパスも出す(古い DLL を読み込んだままのアプリは、開き直すと新しくなる)
 - **スクリプトは、BOM 付きの UTF-8 で保存すること。** BOM がないと、Windows PowerShell 5.1(`powershell.exe`)が日本語を旧コードとして読んで、構文エラーになる(`install.ps1` が昇格し直すときは 5.1 で動くので、昇格したウィンドウが一瞬で閉じて、何も起きないように見える)。CI が 5.1 で構文と BOM を確かめる
 - 昇格したウィンドウは、終わったとき(失敗したときも)、Enter を押すまで閉じない。結果とエラーが読める
 - サンドボックス(`sandbox.ps1`)は、DLL と登録のスクリプトだけを読み取り専用で共有する(リポジトリ全体は渡さない)。ネットワークは切ってある。重いので、最初の登録の確認だけに使う
@@ -56,7 +57,7 @@ scripts\windows\uninstall.ps1                    # 登録を消す(-Clean で、
 - **IME を一時的に止める**: `%LOCALAPPDATA%\KinaMoci\disable` というファイル(中身は何でもよい)を作る。次にアプリで KinaMoci を選び直したとき(または、アプリを開き直したとき)から、キーを何も受け取らなくなる
 - **元の入力に戻す**: Win+Space で Microsoft IME を選ぶ
 - **登録を消す**: `scripts\windows\uninstall.ps1`。それでも消えないときは、管理者の PowerShell で `regsvr32 /u "<登録した dll のパス>"`
-- **ログ**: `%LOCALAPPDATA%\KinaMoci\log\tsf.log`(パニックや編集の失敗が、プロセス ID 付きで残る。1MB を超えると `tsf.log.old` に回る)
+- **ログ**: `%LOCALAPPDATA%\KinaMoci\log\tsf.log`。起動(`activated`。アプリ名・DLL のパス・バージョン付き)、終了(`deactivated`)、登録、エラー(パニックや編集の失敗)が、プロセス ID 付きで残る。キーを打つたびには書かない。1MB を超えると `tsf.log.old` に回る。ファイルがないのは、その DLL を読み込んだアプリがまだなく、エラーもない、という意味
 
 ## まだないもの(あとの PR)
 

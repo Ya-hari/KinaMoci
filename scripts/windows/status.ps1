@@ -43,26 +43,38 @@ $cat = "$tipKey\Category\Category"
 Check (Test-Path "$cat\{34745C63-B2F0-4784-8B67-5E12C8701A31}") 'カテゴリ: キーボードの入力メソッド'
 Check (Test-Path "$cat\{046B8C80-1647-40F7-9B21-B93B81AABC1B}") 'カテゴリ: 表示属性(下線)の提供'
 
-Write-Host '== 3. このユーザーの言語リスト (HKCU\Control Panel\International\User Profile)'
+Write-Host '== 3. 有効になっているか(Win+Space に出るか)'
+# 登録のとき、プロファイルを「既定で有効」にしている。そのため、このユーザーの言語リストに追加しなくても、Win+Space に出る
+# (Microsoft IME は逆で、HKLM では無効にして、ユーザーが追加すると有効になる)
+$tipEnable = (Get-ItemProperty $tipKey -ErrorAction SilentlyContinue).Enable
+$profileKey = "$tipKey\LanguageProfile\$langid\$profile"
+$profileEnable = (Get-ItemProperty $profileKey -ErrorAction SilentlyContinue).Enable
+$userKey = "HKCU:\Software\Microsoft\CTF\TIP\$clsid\LanguageProfile\$langid\$profile"
+$userEnable = (Get-ItemProperty $userKey -ErrorAction SilentlyContinue).Enable
+Write-Host "  HKLM の入力メソッド Enable = $tipEnable / HKLM のプロファイル Enable = $profileEnable / HKCU の上書き Enable = $(if ($null -eq $userEnable) { '(なし)' } else { $userEnable })"
+Check ($tipEnable -eq 1) '入力メソッドが有効(HKLM の Enable = 1)'
+Check ($profileEnable -eq 1) '日本語のプロファイルが既定で有効(HKLM の Enable = 1)'
+Check ($userEnable -ne 0) 'このユーザーが無効にしていない(HKCU の Enable が 0 でない)'
 $inList = $false
 Get-ChildItem 'HKCU:\Control Panel\International\User Profile' -ErrorAction SilentlyContinue | ForEach-Object {
     $k = $_
-    Write-Host "  [$($k.PSChildName)]"
-    $k.GetValueNames() | Where-Object { $_ -match '^[0-9A-Fa-f]{4}:' } | ForEach-Object {
-        Write-Host "      $_"
-        if ($_ -like "*$clsid*") { $script:inList = $true }
-    }
+    $k.GetValueNames() | Where-Object { $_ -match '^[0-9A-Fa-f]{4}:' -and $_ -like "*$clsid*" } | ForEach-Object { $script:inList = $true }
 }
-# 登録しただけでは、言語リストには入らない。「キーボードの追加」で、ユーザーが追加すると入る
-Check $inList 'このユーザーの日本語のキーボードに追加されている(追加するまでは NG でよい)'
-
-Write-Host '== 4. 実行中のプロセスが読み込んでいるか'
+# 参考: 設定の「言語リスト」(Microsoft IME などをユーザーが追加するところ)に、KinaMoci が入っているか。入っていなくてよい
+Write-Host "  (参考)このユーザーの言語リストへの追加: $(if ($inList) { 'あり' } else { 'なし。既定で有効なので、なくても Win+Space に出る' })"
+Write-Host '== 4. 実行中のプロセスが読み込んでいるか(DLL のパスつき)'
 $loaded = @()
 Get-Process -ErrorAction SilentlyContinue | ForEach-Object {
-    try { if ($_.Modules | Where-Object { $_.ModuleName -eq 'kinamoci_tsf.dll' }) { $loaded += $_.ProcessName } } catch { }
+    $proc = $_
+    try { $m = $proc.Modules | Where-Object { $_.ModuleName -eq 'kinamoci_tsf.dll' }; if ($m) { $loaded += ("{0} (pid {1}): {2}" -f $proc.ProcessName, $proc.Id, $m.FileName) } } catch { }
 }
-if ($loaded.Count -gt 0) { Write-Host "  読み込んでいるプロセス: $(($loaded | Sort-Object -Unique) -join ', ')" } else { Write-Host '  (なし)' }
-
+if ($loaded.Count -gt 0) {
+    $loaded | ForEach-Object { Write-Host "  $_" }
+    if ($dll) {
+        $stale = @($loaded | Where-Object { $_ -notlike "*$dll" })
+        if ($stale.Count -gt 0) { Write-Host '  ※ 登録中の DLL とは別の(古い)DLL を読み込んだままのアプリがある。そのアプリを開き直すと、新しい DLL になる' }
+    }
+} else { Write-Host '  (なし)' }
 Write-Host '== 5. ファイルとログ'
 $root = Join-Path $env:ProgramFiles 'KinaMoci'
 if (Test-Path $root) {
@@ -70,6 +82,7 @@ if (Test-Path $root) {
 } else { Write-Host "  (なし) $root" }
 $log = Join-Path $env:LOCALAPPDATA 'KinaMoci\log\tsf.log'
 if (Test-Path $log) { Write-Host "  ログ: $log(最後の 10 行)"; Get-Content $log -Tail 10 | ForEach-Object { Write-Host "      $_" } } else { Write-Host "  (ログなし) $log" }
+if (-not (Test-Path $log)) { Write-Host '  ※ ログは、起動(activated)・終了(deactivated)・登録・エラーのときに書く。キーを打つたびには書かない。ファイルがないのは、このビルドを読み込んだアプリがまだない、という意味' }
 $disable = Join-Path $env:LOCALAPPDATA 'KinaMoci\disable'
 Write-Host "  緊急停止のファイル: $(if (Test-Path $disable) { 'あり(IME はキーを受け取らない)' } else { 'なし' })"
 

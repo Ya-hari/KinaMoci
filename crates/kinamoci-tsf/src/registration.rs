@@ -27,6 +27,7 @@ use crate::com::{call, module};
 use crate::guids::{
     CLSID_DESCRIPTION, CLSID_KINAMOCI, GUID_PROFILE, LANGID_JAPANESE, PROFILE_DESCRIPTION,
 };
+use crate::log::log;
 
 /// GUID を `{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}` の形の文字列にする。
 fn guid_string(g: &GUID) -> String {
@@ -60,7 +61,7 @@ fn win32(error: WIN32_ERROR) -> Result<()> {
 }
 
 /// この DLL のファイルのパス。
-fn dll_path() -> Result<String> {
+pub(crate) fn dll_path() -> Result<String> {
     let mut buffer = vec![0u16; 1024];
     // SAFETY: `buffer` は有効な書き込み先。`GetModuleFileNameW` は、バッファの長さまでしか書かない
     let len = unsafe { GetModuleFileNameW(Some(module()), &mut buffer) } as usize;
@@ -153,6 +154,7 @@ pub fn register_server() -> Result<()> {
     for category in [GUID_TFCAT_TIP_KEYBOARD, GUID_TFCAT_DISPLAYATTRIBUTEPROVIDER] {
         call!(categories.RegisterCategory(&CLSID_KINAMOCI, &category, &CLSID_KINAMOCI))?;
     }
+    log!("registered: dll={path}");
     Ok(())
 }
 

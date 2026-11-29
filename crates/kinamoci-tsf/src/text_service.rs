@@ -48,6 +48,16 @@ fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
 
+/// ログに書く、どのアプリで・どの DLL で動いているかの説明。
+fn process_summary() -> String {
+    let exe = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .unwrap_or_else(|| "?".to_string());
+    let dll = crate::registration::dll_path().unwrap_or_else(|_| "?".to_string());
+    format!("app={exe} dll={dll} version={}", env!("CARGO_PKG_VERSION"))
+}
+
 // ---- 編集セッション ----------------------------------------------------------
 
 type Task = Box<dyn FnOnce(u32) -> Result<()>>;
@@ -266,6 +276,8 @@ impl ITfTextInputProcessor_Impl for TextService_Impl {
                 s.preedit.clear();
                 taken
             });
+            // 起動していなかった(Activate が呼ばれていない)ときは、何もログに書かない
+            let was_active = matches!(taken, Some((Some(_), _)));
             if let Some((Some(thread_mgr), client_id)) = taken {
                 if let Ok(keystroke) = thread_mgr.cast::<ITfKeystrokeMgr>() {
                     let _ = call!(keystroke.UnadviseKeyEventSink(client_id));
@@ -273,6 +285,9 @@ impl ITfTextInputProcessor_Impl for TextService_Impl {
             }
             if let Ok(mut composition) = self.composition.try_borrow_mut() {
                 *composition = None;
+            }
+            if was_active {
+                log!("deactivated");
             }
             Ok(())
         })
@@ -305,6 +320,7 @@ impl ITfTextInputProcessorEx_Impl for TextService_Impl {
                 s.input_atom = atom;
                 s.preedit.clear();
             });
+            log!("activated: {}", process_summary());
             Ok(())
         })
     }
