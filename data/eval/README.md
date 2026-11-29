@@ -41,9 +41,28 @@
 
 サンプルは [sample.tsv](sample.tsv) にあります。
 
-## 指標(PR6 で実装)
+## 指標
 
 - **1位の正解率:** 1位の候補が `expected` のどれかと完全に一致した割合
-- **N位以内の正解率:** 上位 N 件のどこかに正解がある割合
-- **文字単位の正解率:** 1 − 編集距離 ÷ 正解の文字数(正解が複数あるときは一番近いもの)
+- **N位以内の正解率:** 上位 N 件のどこかに正解がある割合(N は `-n` で決める。既定は 10)
+- **文字単位の正解率:** 1位の候補について、1 − 編集距離 ÷ 正解の文字数(正解が複数あるときは一番近いもの)。0 未満は 0 にします
 - **平均順位:** 正解が N 位以内に入った問題だけで計算
+
+全体のほか、タグごとにも出します。`left_context` は、いまの評価では使いません。
+
+## 評価のしかた
+
+```sh
+cargo run --release -p kinamoci-eval                                         # data/eval の .tsv を評価
+cargo run --release -p kinamoci-eval -- data/eval work/eval-private --failures  # 自分のテストセットも。1位が違った問題も出す
+cargo run --release -p kinamoci-eval -- --compare data/eval/baseline/mozc.json   # 基準と比べる
+cargo run --release -p kinamoci-eval -- --save work/eval-result.json             # 結果を JSON に書く
+```
+
+- ディレクトリを渡すと、その直下の `.tsv` を名前の順に読みます
+- `--compare` では、全体の指標の差と、順位がよくなった問題・悪くなった問題を出します。問題は「読みと正解」の組で見分けます
+- **`--save` の JSON には、問題の文章がそのまま入ります。** 自分のテストセットの結果は `work/` の下に書いてください
+
+## 基準値
+
+[baseline/mozc.json](baseline/mozc.json) は、Mozc の辞書だけ(`import-mozc` で作ったもの)で `data/eval` を評価した結果です。辞書や変換の方法を変えたら、`--compare` でこの基準と比べます。基準を更新するときは、PR の説明に前後の数字を書いてください。

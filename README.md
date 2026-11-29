@@ -71,6 +71,14 @@ cargo run --release -p kinamoci-dictool -- build data/testdict/mini.tsv -o build
 cargo run --release -p kinamoci-cli -- convert --dict build/mini.kmdic --connection build/mini.kmcon kyoutoasobu
 ```
 
+## 評価
+
+テストセット(`data/eval/*.tsv`)を変換して、1位の正解率・N位以内の正解率などを測ります。形式・指標・基準値は [data/eval/README.md](data/eval/README.md) にあります。
+
+```sh
+cargo run --release -p kinamoci-eval -- --failures --compare data/eval/baseline/mozc.json
+```
+
 ## フェーズ1の予定
 
 | PR | 内容 |
