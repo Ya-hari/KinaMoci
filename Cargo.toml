@@ -10,7 +10,7 @@ resolver = "3"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.85"
-license = "MIT"
+license = "MPL-2.0"
 publish = false
 
 # クレート同士の依存はここでまとめて宣言しておき、各クレートでは
