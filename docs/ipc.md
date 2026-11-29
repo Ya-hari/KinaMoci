@@ -1,0 +1,125 @@
+# 管理用パイプ(設定画面 ↔ サーバー)
+
+**状態: 案(PR 2 で決める)。** 設定画面(Slint)から、サーバー(`kinamoci-server`)の状態を見たり、設定の読み直しを頼んだりするための通信です。
+型と、読み書きの部品は、`kinamoci-ipc` クレート(設定画面からそのまま依存して使える)にあります(PR 2 で作る)。
+設定ファイルの形は [settings.md](settings.md)。
+
+## 2 本のパイプ
+
+サーバーは、用途ごとに別のパイプを持つ。管理用が遅れても、キー入力が止まらないようにするため。
+
+| パイプ | つなぐもの | 中身 |
+|---|---|---|
+| `\\.\pipe\kinamoci-<ユーザーの SID>-ime` | アプリの中の DLL(`kinamoci_tsf.dll`) | キー入力と変換(PR 3 で決める。この文書の対象外) |
+| `\\.\pipe\kinamoci-<ユーザーの SID>-control` | **設定画面** | この文書 |
+
+- `<ユーザーの SID>` は、`S-1-5-21-…` の形の、ログインしているユーザーの SID(別のユーザーのサーバーと、混ざらないため)
+- **アクセス権:** そのユーザーだけ(SYSTEM も入れない)。リモートからの接続は、拒否する
+- サーバーは、ユーザーごとに 1 つだけ(同じパイプの名前を、2 つ目は作れない)
+
+## 通信の形
+
+- 1 回の接続で、「要求 → 応答」を、何度でも繰り返せる(要求は、1 つずつ。応答を待ってから、次を送る)
+- 1 つのメッセージ = **4 バイトの長さ(リトルエンディアン、本文のバイト数)+ UTF-8 の JSON**。長さの上限は 1 MiB(超えたら、切断する)
+- パイプは、バイトモードで開く。Windows では、`std::fs::OpenOptions` で `\\.\pipe\…` を開くだけで、クライアントになれる
+
+```text
+要求: { "id": 1, "method": "GetStatus", "params": { … } }
+応答: { "id": 1, "result": { … } }                                   ← 成功
+応答: { "id": 1, "error": { "code": "invalid_request", "message": "…" } }  ← 失敗
+```
+
+- `id` は、クライアントが付ける番号(応答に、そのまま返る)
+- `params` は、要らない要求では、省略できる
+
+## 最初の挨拶(Hello)
+
+接続したら、最初に必ず `Hello` を送る。
+
+```text
+要求: { "id": 1, "method": "Hello", "params": { "protocol": 1, "client": "kinamoci-settings", "client_version": "0.1.0" } }
+応答: { "id": 1, "result": { "protocol": 1, "server_version": "0.1.0" } }
+```
+
+- `protocol` は、この文書の版(整数)。**要求・応答に、項目(省略できるもの)や、新しい `method` を足すだけなら、上げない。** それ以外の変更で上げる
+- サーバーが対応していない `protocol` なら、`error.code = "unsupported_protocol"` と、`data: { "supported": [1] }` を返して、切断する
+- `Hello` の前に、ほかの要求が来たら、`error.code = "hello_required"`
+
+## 要求の一覧(protocol 1)
+
+### `GetStatus`
+
+設定画面の、下のステータスバーに出す情報。1〜2 秒ごとに呼んでよい(軽い)。
+
+```text
+result: {
+  "server_version": "0.1.0",
+  "uptime_secs": 1234,
+  "engine": "running",                       // "running" | "loading" | "error"(PR 3 までは、サーバーが動いていれば "running"。エンジンは、まだ載っていない)
+  "dictionaries": [ { "id": "mozc", "name": "Mozc" }, { "id": "sudachi", "name": "Sudachi(名詞)" } ],   // PR 3 までは、空の配列
+  "learned_words": null,                     // 学習ができるまで null(整数になったら、学習した語の数)
+  "settings": {
+    "path": "C:\\Users\\…\\settings.json",
+    "loaded_at": "2026-11-30T09:12:34Z",
+    "warnings": [ { "key": "appearance.accent", "message": "…" } ]   // 捨てた項目。なければ空の配列
+  }
+}
+```
+
+### `GetEffectiveSettings`
+
+サーバーが、いま実際に使っている設定(読み込みの決まりを通したあと)。設定画面が、ファイルと食い違っていないか確かめたり、警告を出したりするのに使う。
+
+```text
+result: { "settings": { …settings.md の形(version 1)… } }
+```
+
+### `ReloadSettings`
+
+設定ファイルを読み直して、反映する。**設定画面は、settings.json を書き換えるたびに、書き終わったあとで、これを送る**(流れは [settings.md](settings.md) の「書き込みと反映」)。サーバーが、ファイルの更新時刻を見張って読み直すのは、送り忘れへの保険で、本筋ではない。
+
+```text
+result: { "warnings": [ { "key": "…", "message": "…" } ] }
+```
+
+- 読み直しは、同期。反映できたら、応答が返る(候補ウィンドウは、次に開くとき、開いているものは、その場で)
+
+### `Shutdown`
+
+サーバーを終了する(設定画面の「エンジンを再起動」用)。応答を返してから、終了する。DLL が、次のキー入力で、サーバーを起動し直す。
+
+```text
+result: {}
+```
+
+### これから足すもの(予約。protocol は上げない)
+
+- `ClearLearning`・`GetLearningStats`(学習の PR で)
+- `Convert { reading, n }`(設定画面の「変換」ページで、辞書パックの効果を試すため。必要になったら)
+- サーバーからの通知(`StatusChanged` など)。いまは、設定画面が、`GetStatus` を、一定の間隔で呼ぶ
+
+## エラーの種類(`error.code`)
+
+| code | 意味 |
+|---|---|
+| `invalid_request` | 要求が、読めない(JSON でない、`method` がない、`params` の型が違う、など) |
+| `unknown_method` | 知らない `method`(新しい設定画面が、古いサーバーに送ったとき。設定画面は、その機能を、諦める) |
+| `unsupported_protocol` | `Hello` の `protocol` に、対応していない |
+| `hello_required` | `Hello` の前に、ほかの要求が来た |
+| `too_large` | メッセージが、1 MiB を超えた(この後、切断する) |
+| `internal` | サーバーの内部の失敗(`message` に、ログに書いたのと同じ説明) |
+
+## サーバーが動いていないとき
+
+- パイプが開けない(ファイルがない)= サーバーが、動いていない。設定画面は、ステータスバーに「停止中」と出す。設定ファイルの編集は、それでもできる(次に、サーバーが起動したときに、読まれる)
+- 接続のタイムアウトは 500 ミリ秒、要求の応答を待つのは 2 秒を、目安にする
+- サーバーの起動は、設定画面ではなく、DLL(入力しようとしたとき)が行う。設定画面からの起動ボタンは、サーバーの場所を、インストール先から求める仕組みができてから(PR 5)
+
+## `kinamoci-ipc` クレート(PR 2 で作る)
+
+設定画面(Slint は Rust で書けるので)が、そのまま依存できる、小さなクレート。
+
+- `Settings`(`serde`、既定値、`validate()` が、範囲外を直して、警告の一覧を返す)と、設定ファイルの読み書き(一時ファイルからの置き換え、知らないキーを残す)
+- `Request` / `Response` / `ErrorCode` の型と、メッセージの読み書き(`Read` / `Write` に対する関数。パイプに依存しない)
+- Windows 用の `ControlClient`(`connect()`、`hello()`、`get_status()`、`reload_settings()` など)
+- サーバーの実装は、このクレートに含めない(`kinamoci-server` に置く)。依存を、`serde` / `serde_json` だけに、小さく保つ

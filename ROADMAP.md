@@ -58,7 +58,7 @@ Wikipedia などのコーパスから作るデータ(n-gram など)は CC BY-SA 
 ## フェーズ5: 見た目と周り
 
 - [ ] KinaMoci のデザインの候補ウィンドウ(きな粉色のすりガラス、小豆色の選択、角丸、なめらかな動き)
-- [ ] 設定画面(Windows は WinUI 3、Linux は GTK4)
+- [ ] 設定画面(Slint。エンジンのサーバーとは別のアプリ。設定ファイルと管理用パイプで、サーバーとやり取りする。[docs/settings.md](docs/settings.md)・[docs/ipc.md](docs/ipc.md))
 - [ ] Linux(fcitx5)対応
 - [ ] macOS 対応
 
