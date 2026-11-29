@@ -76,6 +76,18 @@ pub fn encode(reading: &str) -> Result<Vec<u8>, char> {
     reading.chars().map(|c| code_of(c).ok_or(c)).collect()
 }
 
+/// カタカナをひらがなにする(「ヴ」は「ゔ」、「ヵ」「ヶ」は「ゕ」「ゖ」)。ひらがなに当たる字がない文字はそのまま。
+/// 辞書の元データや解析器の読み(カタカナ)を、KinaMoci の読み(ひらがな)にするのに使う。
+pub fn katakana_to_hiragana(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            // ァ(U+30A1)〜ヶ(U+30F6) は、ぁ(U+3041)〜ゖ(U+3096) から 0x60 だけ後ろにある
+            'ァ'..='ヶ' => char::from_u32(c as u32 - 0x60).unwrap_or(c),
+            _ => c,
+        })
+        .collect()
+}
+
 /// 符号の列を読みに戻す。使われていない符号があれば `None`。
 pub fn decode(codes: &[u8]) -> Option<String> {
     // `Option` の要素を集めるときは、1つでも `None` があれば全体が `None` になる
@@ -85,6 +97,14 @@ pub fn decode(codes: &[u8]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn converts_katakana() {
+        assert_eq!(katakana_to_hiragana("トウキョウ"), "とうきょう");
+        assert_eq!(katakana_to_hiragana("ヴァイオリン"), "ゔぁいおりん");
+        assert_eq!(katakana_to_hiragana("ケーキ・ヶ"), "けーき・ゖ");
+        assert_eq!(katakana_to_hiragana("ヷ"), "ヷ");
+    }
 
     #[test]
     fn every_code_round_trips() {

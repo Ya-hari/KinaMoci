@@ -101,17 +101,6 @@ pub struct Report {
     pub per_pos: Vec<(String, u16, i16, usize)>,
 }
 
-/// カタカナをひらがなにする(「ヴ」は「ゔ」、「ヵ」「ヶ」は「ゕ」「ゖ」)。ひらがなに当たる字がない文字はそのまま。
-pub fn katakana_to_hiragana(text: &str) -> String {
-    text.chars()
-        .map(|c| match c {
-            // ァ(U+30A1)〜ヶ(U+30F6) は、ぁ(U+3041)〜ゖ(U+3096) から 0x60 だけ後ろにある
-            'ァ'..='ヶ' => char::from_u32(c as u32 - 0x60).unwrap_or(c),
-            _ => c,
-        })
-        .collect()
-}
-
 /// 表記が略語か(ASCII の大文字・数字・`&` `-` `.` だけで、大文字を1つ以上含む)。
 fn is_acronym(surface: &str) -> bool {
     surface.chars().any(|c| c.is_ascii_uppercase())
@@ -149,7 +138,7 @@ pub fn parse_record(record: &csv::StringRecord) -> Result<SudachiEntry, Skip> {
     if !surface.chars().any(char::is_alphanumeric) {
         return Err(Skip::Symbol);
     }
-    let reading = katakana_to_hiragana(reading);
+    let reading = kana::katakana_to_hiragana(reading);
     if reading.is_empty() || kana::encode(&reading).is_err() {
         return Err(Skip::Unencodable);
     }
@@ -318,13 +307,6 @@ mod tests {
 
     fn parse(line: &str) -> Result<SudachiEntry, Skip> {
         parse_record(&record(line))
-    }
-
-    #[test]
-    fn converts_katakana() {
-        assert_eq!(katakana_to_hiragana("トウキョウ"), "とうきょう");
-        assert_eq!(katakana_to_hiragana("ヴァイオリン"), "ゔぁいおりん");
-        assert_eq!(katakana_to_hiragana("ケーキ・ヶ"), "けーき・ゖ");
     }
 
     #[test]

@@ -126,6 +126,11 @@ impl Converter {
         })
     }
 
+    /// 辞書にない読みに使う品詞とコスト。
+    pub(crate) fn unknown_word(&self) -> UnknownWord {
+        self.unknown
+    }
+
     /// ペナルティの大きさ。
     pub fn penalties(&self) -> Penalties {
         self.penalties
@@ -148,7 +153,12 @@ impl Converter {
 
     /// 読みのラティスを作る。節点のペナルティ(記号など)もここで足す。
     pub fn lattice(&self, reading: &str) -> Lattice {
-        let mut lattice = Lattice::build(reading, &self.dictionaries, self.unknown);
+        self.lattice_filtered(reading, &|_| true)
+    }
+
+    /// 表記が `keep` に合う辞書の語だけで、読みのラティスを作る([`Lattice::build_filtered`])。
+    pub fn lattice_filtered(&self, reading: &str, keep: &dyn Fn(&str) -> bool) -> Lattice {
+        let mut lattice = Lattice::build_filtered(reading, &self.dictionaries, self.unknown, keep);
         let len = lattice.len();
         for node in lattice.nodes_mut() {
             let whole = node.start == 0 && node.end == len;
