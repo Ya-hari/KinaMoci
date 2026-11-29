@@ -65,8 +65,8 @@ struct EngineArgs {
     #[arg(long)]
     lm: Option<PathBuf>,
 
-    /// 言語モデルの重み
-    #[arg(long, default_value_t = 1.0)]
+    /// 言語モデルの重み(既定の 5 は、Wikipedia の dev セットで決めた値。docs/corpus.md を参照)
+    #[arg(long, default_value_t = 5.0)]
     lm_weight: f64,
 
     /// 並べ替える候補の数
