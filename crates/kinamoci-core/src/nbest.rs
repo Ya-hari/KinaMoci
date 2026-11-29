@@ -14,7 +14,7 @@
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashSet};
 
-use crate::converter::{BOS_EOS_ID, Conversion, Converter, segment};
+use crate::converter::{Conversion, Converter, segment};
 use crate::lattice::Lattice;
 
 /// 伸ばす回数の上限の既定値。表記が同じ並び方がとても多いときに、探索が終わらなくなるのを防ぐ。
@@ -64,7 +64,7 @@ impl Converter {
             let Some((to_here, _)) = forward[id] else {
                 continue;
             };
-            let back = self.link(lattice.node(id).right_id, BOS_EOS_ID);
+            let back = self.eos_cost(lattice.node(id));
             heap.push(Reverse((to_here + back, arena.len())));
             arena.push(Partial {
                 node: id,
@@ -98,12 +98,12 @@ impl Converter {
             }
 
             // 1語前に伸ばす。位置 node.start で終わる節点が、この節点の前に来られる
-            let after = arena[index].back + i64::from(node.cost);
+            let after = arena[index].back + node.total_cost();
             for &prev in lattice.ends_at(node.start) {
                 let Some((to_prev, _)) = forward[prev] else {
                     continue;
                 };
-                let back = after + self.link(lattice.node(prev).right_id, node.left_id);
+                let back = after + self.transition_cost(lattice.node(prev), node);
                 heap.push(Reverse((to_prev + back, arena.len())));
                 arena.push(Partial {
                     node: prev,
@@ -132,6 +132,7 @@ mod tests {
     use std::collections::HashMap;
 
     use super::*;
+    use crate::lattice::Node;
     use crate::testutil::mini;
 
     /// ラティスの並び方をすべて数え上げ、表記ごとの一番安いコストを、安い順に返す(答え合わせ用)。
@@ -139,44 +140,41 @@ mod tests {
         let lattice = converter.lattice(reading);
         let mut best: HashMap<String, i64> = HashMap::new();
         // 再帰で、位置 pos から文の終わりまでの並び方をすべてたどる
+        // `prev` は1つ前の節点(文の始めなら None)
         fn walk(
             c: &Converter,
             lattice: &Lattice,
-            pos: usize,
-            prev_right: u16,
+            prev: Option<&Node>,
             text: String,
             cost: i64,
             best: &mut HashMap<String, i64>,
         ) {
+            let pos = prev.map_or(0, |p| p.end);
             if pos == lattice.len() {
-                let total = cost + c.link(prev_right, BOS_EOS_ID);
+                // 読みが空でなければ、ここに来るときは必ず prev がある
+                let total = cost + prev.map_or(0, |p| c.eos_cost(p));
                 let entry = best.entry(text).or_insert(i64::MAX);
                 *entry = (*entry).min(total);
                 return;
             }
             for &id in lattice.starts_at(pos) {
                 let node = lattice.node(id);
-                let cost = cost + c.link(prev_right, node.left_id) + i64::from(node.cost);
+                let link = match prev {
+                    Some(p) => c.transition_cost(p, node),
+                    None => c.bos_cost(node),
+                };
+                let cost = cost + link + node.total_cost();
                 walk(
                     c,
                     lattice,
-                    node.end,
-                    node.right_id,
+                    Some(node),
                     text.clone() + &node.surface,
                     cost,
                     best,
                 );
             }
         }
-        walk(
-            converter,
-            &lattice,
-            0,
-            BOS_EOS_ID,
-            String::new(),
-            0,
-            &mut best,
-        );
+        walk(converter, &lattice, None, String::new(), 0, &mut best);
         let mut list: Vec<(String, i64)> = best.into_iter().collect();
         list.sort_by_key(|(text, cost)| (*cost, text.clone()));
         list
