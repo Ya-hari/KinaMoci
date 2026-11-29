@@ -123,3 +123,22 @@ result: {}
 - `Request` / `Response` / `ErrorCode` の型と、メッセージの読み書き(`Read` / `Write` に対する関数。パイプに依存しない)
 - Windows 用の `ControlClient`(`connect()`、`hello()`、`get_status()`、`reload_settings()` など)
 - サーバーの実装は、このクレートに含めない(`kinamoci-server` に置く)。依存を、`serde` / `serde_json` だけに、小さく保つ
+
+## 手で試す(設定画面を作る前の確認)
+
+```powershell
+cargo run -p kinamoci-server                                       # サーバーを動かす(デバッグビルドは、コンソールの窓が出る)
+cargo run -p kinamoci-ipc --example ctl -- status                  # サーバーの状態(GetStatus)
+cargo run -p kinamoci-ipc --example ctl -- settings                # サーバーがいま使っている設定(GetEffectiveSettings)
+cargo run -p kinamoci-ipc --example ctl -- reload                  # settings.json の読み直し(ReloadSettings)
+cargo run -p kinamoci-ipc --example ctl -- shutdown                # サーバーを終了(Shutdown)
+```
+
+- サーバーは、`--settings <settings.json のパス>` と `--pipe <パイプの全体の名前>` で、設定ファイルとパイプ名を変えられる(試すときに、本物と、ぶつからないように)。`ctl` にも、`--pipe` を付ける
+- サーバーを、もう 1 つ起動しても、すぐ終了する(ユーザーごとに 1 つだけ)
+- サーバーのログ: `%LOCALAPPDATA%\KinaMoci\log\server.log`(起動・Hello・設定の読み直し・終了)
+
+## 実装
+
+- `crates/kinamoci-ipc`: 上の型・読み書き・クライアント
+- `crates/kinamoci-server`: サーバー。`state`(設定の読み込み・読み直し・更新時刻の見張り)、`serve`(1 つの接続の処理。メモリの上でもテストできる)、`pipe`(Windows の名前付きパイプ。そのユーザーだけ・リモート拒否・サーバーは 1 つだけ)
