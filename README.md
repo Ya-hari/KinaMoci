@@ -52,12 +52,16 @@ Windows では、取得スクリプトは Git Bash で、`cargo` は PowerShell 
 
 ## 変換を試す
 
-辞書を作ったら、ローマ字かひらがなを変換できます(いまは1位の結果だけを出します)。
+辞書を作ったら、ローマ字かひらがなを変換できます。
 
 ```sh
 cargo run --release -p kinamoci-cli -- convert kyouhaiitenkidesune          # 今日はいい天気ですね
 cargo run --release -p kinamoci-cli -- convert --segments きょうはいいてんき  # 語の区切り・品詞・コストも表示
+cargo run --release -p kinamoci-cli -- convert -n 5 kisya                   # 上位5件の候補
+cargo run --release -p kinamoci-cli -- interactive                          # 対話モード
 ```
+
+対話モードでは、1行入れて Enter を押すたびに候補を出します。`:s 番号` でその候補の語の区切りと品詞、`:n 数` で候補の数の変更、`:q` で終わります。
 
 Mozc の辞書を取得しなくても、テスト用のミニ辞書(`data/testdict/`、28語)で試せます。
 
