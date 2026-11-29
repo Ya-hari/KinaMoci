@@ -50,6 +50,23 @@ cargo run --release -p kinamoci-dictool -- lookup build/base-mozc.kmdic きょ�
 
 Windows では、取得スクリプトは Git Bash で、`cargo` は PowerShell で実行してください。
 
+## 変換を試す
+
+辞書を作ったら、ローマ字かひらがなを変換できます(いまは1位の結果だけを出します)。
+
+```sh
+cargo run --release -p kinamoci-cli -- convert kyouhaiitenkidesune          # 今日はいい天気ですね
+cargo run --release -p kinamoci-cli -- convert --segments きょうはいいてんき  # 語の区切り・品詞・コストも表示
+```
+
+Mozc の辞書を取得しなくても、テスト用のミニ辞書(`data/testdict/`、28語)で試せます。
+
+```sh
+cargo run --release -p kinamoci-dictool -- build-connection data/testdict/mini-connection.tsv -o build/mini.kmcon
+cargo run --release -p kinamoci-dictool -- build data/testdict/mini.tsv -o build/mini.kmdic --name mini --connection build/mini.kmcon
+cargo run --release -p kinamoci-cli -- convert --dict build/mini.kmdic --connection build/mini.kmcon kyoutoasobu
+```
+
 ## フェーズ1の予定
 
 | PR | 内容 |

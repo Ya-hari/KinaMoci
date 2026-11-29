@@ -3,7 +3,8 @@
 //! ```text
 //! scripts/fetch/mozc.sh                                  # Mozc の辞書を work/sources/mozc に取得
 //! kinamoci-dictool import-mozc                           # build/base-mozc.kmdic と build/mozc.kmcon を作る
-//! kinamoci-dictool build data/testdict/mini.tsv -o build/mini.kmdic --name mini
+//! kinamoci-dictool build-connection data/testdict/mini-connection.tsv -o build/mini.kmcon
+//! kinamoci-dictool build data/testdict/mini.tsv -o build/mini.kmdic --name mini --connection build/mini.kmcon
 //! kinamoci-dictool lookup build/base-mozc.kmdic きょう
 //! kinamoci-dictool lookup build/base-mozc.kmdic きょうはいいてんき --prefix
 //! kinamoci-dictool info build/base-mozc.kmdic
@@ -19,7 +20,7 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
-use kinamoci_dict::{Connection, Dictionary, DictionaryBuilder, Entry, kana};
+use kinamoci_dict::{Connection, ConnectionBuilder, Dictionary, DictionaryBuilder, Entry, kana};
 
 /// KinaMoci の辞書を作る・調べる
 #[derive(Parser)]
@@ -53,9 +54,16 @@ enum Command {
         /// 辞書パックの名前
         #[arg(long, default_value = "unnamed")]
         name: String,
-        /// 品詞体系の ID(組み合わせる連接表と同じ値にする)
-        #[arg(long, default_value_t = 0)]
-        pos_system_id: u64,
+        /// 組み合わせる連接表(.kmcon)。品詞体系の ID をここから取る。省略すると ID は 0
+        #[arg(long)]
+        connection: Option<PathBuf>,
+    },
+    /// 手書き用のテキスト形式(data/testdict/mini-connection.tsv)から連接表を作る
+    BuildConnection {
+        input: PathBuf,
+        /// 出力する連接表(.kmcon)
+        #[arg(short, long)]
+        output: PathBuf,
     },
     /// 読みで辞書を引く
     Lookup {
@@ -85,8 +93,9 @@ fn main() -> Result<(), Box<dyn Error>> {
             input,
             output,
             name,
-            pos_system_id,
-        } => build(&input, &output, &name, pos_system_id),
+            connection,
+        } => build(&input, &output, &name, connection.as_deref()),
+        Command::BuildConnection { input, output } => build_connection(&input, &output),
         Command::Lookup {
             dictionary,
             reading,
@@ -131,8 +140,12 @@ fn build(
     input: &Path,
     output: &Path,
     name: &str,
-    pos_system_id: u64,
+    connection: Option<&Path>,
 ) -> Result<(), Box<dyn Error>> {
+    let pos_system_id = match connection {
+        Some(path) => Connection::open(path)?.pos_system_id(),
+        None => 0,
+    };
     let text = std::fs::read_to_string(input)?;
     let entries = mozc::parse_dictionary(&text, &input.display().to_string(), None)?;
 
@@ -159,6 +172,26 @@ fn build(
     }
     builder.write_to(output)?;
     println!("{count} 語を {} に書きました", output.display());
+    Ok(())
+}
+
+fn build_connection(input: &Path, output: &Path) -> Result<(), Box<dyn Error>> {
+    let text = std::fs::read_to_string(input)?;
+    let mut builder = ConnectionBuilder::from_text(&text)?;
+    builder.set_meta_json(
+        serde_json::json!({
+            "format": "kinamoci-meta",
+            "version": 0,
+            "name": output.file_stem().map(|s| s.to_string_lossy()),
+            "sources": [],
+        })
+        .to_string(),
+    );
+    if let Some(parent) = output.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    builder.write_to(output)?;
+    println!("連接表を {} に書きました", output.display());
     Ok(())
 }
 

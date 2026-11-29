@@ -1,0 +1,167 @@
+//! ラティス(読みの区切り方と、そこに当てはまる語の候補を、すべて並べたグラフ)。
+//!
+//! 「きょうは」なら、位置 0〜1 に「木・気」、0〜2 に「今日・京」、2〜3 に「は・歯」…のように、
+//! 読みのどこからどこまでにどの語が当てはまるかを、節点(ノード)として持つ。
+//! 位置は文字の数で数える(「きょうは」は 4 文字なので、位置は 0〜4)。
+//!
+//! 一番よい並び方(1位の変換)を選ぶのは [`crate::converter`] のビタビ探索。
+
+use kinamoci_dict::{Dictionary, kana};
+
+/// 辞書にない読みを1文字の語として置くときの、品詞とコスト。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnknownWord {
+    pub left_id: u16,
+    pub right_id: u16,
+    /// 1文字あたりのコスト。辞書の語より選ばれにくいよう、大きくしておく
+    pub cost: i16,
+}
+
+/// 語がどこから来たか。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origin {
+    /// 辞書の語。`dictionary` は Converter に渡した辞書の何番目か、`source` はその辞書の中の出典の番号
+    Dictionary { dictionary: usize, source: u8 },
+    /// 辞書になかったので、読みの1文字をそのまま語にしたもの
+    Unknown,
+}
+
+/// ラティスの1つの節点(読みの `start..end` に当てはまる1語)。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Node {
+    pub start: usize,
+    pub end: usize,
+    pub surface: String,
+    pub left_id: u16,
+    pub right_id: u16,
+    pub cost: i16,
+    pub origin: Origin,
+}
+
+/// ラティス。
+#[derive(Debug, Clone)]
+pub struct Lattice {
+    chars: Vec<char>,
+    nodes: Vec<Node>,
+    /// `starts[i]` は位置 i で始まる節点の番号(`nodes` の添字)
+    starts: Vec<Vec<usize>>,
+    /// `ends[i]` は位置 i で終わる節点の番号
+    ends: Vec<Vec<usize>>,
+}
+
+impl Lattice {
+    /// 読み(ひらがな)からラティスを作る。
+    ///
+    /// どの位置にも、辞書にない場合に備えて1文字の語([`Origin::Unknown`])を必ず置く。
+    /// こうしておくと、どんな読みでも文の始めから終わりまでの並び方が少なくとも1つある。
+    pub fn build(reading: &str, dictionaries: &[Dictionary], unknown: UnknownWord) -> Lattice {
+        let chars: Vec<char> = reading.chars().collect();
+        // 文字ごとの符号。辞書の読みに使えない文字(漢字など)は None
+        let codes: Vec<Option<u8>> = chars.iter().map(|&c| kana::code_of(c)).collect();
+
+        let mut lattice = Lattice {
+            starts: vec![Vec::new(); chars.len()],
+            ends: vec![Vec::new(); chars.len() + 1],
+            nodes: Vec::new(),
+            chars,
+        };
+
+        for start in 0..lattice.chars.len() {
+            for (index, dict) in dictionaries.iter().enumerate() {
+                lattice.add_words_from(start, &codes, index, dict);
+            }
+            lattice.push(Node {
+                start,
+                end: start + 1,
+                surface: lattice.chars[start].to_string(),
+                left_id: unknown.left_id,
+                right_id: unknown.right_id,
+                cost: unknown.cost,
+                origin: Origin::Unknown,
+            });
+        }
+        lattice
+    }
+
+    /// 位置 `start` から始まる、辞書 `dict` の語をすべて置く。
+    fn add_words_from(
+        &mut self,
+        start: usize,
+        codes: &[Option<u8>],
+        index: usize,
+        dict: &Dictionary,
+    ) {
+        let trie = dict.trie();
+        let mut node = trie.root();
+        // トライを1文字ずつ進め、読みが登録されている所に来るたびに、その読みの語を置く
+        for (offset, code) in codes[start..].iter().enumerate() {
+            // `let Some(x) = ... else { break }` で、使えない文字かトライの行き止まりで止める
+            let Some(code) = *code else { break };
+            let Some(next) = trie.step(node, code) else {
+                break;
+            };
+            node = next;
+            let Some(group) = trie.value(node) else {
+                continue;
+            };
+            let end = start + offset + 1;
+            for entry in dict.entries(group) {
+                self.push(Node {
+                    start,
+                    end,
+                    surface: entry.surface.to_string(),
+                    left_id: entry.left_id,
+                    right_id: entry.right_id,
+                    cost: entry.cost,
+                    origin: Origin::Dictionary {
+                        dictionary: index,
+                        source: entry.source,
+                    },
+                });
+            }
+        }
+    }
+
+    fn push(&mut self, node: Node) {
+        let id = self.nodes.len();
+        self.starts[node.start].push(id);
+        self.ends[node.end].push(id);
+        self.nodes.push(node);
+    }
+
+    /// 読みの文字の数。
+    pub fn len(&self) -> usize {
+        self.chars.len()
+    }
+
+    /// 読みが空か。
+    pub fn is_empty(&self) -> bool {
+        self.chars.is_empty()
+    }
+
+    /// 読みの `start..end` の部分。
+    pub fn reading(&self, start: usize, end: usize) -> String {
+        self.chars[start..end].iter().collect()
+    }
+
+    /// すべての節点。
+    pub fn nodes(&self) -> &[Node] {
+        &self.nodes
+    }
+
+    /// 番号 `id` の節点。
+    pub fn node(&self, id: usize) -> &Node {
+        &self.nodes[id]
+    }
+
+    /// 位置 `pos` で始まる節点の番号。
+    pub fn starts_at(&self, pos: usize) -> &[usize] {
+        // `get` は範囲外なら None。`map_or` で、範囲外なら空のスライスを返す
+        self.starts.get(pos).map_or(&[], Vec::as_slice)
+    }
+
+    /// 位置 `pos` で終わる節点の番号。
+    pub fn ends_at(&self, pos: usize) -> &[usize] {
+        self.ends.get(pos).map_or(&[], Vec::as_slice)
+    }
+}
