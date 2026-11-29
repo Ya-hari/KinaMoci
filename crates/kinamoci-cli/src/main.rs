@@ -330,10 +330,16 @@ fn print_segments(converter: &Converter, conversion: &Conversion) {
             Origin::Unknown => "未知語".to_string(),
         };
         println!(
-            "      {}\t{}\t{}\t{}\t{}\t{}",
+            "      {}\t{}\t{}{}\t{}\t{}\t{}",
             s.reading,
             s.surface,
             s.word_cost,
+            // ペナルティがあれば「+5000」のように続けて出す
+            if s.penalty != 0 {
+                format!("+{}", s.penalty)
+            } else {
+                String::new()
+            },
             origin,
             s.left_id,
             conn.pos_name(s.left_id).unwrap_or("?")
