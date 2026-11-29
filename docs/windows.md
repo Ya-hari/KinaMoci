@@ -25,11 +25,15 @@ KinaMoci を Windows で使うための、入力メソッド(TSF のテキスト
 cargo build --release -p kinamoci-tsf           # target\release\kinamoci_tsf.dll ができる
 scripts\windows\sandbox.ps1                      # (1) 最初は、サンドボックスの中で登録して試す
 scripts\windows\install.ps1                      # (2) 問題がなければ、本体に登録する(管理者権限。昇格を求められる)
+scripts\windows\status.ps1                       # 登録の状態を調べる(読むだけ。管理者権限は要らない)
 scripts\windows\uninstall.ps1                    # 登録を消す(-Clean で、コピーした DLL のフォルダも消す)
 ```
 
 - `install.ps1` は、DLL を `%ProgramFiles%\KinaMoci\<ハッシュ>\` にコピーして、`regsvr32` で登録する。作り直すたびに別のフォルダになるので、使用中のアプリを閉じなくても登録し直せる(古いフォルダは、`uninstall.ps1 -Clean` で消す)
 - 登録しても、既定の入力メソッドは変わらない。**Win+Space** で「日本語 - KinaMoci」に切り替えて使う。Microsoft IME は、そのまま残る
+- `status.ps1` は、COM のクラス、TSF の入力メソッドとプロファイル・カテゴリ、DLL のファイル、ログを調べて、最後に OK/NG の一覧を出す。`install.ps1` の前後で実行して、比べる。登録しただけでは、このユーザーの言語リストには入らない(最後の項目が NG でよい)。「設定 > 時刻と言語 > 言語と地域 > 日本語 > キーボードの追加」で追加すると、Win+Space に出る
+- **スクリプトは、BOM 付きの UTF-8 で保存すること。** BOM がないと、Windows PowerShell 5.1(`powershell.exe`)が日本語を旧コードとして読んで、構文エラーになる(`install.ps1` が昇格し直すときは 5.1 で動くので、昇格したウィンドウが一瞬で閉じて、何も起きないように見える)。CI が 5.1 で構文と BOM を確かめる
+- 昇格したウィンドウは、終わったとき(失敗したときも)、Enter を押すまで閉じない。結果とエラーが読める
 - サンドボックス(`sandbox.ps1`)は、DLL と登録のスクリプトだけを読み取り専用で共有する(リポジトリ全体は渡さない)。ネットワークは切ってある。重いので、最初の登録の確認だけに使う
 
 ## 試すこと(手で確かめる)

@@ -1,4 +1,4 @@
-# Windows サンドボックスの中で、KinaMoci の入力メソッドを登録して試す(本体の PC には何もインストールしない)。
+﻿# Windows サンドボックスの中で、KinaMoci の入力メソッドを登録して試す(本体の PC には何もインストールしない)。
 # 最初の登録の確認用。サンドボックスは重いので、これで問題がなければ、あとは本体で install.ps1 を使う。
 #
 # 使い方: scripts\windows\sandbox.ps1     (先に cargo build --release -p kinamoci-tsf)
