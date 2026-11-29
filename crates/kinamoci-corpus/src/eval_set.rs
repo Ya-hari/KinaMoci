@@ -5,6 +5,12 @@
 //! - 表記が `min_chars`〜`max_chars` 文字で、すべての語が辞書の語で、読みに英数字を含まない
 //!
 //! その中から、決まった乱数の種で `count` 文を選ぶ(リザーバーサンプリング。全体を読み込まずに選べる)。
+//!
+//! 評価セットは2つ作る。取り置いた記事を、記事の ID で半分ずつに分ける。
+//! - `wiki-dev.tsv`: 重みなどを決める(調整する)ときに使う
+//! - `wiki-test.tsv`: 決めたあとの結果を測るときに使う。調整には使わない
+//!
+//! 調整に使った文で結果を測ると、よく見えすぎるため。記事で分けるので、同じ記事の文が両方に入ることはない。
 //! **出力は Wikipedia の文そのものなので、CC BY-SA になる。リポジトリには入れず、`work/` に置く。**
 
 use std::error::Error;
@@ -57,16 +63,76 @@ pub fn usable(record: &Record, options: &Options) -> bool {
         && !record.reading.chars().any(|c| c.is_ascii_alphanumeric())
 }
 
-/// `inputs`(区切り直した文の gzip)から評価セットを作り、`output` に書く。使える文の数を返す。
+/// 決まった数の文を、全体を読み込まずに無作為に選ぶ(リザーバーサンプリング)。
+struct Sampler {
+    rng: Rng,
+    count: usize,
+    seen: usize,
+    /// (読んだ順の番号, 読み, 表記)
+    sample: Vec<(usize, String, String)>,
+}
+
+impl Sampler {
+    fn new(count: usize, seed: u64) -> Sampler {
+        Sampler {
+            rng: Rng(seed.max(1)),
+            count,
+            seen: 0,
+            sample: Vec::with_capacity(count),
+        }
+    }
+
+    /// i 番目の文を、count / (i + 1) の確率で、選んだものと入れ替える。
+    fn offer(&mut self, reading: String, surface: String) {
+        if self.sample.len() < self.count {
+            self.sample.push((self.seen, reading, surface));
+        } else {
+            let j = (self.rng.next() % (self.seen as u64 + 1)) as usize;
+            if j < self.count {
+                self.sample[j] = (self.seen, reading, surface);
+            }
+        }
+        self.seen += 1;
+    }
+
+    /// 選んだ文を `path` に書く。
+    fn write(mut self, path: &Path, part: &str) -> Result<(), Box<dyn Error>> {
+        // 読んだ順に並べ直す(毎回同じ並びにするため)
+        self.sample.sort();
+        let mut out = BufWriter::new(File::create(path)?);
+        writeln!(
+            out,
+            "# Wikipedia(日本語版)の文から作った評価セット({part})。CC BY-SA 4.0。リポジトリに入れないこと"
+        )?;
+        writeln!(
+            out,
+            "# kinamoci-corpus make-eval で作った(取り置いた記事の文から {} 文)",
+            self.sample.len()
+        )?;
+        writeln!(out, "# reading	expected	tags	left_context	unwanted	note")?;
+        for (_, reading, surface) in &self.sample {
+            writeln!(out, "{reading}	{surface}	wiki,wiki-{part}")?;
+        }
+        out.flush()?;
+        Ok(())
+    }
+}
+
+/// 取り置いた記事のうち、dev に使う記事か(記事の ID を 100 で割った数が奇数)。
+fn is_dev(page_id: u64) -> bool {
+    (page_id / 100) % 2 == 1
+}
+
+/// `inputs`(区切り直した文の gzip)から評価セットを作り、`out_dir` に
+/// `wiki-dev.tsv` と `wiki-test.tsv` を書く。使える文の数を (dev, test) で返す。
 pub fn make_eval(
     inputs: &[PathBuf],
-    output: &Path,
+    out_dir: &Path,
     options: Options,
-) -> Result<usize, Box<dyn Error>> {
-    let mut rng = Rng(options.seed.max(1));
-    // (読んだ順の番号, 読み, 表記)
-    let mut sample: Vec<(usize, String, String)> = Vec::with_capacity(options.count);
-    let mut seen = 0;
+) -> Result<(usize, usize), Box<dyn Error>> {
+    // dev と test で別の種にする
+    let mut dev = Sampler::new(options.count, options.seed);
+    let mut test = Sampler::new(options.count, options.seed.wrapping_add(1));
     for input in inputs {
         let file =
             File::open(input).map_err(|e| format!("{} を開けません: {e}", input.display()))?;
@@ -78,42 +144,18 @@ pub fn make_eval(
             if !usable(&record, &options) {
                 continue;
             }
-            // リザーバーサンプリング: i 番目の文を、count / (i + 1) の確率で入れ替える
-            if sample.len() < options.count {
-                sample.push((seen, record.reading, record.surface));
+            let sampler = if is_dev(record.page_id) {
+                &mut dev
             } else {
-                let j = (rng.next() % (seen as u64 + 1)) as usize;
-                if j < options.count {
-                    sample[j] = (seen, record.reading, record.surface);
-                }
-            }
-            seen += 1;
+                &mut test
+            };
+            sampler.offer(record.reading, record.surface);
         }
     }
-    // 読んだ順に並べ直す(毎回同じ並びにするため)
-    sample.sort();
-
-    if let Some(parent) = output.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let mut out = BufWriter::new(File::create(output)?);
-    writeln!(
-        out,
-        "# Wikipedia(日本語版)の文から作った評価セット。CC BY-SA 4.0。リポジトリに入れないこと"
-    )?;
-    writeln!(
-        out,
-        "# kinamoci-corpus make-eval で作った(取り置いた記事の文から {} 文)",
-        sample.len()
-    )?;
-    writeln!(
-        out,
-        "# reading\texpected\ttags\tleft_context\tunwanted\tnote"
-    )?;
-    for (_, reading, surface) in &sample {
-        writeln!(out, "{reading}\t{surface}\twiki")?;
-    }
-    out.flush()?;
+    let seen = (dev.seen, test.seen);
+    std::fs::create_dir_all(out_dir)?;
+    dev.write(&out_dir.join("wiki-dev.tsv"), "dev")?;
+    test.write(&out_dir.join("wiki-test.tsv"), "test")?;
     Ok(seen)
 }
 
@@ -152,6 +194,19 @@ mod tests {
             &line("held", "2025ねんのてんき", "2025年の天気", 1),
             &options
         ));
+    }
+
+    #[test]
+    fn dev_and_test_are_split_by_article() {
+        assert!(!is_dev(0));
+        assert!(is_dev(100));
+        assert!(!is_dev(200));
+        let mut sampler = Sampler::new(2, 7);
+        for i in 0..10 {
+            sampler.offer(format!("r{i}"), format!("s{i}"));
+        }
+        assert_eq!(sampler.sample.len(), 2);
+        assert_eq!(sampler.seen, 10);
     }
 
     #[test]

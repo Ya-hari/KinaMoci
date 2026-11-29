@@ -4,7 +4,7 @@
 //! kinamoci-corpus extract jawiki-…-cirrussearch-content.json.gz --out-dir work/corpus/sentences
 //! cut -f3 sentences-00.tsv | sudachi -a -m C --split-sentences no \
 //!   | kinamoci-corpus realign --sentences sentences-00.tsv -o aligned-00.tsv.gz --oov oov-00.tsv
-//! kinamoci-corpus make-eval work/corpus/aligned/aligned-*.tsv.gz -o work/corpus/eval/wiki.tsv
+//! kinamoci-corpus make-eval work/corpus/aligned/aligned-*.tsv.gz --out-dir work/corpus/eval
 //! ```
 //!
 //! まとめて動かすときは `scripts/corpus/wiki.sh` を使う。重い処理なので、Linux の VM で動かす想定。
@@ -69,10 +69,10 @@ enum Command {
     MakeEval {
         /// realign の出力(gzip)
         inputs: Vec<PathBuf>,
-        /// 出力(work/ の下に置くこと)
-        #[arg(short, long)]
-        output: PathBuf,
-        /// 文の数
+        /// 出力するディレクトリ(wiki-dev.tsv と wiki-test.tsv を書く。work/ の下に置くこと)
+        #[arg(long)]
+        out_dir: PathBuf,
+        /// dev と test の、それぞれの文の数
         #[arg(long, default_value_t = eval_set::Options::default().count)]
         count: usize,
     },
@@ -130,6 +130,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             );
             println!("空白を除いた文     {}", r.spaces_removed);
             println!("読みが使えない文   {}", r.rejected_reading);
+            println!("数字が混ざった語   {}", r.rejected_mixed_digits);
+            println!("かっこを含む語     {}", r.rejected_bracket);
             println!(
                 "語                 {}(辞書になかった語 {})",
                 r.words, r.unknown_words
@@ -138,18 +140,17 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         Command::MakeEval {
             inputs,
-            output,
+            out_dir,
             count,
         } => {
             let options = eval_set::Options {
                 count,
                 ..eval_set::Options::default()
             };
-            let usable = eval_set::make_eval(&inputs, &output, options)?;
+            let (dev, test) = eval_set::make_eval(&inputs, &out_dir, options)?;
             println!(
-                "使える文 {usable} から {} 文を選び、{} に書きました",
-                usable.min(count),
-                output.display()
+                "使える文 dev {dev}・test {test} から、それぞれ最大 {count} 文を選び、{} に書きました",
+                out_dir.display()
             );
         }
     }
