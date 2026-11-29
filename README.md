@@ -114,6 +114,8 @@ Wikipedia の文章は CC BY-SA 4.0 なので、作ったもの(`work/corpus/`)�
 
 コードは [Mozilla Public License 2.0(MPL-2.0)](LICENSE) です。著作権は ya-hari にあります。
 
+リポジトリに入れている自作のテストデータ(data/eval/sample.tsv、data/romaji/、data/testdict/ など)も、コードと同じ MPL-2.0 です。ただし、data/eval/sudachi-sample.tsv(SudachiDict の語)と、その語を含む data/eval/baseline/ の評価結果は、元データである SudachiDict(Apache-2.0)のライセンスに従います([data/eval/README.md](data/eval/README.md))。
+
 辞書やデータのパック(辞書パック・n-gram など)には、コードのライセンス(MPL-2.0)は及びません。それぞれの元データのライセンスが適用されます。出典とライセンスは [sources.toml](sources.toml) にまとめてあり、辞書ファイルの META にも同梱が必要な文書ごと入ります。一覧を出力するコマンドは、辞書パックのオンオフと一緒に作ります。
 
 | 出典 | ライセンス | 備考 |
