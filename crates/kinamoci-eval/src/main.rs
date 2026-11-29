@@ -213,14 +213,21 @@ fn print_table(summary: &Summary, tags: &BTreeMap<String, Summary>, n: usize) {
         format!("{n}位以内"),
         "文字単位".to_string(),
         "平均順位".to_string(),
+        "不要な候補".to_string(),
     ];
     let print_row = |name: &str, cells: &[String]| {
-        let cells: Vec<String> = cells.iter().map(|c| pad(c, 10, false)).collect();
+        let cells: Vec<String> = cells.iter().map(|c| pad(c, 12, false)).collect();
         println!("{}{}", pad(name, 12, true), cells.join(""));
     };
     print_row("", &columns);
     let row = |name: &str, s: &Summary| {
         let rank = s.mean_rank.map_or("-".to_string(), |r| format!("{r:.2}"));
+        // unwanted を書いた問題がなければ「-」
+        let unwanted = if s.unwanted_cases == 0 {
+            "-".to_string()
+        } else {
+            s.unwanted_hits.to_string()
+        };
         print_row(
             name,
             &[
@@ -229,6 +236,7 @@ fn print_table(summary: &Summary, tags: &BTreeMap<String, Summary>, n: usize) {
                 percent(s.top_n),
                 percent(s.char_accuracy),
                 rank,
+                unwanted,
             ],
         );
     };
@@ -249,6 +257,16 @@ fn print_failures(results: &[CaseResult]) {
         println!("  {}:{}  {}", r.file, r.line, r.reading);
         println!("    正解 {}({rank})", r.expected.join(" | "));
         println!("    1位  {}", r.top1);
+    }
+
+    let unwanted: Vec<&CaseResult> = results
+        .iter()
+        .filter(|r| !r.unwanted_hits.is_empty())
+        .collect();
+    println!("\n出てほしくない候補が出た問題({} 問)", unwanted.len());
+    for r in unwanted {
+        println!("  {}:{}  {}", r.file, r.line, r.reading);
+        println!("    {}", r.unwanted_hits.join(" | "));
     }
 }
 
@@ -286,6 +304,13 @@ fn print_comparison(path: &Path, baseline: &Report, current: &Report) {
         baseline.summary.char_accuracy,
         current.summary.char_accuracy,
     );
+    println!(
+        "  {} {:>7} → {:>7}  ({:+})",
+        pad("不要な候補", 10, true),
+        baseline.summary.unwanted_hits,
+        current.summary.unwanted_hits,
+        current.summary.unwanted_hits as i64 - baseline.summary.unwanted_hits as i64
+    );
 
     let before: HashMap<(String, String), &CaseResult> =
         baseline.cases.iter().map(|r| (key(r), r)).collect();
@@ -319,6 +344,23 @@ fn print_comparison(path: &Path, baseline: &Report, current: &Report) {
     };
     show("順位がよくなった問題", &better);
     show("順位が悪くなった問題", &worse);
+
+    // 出てほしくない候補の数が変わった問題
+    let changed: Vec<(&CaseResult, &CaseResult)> = current
+        .cases
+        .iter()
+        .filter_map(|now| before.get(&key(now)).map(|old| (*old, now)))
+        .filter(|(old, now)| old.unwanted_hits.len() != now.unwanted_hits.len())
+        .collect();
+    println!("  不要な候補の数が変わった問題({} 問)", changed.len());
+    for (old, now) in changed {
+        println!(
+            "    {}  {} → {}",
+            now.reading,
+            old.unwanted_hits.len(),
+            now.unwanted_hits.len()
+        );
+    }
     if new > 0 {
         println!("  基準にない問題 {new} 問");
     }

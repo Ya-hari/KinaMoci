@@ -1,7 +1,46 @@
-//! テストセット(TSV)の読み込み。形式は data/eval/README.md(v1)。
+//! テストセット(TSV)の読み込み。形式は data/eval/README.md(v2)。
+//!
+//! 列の並びは、列名を書いたコメント行(`# reading<TAB>expected<TAB>...`)で決まる。
+//! その行がなければ v2 の並び([`DEFAULT_COLUMNS`])とみなす。v1 のファイルも、列名の行があればそのまま読める。
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
+
+/// 列名の行がないときの列の並び(v2)。
+pub const DEFAULT_COLUMNS: [Column; 6] = [
+    Column::Reading,
+    Column::Expected,
+    Column::Tags,
+    Column::LeftContext,
+    Column::Unwanted,
+    Column::Note,
+];
+
+/// テストセットの列。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Column {
+    Reading,
+    Expected,
+    Tags,
+    LeftContext,
+    Unwanted,
+    Note,
+}
+
+impl Column {
+    fn from_name(name: &str) -> Option<Column> {
+        // 文字列のパターンで match すると、名前ごとに分けられる
+        match name {
+            "reading" => Some(Column::Reading),
+            "expected" => Some(Column::Expected),
+            "tags" => Some(Column::Tags),
+            "left_context" => Some(Column::LeftContext),
+            "unwanted" => Some(Column::Unwanted),
+            "note" => Some(Column::Note),
+            _ => None,
+        }
+    }
+}
 
 /// テストセットの1問。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,49 +55,85 @@ pub struct Case {
     pub tags: Vec<String>,
     /// 直前に確定していた文字列。いまの評価では使わない(将来の並べ替えの評価用)
     pub left_context: String,
+    /// 候補に出てほしくない文字列。上位 N 件の候補に、これを含むものがあれば数える
+    pub unwanted: Vec<String>,
+}
+
+/// 区切り文字で分け、空の部分を除く。
+fn split_list(text: &str, separator: char) -> Vec<String> {
+    text.split(separator)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// コメント行が列名の行(`# reading<TAB>...`)なら、列の並びを返す。そうでなければ `Ok(None)`。
+fn parse_header(comment: &str) -> Result<Option<Vec<Column>>, String> {
+    let names: Vec<&str> = comment.trim_start().split('\t').collect();
+    if names.first() != Some(&"reading") {
+        return Ok(None);
+    }
+    let mut columns = Vec::new();
+    for name in names {
+        let column =
+            Column::from_name(name.trim()).ok_or(format!("列名「{name}」がわかりません"))?;
+        if columns.contains(&column) {
+            return Err(format!("列名「{name}」が2回あります"));
+        }
+        columns.push(column);
+    }
+    if !columns.contains(&Column::Expected) {
+        return Err("列名に expected がありません".to_string());
+    }
+    Ok(Some(columns))
 }
 
 /// TSV の中身を読む。`file` はエラーの表示と結果の記録に使う名前。
 pub fn parse(text: &str, file: &str) -> Result<Vec<Case>, Box<dyn Error>> {
+    let mut columns: Vec<Column> = DEFAULT_COLUMNS.to_vec();
     let mut cases = Vec::new();
     for (index, line) in text.lines().enumerate() {
         let line_no = index + 1;
         // `lines()` は "\n" で区切るので、CRLF の "\r" が残る。それだけ取り除く(空白は取り除かない)
         let line = line.strip_suffix('\r').unwrap_or(line);
-        if line.is_empty() || line.starts_with('#') {
+        if line.is_empty() {
             continue;
         }
-        let mut columns = line.split('\t');
-        // `next()` は、次の列があれば Some、なければ None を返す
-        let reading = columns.next().unwrap_or_default();
-        let expected = columns.next().unwrap_or_default();
-        let tags = columns.next().unwrap_or_default();
-        let left_context = columns.next().unwrap_or_default();
-        // 5列目(note)以降は使わない
+        if let Some(comment) = line.strip_prefix('#') {
+            let header = parse_header(comment).map_err(|e| format!("{file}:{line_no}: {e}"))?;
+            if let Some(header) = header {
+                columns = header;
+            }
+            continue;
+        }
 
-        if reading.is_empty() {
-            return Err(format!("{file}:{line_no}: 読み(1列目)が空です").into());
-        }
-        let expected: Vec<String> = expected
-            .split('|')
-            .filter(|s| !s.is_empty())
-            .map(str::to_string)
-            .collect();
-        if expected.is_empty() {
-            return Err(format!("{file}:{line_no}: 正解(2列目)がありません").into());
-        }
-        cases.push(Case {
+        let mut case = Case {
             file: file.to_string(),
             line: line_no,
-            reading: reading.to_string(),
-            expected,
-            tags: tags
-                .split(',')
-                .filter(|s| !s.is_empty())
-                .map(str::to_string)
-                .collect(),
-            left_context: left_context.to_string(),
-        });
+            reading: String::new(),
+            expected: Vec::new(),
+            tags: Vec::new(),
+            left_context: String::new(),
+            unwanted: Vec::new(),
+        };
+        // `zip` で、列の種類と中身を1つずつ組にする(書かれていない後ろの列は空のまま)
+        for (column, value) in columns.iter().zip(line.split('\t')) {
+            match column {
+                Column::Reading => case.reading = value.to_string(),
+                Column::Expected => case.expected = split_list(value, '|'),
+                Column::Tags => case.tags = split_list(value, ','),
+                Column::LeftContext => case.left_context = value.to_string(),
+                Column::Unwanted => case.unwanted = split_list(value, '|'),
+                Column::Note => {}
+            }
+        }
+        if case.reading.is_empty() {
+            return Err(format!("{file}:{line_no}: 読み(reading)が空です").into());
+        }
+        if case.expected.is_empty() {
+            return Err(format!("{file}:{line_no}: 正解(expected)がありません").into());
+        }
+        cases.push(case);
     }
     Ok(cases)
 }
@@ -102,10 +177,11 @@ mod tests {
 
     #[test]
     fn parses_columns() {
-        let text = "# reading\texpected\n\
+        // 列名の行がなければ v2 の並び
+        let text = "# ただのコメント\n\
                     \n\
                     きょう\t今日\tdaily\n\
-                    こども\t子供|子ども\tdaily,chat\t前の文\tメモ\r\n\
+                    こども\t子供|子ども\tdaily,chat\t前の文\tコドモ|子共\tメモ\r\n\
                     き\t木\t\t前\n";
         let cases = parse(text, "a.tsv").unwrap();
         assert_eq!(cases.len(), 3);
@@ -115,8 +191,27 @@ mod tests {
         assert_eq!(cases[1].expected, ["子供", "子ども"]);
         assert_eq!(cases[1].tags, ["daily", "chat"]);
         assert_eq!(cases[1].left_context, "前の文");
+        assert_eq!(cases[1].unwanted, ["コドモ", "子共"]);
         assert!(cases[2].tags.is_empty());
         assert_eq!(cases[2].left_context, "前");
+        assert!(cases[2].unwanted.is_empty());
+    }
+
+    #[test]
+    fn header_sets_column_order() {
+        // v1 の列名の行(unwanted がなく、5列目が note)
+        let v1 = "# reading\texpected\ttags\tleft_context\tnote\nきょう\t今日\t\t\tメモ\n";
+        let cases = parse(v1, "a.tsv").unwrap();
+        assert!(cases[0].unwanted.is_empty());
+        // 並びを変えてもよい
+        let text = "# reading\tunwanted\texpected\nきょう\t京\t今日\n";
+        let cases = parse(text, "a.tsv").unwrap();
+        assert_eq!(cases[0].expected, ["今日"]);
+        assert_eq!(cases[0].unwanted, ["京"]);
+        // 知らない列名・同じ列名が2つ・expected がないのはエラー
+        assert!(parse("# reading\twhat\n", "a.tsv").is_err());
+        assert!(parse("# reading\treading\texpected\n", "a.tsv").is_err());
+        assert!(parse("# reading\ttags\n", "a.tsv").is_err());
     }
 
     #[test]

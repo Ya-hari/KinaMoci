@@ -4,6 +4,7 @@
 //! - **N位以内の正解率:** 上位 N 件のどこかに正解がある割合
 //! - **文字単位の正解率:** 1 − 編集距離 ÷ 正解の文字数(正解が複数あるときは一番近いもの)。0 未満は 0 にする
 //! - **平均順位:** 正解が N 位以内に入った問題だけで計算
+//! - **出てほしくない候補の数:** `unwanted` を書いた問題で、上位 N 件の候補のうち `unwanted` の文字列を含むものの数
 
 use std::collections::BTreeMap;
 
@@ -25,6 +26,13 @@ pub struct CaseResult {
     pub rank: Option<usize>,
     /// 1位の候補の、文字単位の正解率(0〜1)
     pub char_accuracy: f64,
+    /// 出てほしくない文字列(テストセットの unwanted)
+    // `#[serde(default)]` で、この項目がない古い結果の JSON も読めるようにする(空の Vec になる)
+    #[serde(default)]
+    pub unwanted: Vec<String>,
+    /// 上位 N 件の候補のうち、unwanted の文字列を含んでいたもの(順位の順)
+    #[serde(default)]
+    pub unwanted_hits: Vec<String>,
 }
 
 impl CaseResult {
@@ -42,6 +50,12 @@ impl CaseResult {
             .map(|expected| char_accuracy(&top1, expected))
             // f64 は `max` で比べられない(NaN があるため)ので、`fold` で大きいほうを残す
             .fold(0.0, f64::max);
+        let unwanted_hits = candidates
+            .iter()
+            // `any` は、どれか1つでも条件を満たせば true
+            .filter(|c| case.unwanted.iter().any(|u| c.contains(u.as_str())))
+            .cloned()
+            .collect();
         CaseResult {
             file: case.file.clone(),
             line: case.line,
@@ -51,6 +65,8 @@ impl CaseResult {
             top1,
             rank,
             char_accuracy,
+            unwanted: case.unwanted.clone(),
+            unwanted_hits,
         }
     }
 
@@ -99,13 +115,24 @@ pub struct Summary {
     pub char_accuracy: f64,
     /// 正解が N 位以内に入った問題の平均順位。1問もなければ None
     pub mean_rank: Option<f64>,
+    /// unwanted を書いた問題の数
+    #[serde(default)]
+    pub unwanted_cases: usize,
+    /// 上位 N 件に出た、出てほしくない候補の数の合計
+    #[serde(default)]
+    pub unwanted_hits: usize,
 }
 
 impl Summary {
     pub fn of<'a>(results: impl IntoIterator<Item = &'a CaseResult>) -> Summary {
         let (mut cases, mut top1, mut found, mut rank_sum, mut chars) = (0, 0, 0, 0, 0.0);
+        let (mut unwanted_cases, mut unwanted_hits) = (0, 0);
         for result in results {
             cases += 1;
+            if !result.unwanted.is_empty() {
+                unwanted_cases += 1;
+            }
+            unwanted_hits += result.unwanted_hits.len();
             if result.is_top1() {
                 top1 += 1;
             }
@@ -132,6 +159,8 @@ impl Summary {
                 chars / cases as f64
             },
             mean_rank: (found > 0).then(|| rank_sum as f64 / found as f64),
+            unwanted_cases,
+            unwanted_hits,
         }
     }
 }
@@ -167,7 +196,25 @@ mod tests {
             expected: expected.iter().map(|s| s.to_string()).collect(),
             tags: tags.iter().map(|s| s.to_string()).collect(),
             left_context: String::new(),
+            unwanted: Vec::new(),
         }
+    }
+
+    #[test]
+    fn counts_unwanted_candidates() {
+        let mut c = case(&["生活習慣病"], &["symbol"]);
+        c.unwanted = strings(&["′′", "アイ上お"]);
+        let r = CaseResult::score(
+            &c,
+            &strings(&["生活習慣病", "生活習慣′′", "生活′′", "生活習慣秒"]),
+        );
+        assert_eq!(r.unwanted_hits, ["生活習慣′′", "生活′′"]);
+        let other = CaseResult::score(&case(&["a"], &[]), &strings(&["′′"]));
+        // unwanted を書いていない問題は数えない
+        assert!(other.unwanted_hits.is_empty());
+        let (all, tags) = summarize(&[r, other]);
+        assert_eq!((all.unwanted_cases, all.unwanted_hits), (1, 2));
+        assert_eq!(tags["symbol"].unwanted_hits, 2);
     }
 
     fn strings(list: &[&str]) -> Vec<String> {
