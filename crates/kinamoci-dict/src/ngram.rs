@@ -11,6 +11,9 @@
 //! - α は割り引いたあとの確率(その n-gram がなければ 0)、γ は文脈ごとの残りの重み(その文脈がなければ 1)
 //! - γ は「1 − その文脈で残した α の合計」にしてあるので、n-gram を間引いても、確率の合計はちょうど 1 になる
 //! - 文の始めには `<s>` を2つ、終わりには `</s>` を1つ置く
+//! - `<unk>` は語彙にない語をまとめた1つの語として数えてあるので、その確率は語彙にない語すべての合計になる。
+//!   文の確率を求めるときは、語彙にない語1つの確率を「`<unk>` の確率 ÷ 語彙にない語の種類の数(`UNKT`)」とする
+//!   (割らないと、語彙にない珍しい語が、語彙にあるよく使う語より出やすくなってしまう)
 //!
 //! # セクション
 //! | タグ | 中身 |
@@ -19,6 +22,7 @@
 //! | `VOCB` | 語の一覧(`表記<TAB>読み` を改行でつないだもの、ID の順)。ID 0〜2 は `<unk>`・`<s>`・`</s>` |
 //! | `UNIG` | ID ごとに `p1`(f32)と `γ2`(f32) |
 //! | `BIGR` | 2-gram。鍵(u64、ID を 21 ビットずつ)と `α2`(f32)の 12 バイトを、鍵の順に並べたもの |
+//! | `UNKT` | 学習のときに `<unk>` にした語の種類の数(u64、1 以上) |
 //! | `TCTX` | 3-gram の文脈(2語)。鍵(u64)と `γ3`(f32)の 12 バイトを、鍵の順に |
 //! | `TRIG` | 3-gram。鍵(u64、ID を 21 ビットずつ)と `α3`(f32)の 12 バイトを、鍵の順に |
 
@@ -52,6 +56,7 @@ const TAG_UNIGRAM: [u8; 4] = *b"UNIG";
 const TAG_BIGRAM: [u8; 4] = *b"BIGR";
 const TAG_CONTEXT: [u8; 4] = *b"TCTX";
 const TAG_TRIGRAM: [u8; 4] = *b"TRIG";
+const TAG_UNK_TYPES: [u8; 4] = *b"UNKT";
 
 const ENTRY_SIZE: usize = 12;
 
@@ -79,6 +84,8 @@ pub struct NgramBuilder {
     bigrams: Vec<(u64, f32)>,
     contexts: Vec<(u64, f32)>,
     trigrams: Vec<(u64, f32)>,
+    /// `<unk>` にした語の種類の数
+    unk_types: u64,
     meta_json: String,
 }
 
@@ -98,6 +105,7 @@ impl NgramBuilder {
         Ok(NgramBuilder {
             vocab,
             unigrams: vec![(0.0, 1.0); size],
+            unk_types: 1,
             meta_json: "{}".to_string(),
             ..NgramBuilder::default()
         })
@@ -122,6 +130,11 @@ impl NgramBuilder {
 
     pub fn set_meta_json(&mut self, json: String) {
         self.meta_json = json;
+    }
+
+    /// `<unk>` にした語の種類の数を決める(0 は 1 として扱う)。
+    pub fn set_unk_types(&mut self, n: u64) {
+        self.unk_types = n.max(1);
     }
 
     /// (語彙, 2-gram, 3-gram の文脈, 3-gram) の数。
@@ -166,6 +179,7 @@ impl NgramBuilder {
         writer.add_section(TAG_BIGRAM, bigrams);
         writer.add_section(TAG_CONTEXT, contexts);
         writer.add_section(TAG_TRIGRAM, trigrams);
+        writer.add_section(TAG_UNK_TYPES, self.unk_types.to_le_bytes().to_vec());
         Ok(writer.to_bytes())
     }
 
@@ -183,6 +197,8 @@ pub struct NgramModel {
     bigrams: Range<usize>,
     contexts: Range<usize>,
     trigrams: Range<usize>,
+    /// `<unk>` にした語の種類の数(1 以上)
+    unk_types: u64,
     /// `表記<TAB>読み` → ID
     vocab: HashMap<Box<str>, u32>,
 }
@@ -207,6 +223,15 @@ impl NgramModel {
         let bigrams = header.require(TAG_BIGRAM)?;
         let contexts = header.require(TAG_CONTEXT)?;
         let trigrams = header.require(TAG_TRIGRAM)?;
+        let unk_range = header.require(TAG_UNK_TYPES)?;
+        let unk_types = match u64_at(bytes, unk_range.start) {
+            Some(n) if unk_range.len() == 8 && n >= 1 => n,
+            _ => {
+                return Err(DictError::format(
+                    "UNKT は 1 以上の数(8 バイト)にしてください",
+                ));
+            }
+        };
 
         let vocab_text = std::str::from_utf8(&bytes[vocab_range])
             .map_err(|_| DictError::format("VOCB が UTF-8 ではありません"))?;
@@ -236,8 +261,14 @@ impl NgramModel {
             bigrams,
             contexts,
             trigrams,
+            unk_types,
             vocab,
         })
+    }
+
+    /// `<unk>` にした語の種類の数。
+    pub fn unk_types(&self) -> u64 {
+        self.unk_types
     }
 
     fn bytes(&self) -> &[u8] {
@@ -320,12 +351,17 @@ impl NgramModel {
     }
 
     /// 語の ID の並び(文)の、確率の常用対数(`<s> <s>` で始め、`</s>` で終える)。
+    /// 語彙にない語(`<unk>`)は、`<unk>` の確率を [`NgramModel::unk_types`] で割った確率にする。
     pub fn sentence_log10(&self, ids: &[u32]) -> f64 {
         let (mut u, mut v) = (BOS, BOS);
         let mut total = 0.0;
+        let unk_log10 = (self.unk_types as f64).log10();
         for &w in ids.iter().chain(std::iter::once(&EOS)) {
             // 0 になると対数が無限大になるので、とても小さい値で止める
             total += self.prob(u, v, w).max(1e-12).log10();
+            if w == UNK {
+                total -= unk_log10;
+            }
             u = v;
             v = w;
         }
@@ -354,6 +390,7 @@ mod tests {
         b.add_context(BOS, BOS, 0.7);
         b.add_trigram(BOS, BOS, 3, 0.3);
         b.set_meta_json(r#"{"name":"test"}"#.to_string());
+        b.set_unk_types(10);
         NgramModel::from_bytes(b.build().unwrap()).unwrap()
     }
 
@@ -375,6 +412,16 @@ mod tests {
         let expected =
             m.prob(BOS, BOS, 3).log10() + m.prob(BOS, 3, 4).log10() + m.prob(3, 4, EOS).log10();
         assert!((total - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn unknown_words_share_the_unk_probability() {
+        let m = sample();
+        assert_eq!(m.unk_types(), 10);
+        // <unk> の確率を、語彙にない語の種類の数(10)で割る: log10 で 1 小さくなる
+        let total = m.sentence_log10(&[UNK]);
+        let class = m.prob(BOS, BOS, UNK).log10() + m.prob(BOS, UNK, EOS).log10();
+        assert!((total - (class - 1.0)).abs() < 1e-9);
     }
 
     #[test]

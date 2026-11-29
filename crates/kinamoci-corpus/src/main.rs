@@ -206,6 +206,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             println!("文                 {}", r.sentences);
             println!("語                 {}(<unk> {})", r.tokens, r.unk_tokens);
             println!("語彙               {}", r.vocab);
+            println!("<unk> にした語     {} 種類", r.unk_types);
             println!("3-gram の種類      {}", r.distinct_trigrams);
             println!("割引(3-gram)      {:?}", r.trigram_discounts);
             println!("割引(2-gram)      {:?}", r.bigram_discounts);

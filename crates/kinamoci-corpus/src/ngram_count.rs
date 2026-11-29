@@ -3,7 +3,8 @@
 //! メモリ 10GiB の VM でも動くよう、次のように分けて数える。
 //!
 //! 1. **語彙**: 学習用の記事(`train`)の、辞書の語(表記 + 読み)を数え、`min_count` 回以上の語に ID を振る。
-//!    それより少ない語と、辞書にない語は `<unk>` にする
+//!    それより少ない語と、辞書にない語は `<unk>` にする。`<unk>` にした語の種類の数も数えて、`.kmlm` に入れる
+//!    (使うときに `<unk>` の確率をこの数で割り、語彙にない語1つの確率にするため)
 //! 2. **ID の並びにする**: 文を語の ID の並びにして、`ids-NN.bin`(1語4バイト、文の終わりは `</s>`)に書く。
 //!    このあとは、このファイルを何度も読む(gzip を毎回ほどくより、ずっと速い)
 //! 3. **3-gram を数える**: 3-gram (u v w) を、真ん中の語 v のハッシュで `partitions` 個に分け、1つずつ数える。
@@ -16,7 +17,7 @@
 //! 間引き: 3-gram は `min_trigram` 回未満、2-gram は続き方の数が `min_bigram` 未満のものを捨てる。
 //! 残りの重み γ を「1 − 残した α の合計」にするので、間引いても確率の合計は 1 のまま。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::error::Error;
 use std::fs::File;
 use std::hash::{BuildHasherDefault, Hasher};
@@ -132,6 +133,8 @@ pub struct Report {
     pub tokens: u64,
     pub vocab: usize,
     pub unk_tokens: u64,
+    /// `<unk>` にした語の種類の数
+    pub unk_types: u64,
     pub distinct_trigrams: u64,
     pub trigram_discounts: Option<Discounts>,
     pub bigram_discounts: Option<Discounts>,
@@ -139,25 +142,36 @@ pub struct Report {
     pub kept: (usize, usize, usize, usize),
 }
 
-/// 1. 語彙を作る。戻り値は ID の順の語(先頭は `<unk>`・`<s>`・`</s>`)。
-fn build_vocab(inputs: &[PathBuf], options: &Options) -> Result<Vec<String>, Box<dyn Error>> {
-    let results: Vec<Result<HashMap<String, u64>, String>> = std::thread::scope(|scope| {
+/// 1つのファイルの語の数え。
+type WordCounts = (HashMap<String, u64>, HashSet<String>);
+
+/// 1. 語彙を作る。戻り値は (ID の順の語(先頭は `<unk>`・`<s>`・`</s>`), `<unk>` にした語の種類の数)。
+fn build_vocab(
+    inputs: &[PathBuf],
+    options: &Options,
+) -> Result<(Vec<String>, u64), Box<dyn Error>> {
+    let results: Vec<Result<WordCounts, String>> = std::thread::scope(|scope| {
         let handles: Vec<_> = inputs
             .iter()
             .map(|input| {
-                scope.spawn(move || -> Result<HashMap<String, u64>, String> {
+                scope.spawn(move || -> Result<WordCounts, String> {
+                    // 辞書の語は回数を数え、辞書にない語は種類だけを集める
                     let mut counts: HashMap<String, u64> = HashMap::new();
+                    let mut unknown: HashSet<String> = HashSet::new();
                     for_each_record(input, |record| {
                         for (w, (reading, surface)) in
                             record.words.iter().zip(record.word_strings())
                         {
+                            let key = vocab_key(&surface, &reading);
                             if w.known {
-                                *counts.entry(vocab_key(&surface, &reading)).or_default() += 1;
+                                *counts.entry(key).or_default() += 1;
+                            } else {
+                                unknown.insert(key);
                             }
                         }
                     })
                     .map_err(|e| e.to_string())?;
-                    Ok(counts)
+                    Ok((counts, unknown))
                 })
             })
             .collect();
@@ -167,11 +181,19 @@ fn build_vocab(inputs: &[PathBuf], options: &Options) -> Result<Vec<String>, Box
             .collect()
     });
     let mut total: HashMap<String, u64> = HashMap::new();
+    let mut unknown: HashSet<String> = HashSet::new();
     for result in results {
-        for (word, count) in result? {
+        let (counts, unknown_part) = result?;
+        for (word, count) in counts {
             *total.entry(word).or_default() += count;
         }
+        unknown.extend(unknown_part);
     }
+    // <unk> にする語の種類: 回数が少ない辞書の語と、辞書にない語(同じ語を2回数えないように)
+    let rare = total.values().filter(|&&c| c < options.min_count).count();
+    let unknown_only = unknown.iter().filter(|w| !total.contains_key(*w)).count();
+    drop(unknown);
+    let unk_types = (rare + unknown_only) as u64;
     let mut words: Vec<(String, u64)> = total
         .into_iter()
         .filter(|(_, c)| *c >= options.min_count)
@@ -180,7 +202,7 @@ fn build_vocab(inputs: &[PathBuf], options: &Options) -> Result<Vec<String>, Box
     words.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     let mut vocab = vec!["<unk>".to_string(), "<s>".to_string(), "</s>".to_string()];
     vocab.extend(words.into_iter().map(|(w, _)| w));
-    Ok(vocab)
+    Ok((vocab, unk_types))
 }
 
 /// gzip の区切り直した文を1行ずつ読み、学習用の記事の文だけを `f` に渡す。
@@ -405,9 +427,13 @@ pub fn count_ngrams(
     let log = |message: &str| eprintln!("[{:>5.0} 秒] {message}", started.elapsed().as_secs_f64());
 
     log("語彙を数える");
-    let vocab = build_vocab(inputs, &options)?;
+    let (vocab, unk_types) = build_vocab(inputs, &options)?;
     report.vocab = vocab.len();
-    log(&format!("語彙 {} 語", vocab.len()));
+    report.unk_types = unk_types;
+    log(&format!(
+        "語彙 {} 語(<unk> にした語 {unk_types} 種類)",
+        vocab.len()
+    ));
 
     log("文を ID の並びにする");
     std::fs::create_dir_all(work_dir)?;
@@ -552,6 +578,7 @@ pub fn count_ngrams(
         report.kept
     ));
     builder.set_meta_json(meta_json);
+    builder.set_unk_types(report.unk_types);
     if let Some(parent) = output.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -611,8 +638,11 @@ mod tests {
         assert_eq!(report.tokens, 9);
         // <unk> <s> </s> と、今日・は・晴れ・雨(曇りは評価用の記事にしかない)
         assert_eq!(report.vocab, 7);
+        assert_eq!(report.unk_types, 0);
 
         let model = NgramModel::open(&output).unwrap();
+        // 種類が 0 のときは 1 として書く
+        assert_eq!(model.unk_types(), 1);
         let kyou = model.word_id("今日", "きょう");
         let ha = model.word_id("は", "は");
         let hare = model.word_id("晴れ", "はれ");
@@ -628,6 +658,38 @@ mod tests {
         }
         // 2回出た「晴れ」のほうが、1回の「雨」より出やすい
         assert!(model.prob(kyou, ha, hare) > model.prob(kyou, ha, ame));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn counts_unk_types() {
+        let dir =
+            std::env::temp_dir().join(format!("kinamoci-ngram-unk-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let input = write_corpus(&dir);
+        let output = dir.join("test.kmlm");
+        // 2回より少ない「雨」だけが <unk> になる(「曇り」は評価用の記事にしかないので数えない)
+        let options = Options {
+            min_count: 2,
+            min_bigram: 1,
+            min_trigram: 1,
+            partitions: 2,
+            threads: 2,
+        };
+        let report = count_ngrams(
+            &[input],
+            &dir.join("work"),
+            &output,
+            "{}".to_string(),
+            options,
+        )
+        .unwrap();
+        assert_eq!(report.vocab, 6);
+        assert_eq!(report.unk_tokens, 1);
+        assert_eq!(report.unk_types, 1);
+        let model = NgramModel::open(&output).unwrap();
+        assert_eq!(model.unk_types(), 1);
+        assert_eq!(model.word_id("雨", "あめ"), UNK);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
