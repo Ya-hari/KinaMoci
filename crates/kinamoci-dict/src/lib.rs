@@ -5,6 +5,7 @@
 //! - [`container`] … すべてのファイルに共通する入れ物(`KINAMOCI` ヘッダー + セクション)
 //! - [`Dictionary`] / [`DictionaryBuilder`] … 辞書(`.kmdic`)の読み込みと書き込み
 //! - [`Connection`] / [`ConnectionBuilder`] … 連接表(`.kmcon`)の読み込みと書き込み
+//! - [`ngram`] … 語のつながりの統計(単語の 3-gram 言語モデル、`.kmlm`)
 //!
 //! エンジン(`kinamoci-core`)と辞書ツール(`kinamoci-dictool`)の両方から使うので、依存は最小限にする。
 //! 形式の説明は `docs/format.md` にある。
@@ -15,6 +16,7 @@ pub mod container;
 mod dictionary;
 mod error;
 pub mod kana;
+pub mod ngram;
 mod storage;
 pub mod trie;
 
