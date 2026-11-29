@@ -81,7 +81,7 @@ struct Cli {
     /// 言語モデルの重み。カンマで区切って複数渡すと、それぞれで評価する(dev で重みを決めるとき)。
     /// 最後の重みだけは、`言語モデルの重み` の行ではなく、そのあとの表(`全体` の行)に出る。
     /// 全部を同じ形の行で見たいときは、最後の重みをもう一度渡す
-    #[arg(long, value_delimiter = ',', default_value = "5.0")]
+    #[arg(long, value_delimiter = ',', default_value = "1.0")]
     lm_weight: Vec<f64>,
 
     /// 並べ替える候補の数
