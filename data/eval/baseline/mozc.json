@@ -1,0 +1,314 @@
+{
+  "format": "kinamoci-eval",
+  "version": 0,
+  "n": 10,
+  "data": [
+    {
+      "path": "build/base-mozc.kmdic",
+      "name": "base-mozc",
+      "revisions": {
+        "mozc": "40437a0731f6b358a5478b74f346e8c121c37342"
+      }
+    },
+    {
+      "path": "build/mozc.kmcon",
+      "name": "mozc",
+      "revisions": {
+        "mozc": "40437a0731f6b358a5478b74f346e8c121c37342"
+      }
+    }
+  ],
+  "summary": {
+    "cases": 12,
+    "top1": 0.8333333333333334,
+    "top_n": 0.9166666666666666,
+    "char_accuracy": 0.9625,
+    "mean_rank": 1.7272727272727273,
+    "unwanted_cases": 2,
+    "unwanted_hits": 2
+  },
+  "tags": {
+    "daily": {
+      "cases": 5,
+      "top1": 1.0,
+      "top_n": 1.0,
+      "char_accuracy": 1.0,
+      "mean_rank": 1.0,
+      "unwanted_cases": 0,
+      "unwanted_hits": 0
+    },
+    "homonym": {
+      "cases": 2,
+      "top1": 0.0,
+      "top_n": 0.5,
+      "char_accuracy": 0.775,
+      "mean_rank": 9.0,
+      "unwanted_cases": 0,
+      "unwanted_hits": 0
+    },
+    "idiom": {
+      "cases": 1,
+      "top1": 1.0,
+      "top_n": 1.0,
+      "char_accuracy": 1.0,
+      "mean_rank": 1.0,
+      "unwanted_cases": 0,
+      "unwanted_hits": 0
+    },
+    "it": {
+      "cases": 1,
+      "top1": 1.0,
+      "top_n": 1.0,
+      "char_accuracy": 1.0,
+      "mean_rank": 1.0,
+      "unwanted_cases": 0,
+      "unwanted_hits": 0
+    },
+    "long": {
+      "cases": 1,
+      "top1": 1.0,
+      "top_n": 1.0,
+      "char_accuracy": 1.0,
+      "mean_rank": 1.0,
+      "unwanted_cases": 0,
+      "unwanted_hits": 0
+    },
+    "mixed-script": {
+      "cases": 1,
+      "top1": 1.0,
+      "top_n": 1.0,
+      "char_accuracy": 1.0,
+      "mean_rank": 1.0,
+      "unwanted_cases": 1,
+      "unwanted_hits": 1
+    },
+    "symbol": {
+      "cases": 1,
+      "top1": 1.0,
+      "top_n": 1.0,
+      "char_accuracy": 1.0,
+      "mean_rank": 1.0,
+      "unwanted_cases": 1,
+      "unwanted_hits": 1
+    },
+    "work": {
+      "cases": 1,
+      "top1": 1.0,
+      "top_n": 1.0,
+      "char_accuracy": 1.0,
+      "mean_rank": 1.0,
+      "unwanted_cases": 0,
+      "unwanted_hits": 0
+    }
+  },
+  "cases": [
+    {
+      "file": "data/eval/sample.tsv",
+      "line": 2,
+      "reading": "きょうはいいてんきですね",
+      "expected": [
+        "今日はいい天気ですね"
+      ],
+      "tags": [
+        "daily"
+      ],
+      "top1": "今日はいい天気ですね",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sample.tsv",
+      "line": 3,
+      "reading": "こどもとあそぶ",
+      "expected": [
+        "子供と遊ぶ",
+        "子どもと遊ぶ"
+      ],
+      "tags": [
+        "daily"
+      ],
+      "top1": "子どもと遊ぶ",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sample.tsv",
+      "line": 4,
+      "reading": "わたしはがくせいです",
+      "expected": [
+        "私は学生です"
+      ],
+      "tags": [
+        "daily"
+      ],
+      "top1": "私は学生です",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sample.tsv",
+      "line": 5,
+      "reading": "かいぎはさんじからです",
+      "expected": [
+        "会議は三時からです",
+        "会議は3時からです"
+      ],
+      "tags": [
+        "work"
+      ],
+      "top1": "会議は3時からです",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sample.tsv",
+      "line": 6,
+      "reading": "ぎっとはぶにぷっしゅする",
+      "expected": [
+        "GitHubにプッシュする",
+        "ギットハブにプッシュする"
+      ],
+      "tags": [
+        "it"
+      ],
+      "top1": "ギットハブにプッシュする",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sample.tsv",
+      "line": 7,
+      "reading": "きしゃがきしゃできしゃした",
+      "expected": [
+        "記者が汽車で帰社した"
+      ],
+      "tags": [
+        "homonym"
+      ],
+      "top1": "記者が記者で帰社した",
+      "rank": 9,
+      "char_accuracy": 0.8,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sample.tsv",
+      "line": 8,
+      "reading": "すもももももももものうち",
+      "expected": [
+        "李も桃も桃のうち",
+        "すももも桃も桃のうち"
+      ],
+      "tags": [
+        "homonym"
+      ],
+      "top1": "李もも桃もものうち",
+      "rank": null,
+      "char_accuracy": 0.75,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sample.tsv",
+      "line": 9,
+      "reading": "あいうえお",
+      "expected": [
+        "あいうえお",
+        "アイウエオ"
+      ],
+      "tags": [
+        "mixed-script"
+      ],
+      "top1": "あいうえお",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [
+        "アイ上お"
+      ],
+      "unwanted_hits": [
+        "アイ上お"
+      ]
+    },
+    {
+      "file": "data/eval/sample.tsv",
+      "line": 10,
+      "reading": "せいかつしゅうかんびょう",
+      "expected": [
+        "生活習慣病"
+      ],
+      "tags": [
+        "symbol"
+      ],
+      "top1": "生活習慣病",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [
+        "′′"
+      ],
+      "unwanted_hits": [
+        "生活習慣′′"
+      ]
+    },
+    {
+      "file": "data/eval/sample.tsv",
+      "line": 11,
+      "reading": "ねみみにみず",
+      "expected": [
+        "寝耳に水"
+      ],
+      "tags": [
+        "idiom"
+      ],
+      "top1": "寝耳に水",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sample.tsv",
+      "line": 12,
+      "reading": "すうかげつにいちどやってくるあのきぶん",
+      "expected": [
+        "数ヶ月に一度やってくるあの気分",
+        "数カ月に一度やってくるあの気分",
+        "数か月に一度やってくるあの気分"
+      ],
+      "tags": [
+        "daily",
+        "long"
+      ],
+      "top1": "数ヶ月に一度やってくるあの気分",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sample.tsv",
+      "line": 13,
+      "reading": "こんにちは",
+      "expected": [
+        "こんにちは"
+      ],
+      "tags": [
+        "daily"
+      ],
+      "top1": "こんにちは",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    }
+  ]
+}

@@ -186,7 +186,11 @@ dependencies = [
 name = "kinamoci-eval"
 version = "0.1.0"
 dependencies = [
+ "clap",
  "kinamoci-core",
+ "kinamoci-dict",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
