@@ -38,6 +38,18 @@ cargo build
 cargo test
 ```
 
+## 辞書を作る
+
+辞書の元データはリポジトリに入れず、取得スクリプトで `work/sources/` に取得します。取得するバージョンとライセンスは [sources.toml](sources.toml)、ファイルごとの sha256 は `scripts/fetch/*.sha256` にあります。
+
+```sh
+scripts/fetch/mozc.sh                                    # Mozc の辞書を取得(約 93MB。bash・curl が必要)
+cargo run --release -p kinamoci-dictool -- import-mozc   # build/base-mozc.kmdic と build/mozc.kmcon を作る
+cargo run --release -p kinamoci-dictool -- lookup build/base-mozc.kmdic きょう --connection build/mozc.kmcon
+```
+
+Windows では、取得スクリプトは Git Bash で、`cargo` は PowerShell で実行してください。
+
 ## フェーズ1の予定
 
 | PR | 内容 |
@@ -55,4 +67,10 @@ cargo test
 
 ## ライセンス
 
-コードは [MIT License](LICENSE) です。辞書データには、それぞれの出典のライセンスが適用されます。一覧は PR8 で生成できるようにします。
+コードは [MIT License](LICENSE) です。
+
+辞書データには、それぞれの出典のライセンスが適用されます。出典とライセンスは [sources.toml](sources.toml) にまとめてあり、辞書ファイルの META にも同梱が必要な文書ごと入ります。一覧を出力するコマンドは PR8 で作ります。
+
+| 出典 | ライセンス | 備考 |
+|---|---|---|
+| Mozc の辞書(`src/data/dictionary_oss`) | BSD-3-Clause、NAIST-2003(IPAdic)、沖縄辞書(パブリックドメイン) | 配布するときは、Mozc の LICENSE と dictionary_oss/README.txt の文面を同梱する |
