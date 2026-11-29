@@ -21,8 +21,10 @@ use std::sync::Arc;
 
 use clap::{Args, Parser, Subcommand};
 use kinamoci_core::lattice::Origin;
+use kinamoci_core::rerank::Rerank;
 use kinamoci_core::romaji::{Composer, RomajiTable};
 use kinamoci_core::{Conversion, Converter};
+use kinamoci_dict::ngram::NgramModel;
 use kinamoci_dict::{Connection, Dictionary};
 
 // clap の derive 機能を使うと、構造体の定義からコマンドライン引数の解析処理が自動で作られる。
@@ -58,6 +60,47 @@ struct EngineArgs {
     /// 連接表(.kmcon)
     #[arg(long, default_value = "build/mozc.kmcon")]
     connection: PathBuf,
+
+    /// 語のつながりの統計(.kmlm)。渡すと、候補をこれで並べ替える
+    #[arg(long)]
+    lm: Option<PathBuf>,
+
+    /// 言語モデルの重み(既定の 5 は、Wikipedia の dev セットで決めた値。docs/corpus.md を参照)
+    #[arg(long, default_value_t = 5.0)]
+    lm_weight: f64,
+
+    /// 並べ替える候補の数
+    #[arg(long, default_value_t = 50)]
+    lm_candidates: usize,
+}
+
+/// 変換器と、(渡されたときは)言語モデル。
+struct Engine {
+    converter: Converter,
+    model: Option<NgramModel>,
+    weight: f64,
+    candidates: usize,
+}
+
+impl Engine {
+    /// 上位 `n` 件の候補。言語モデルがあれば、それで並べ替える。
+    fn candidates(&self, reading: &str, n: usize) -> Vec<Conversion> {
+        match &self.model {
+            Some(model) => {
+                let rerank = Rerank {
+                    model,
+                    weight: self.weight,
+                    candidates: self.candidates,
+                };
+                self.converter
+                    .nbest_reranked(reading, n, &rerank)
+                    .into_iter()
+                    .map(|r| r.conversion)
+                    .collect()
+            }
+            None => self.converter.nbest(reading, n),
+        }
+    }
 }
 
 #[derive(Args)]
@@ -173,7 +216,8 @@ fn print_romaji(table: &Arc<RomajiTable>, input: &str, args: &RomajiArgs) {
 }
 
 fn run_convert(args: &ConvertArgs) -> Result<(), Box<dyn Error>> {
-    let converter = open_converter(&args.engine)?;
+    let engine = open_engine(&args.engine)?;
+    let converter = &engine.converter;
     let table = Arc::new(RomajiTable::builtin());
 
     // `|input: &str| { ... }` はクロージャ(その場で作る小さな関数)。外の変数を使える
@@ -184,16 +228,20 @@ fn run_convert(args: &ConvertArgs) -> Result<(), Box<dyn Error>> {
             to_kana(&table, input)
         };
         if args.nbest <= 1 {
-            let result = converter.convert(&reading);
+            let result = engine
+                .candidates(&reading, 1)
+                .into_iter()
+                .next()
+                .unwrap_or_else(|| converter.convert(&reading));
             println!("{}", result.text());
             if args.segments {
-                print_segments(&converter, &result);
+                print_segments(converter, &result);
             }
         } else {
-            for (rank, candidate) in converter.nbest(&reading, args.nbest).iter().enumerate() {
+            for (rank, candidate) in engine.candidates(&reading, args.nbest).iter().enumerate() {
                 println!("{}\t{}\t{}", rank + 1, candidate.text(), candidate.cost);
                 if args.segments {
-                    print_segments(&converter, candidate);
+                    print_segments(converter, candidate);
                 }
             }
         }
@@ -219,7 +267,8 @@ const INTERACTIVE_HELP: &str = "\
   :help     この説明";
 
 fn run_interactive(args: &InteractiveArgs) -> Result<(), Box<dyn Error>> {
-    let converter = open_converter(&args.engine)?;
+    let engine = open_engine(&args.engine)?;
+    let converter = &engine.converter;
     let table = Arc::new(RomajiTable::builtin());
     let mut nbest = args.nbest.max(1);
     // 直前の変換の候補(:s で使う)
@@ -267,7 +316,7 @@ fn run_interactive(args: &InteractiveArgs) -> Result<(), Box<dyn Error>> {
                         .and_then(|rank| rank.checked_sub(1))
                         .and_then(|index| last.get(index));
                     match picked {
-                        Some(candidate) => print_segments(&converter, candidate),
+                        Some(candidate) => print_segments(converter, candidate),
                         None => println!("その番号の候補はありません"),
                     }
                 }
@@ -278,7 +327,7 @@ fn run_interactive(args: &InteractiveArgs) -> Result<(), Box<dyn Error>> {
 
         let reading = to_kana(&table, input);
         let start = std::time::Instant::now();
-        last = converter.nbest(&reading, nbest);
+        last = engine.candidates(&reading, nbest);
         let elapsed = start.elapsed();
         println!(
             "  {reading}  ({:.1} ミリ秒)",
@@ -302,6 +351,22 @@ fn to_kana(table: &Arc<RomajiTable>, input: &str) -> String {
     composer.push_str(input);
     composer.flush();
     composer.kana().to_string()
+}
+
+fn open_engine(args: &EngineArgs) -> Result<Engine, Box<dyn Error>> {
+    let converter = open_converter(args)?;
+    let model = match &args.lm {
+        Some(path) => Some(
+            NgramModel::open(path).map_err(|e| format!("{} を開けません: {e}", path.display()))?,
+        ),
+        None => None,
+    };
+    Ok(Engine {
+        converter,
+        model,
+        weight: args.lm_weight,
+        candidates: args.lm_candidates,
+    })
 }
 
 fn open_converter(engine: &EngineArgs) -> Result<Converter, Box<dyn Error>> {

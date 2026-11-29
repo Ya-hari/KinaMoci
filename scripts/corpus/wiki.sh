@@ -9,13 +9,15 @@
 #   SUDACHI      sudachi.rs の実行ファイル(既定: ~/src/sudachi.rs/target/release/sudachi)
 #   SUDACHI_DIC  Sudachi の辞書(既定: ~/src/sudachi.rs/system.dic)
 #   SHARDS       並べて動かす数(既定: 8)
+#   SKIP_EXTRACT 1 にすると、文の取り出しを飛ばす(sentences/ がすでにあり、読みの決まりだけを変えて作り直すとき)
 #
 # 先に cargo build --release と、build/base-mozc.kmdic・build/mozc.kmcon・build/sudachi.kmdic を作っておくこと。
 # できるもの(どれも Wikipedia 由来なので CC BY-SA。リポジトリには入れない):
 #   sentences/sentences-NN.tsv  取り出した文
 #   aligned/aligned-NN.tsv.gz   区切り直した文
 #   aligned/oov-NN.tsv          辞書になかった語と出現回数
-#   eval/wiki.tsv               取り置いた記事の文から作った評価セット
+#   eval/wiki-dev.tsv           取り置いた記事の半分から作った評価セット(調整用)
+#   eval/wiki-test.tsv          残りの半分から作った評価セット(結果を測る用)
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -36,8 +38,15 @@ done
 mkdir -p "$out/sentences" "$out/aligned" "$out/eval"
 cd "$root"
 
-echo "== 文を取り出す"
-"$bin" extract "$dump" --out-dir "$out/sentences" --shards "$shards" | tee "$out/extract.log"
+if [ "${SKIP_EXTRACT:-0}" = 1 ] && [ -f "$out/sentences/sentences-00.tsv" ]; then
+  echo "== 文の取り出しを飛ばす(SKIP_EXTRACT=1)"
+else
+  echo "== 文を取り出す"
+  "$bin" extract "$dump" --out-dir "$out/sentences" --shards "$shards" | tee "$out/extract.log"
+fi
+
+# 前の区切り直しの結果を消してから作る(ディスクがいっぱいにならないように)
+rm -f "$out"/aligned/aligned-*.tsv.gz "$out"/aligned/oov-*.tsv "$out"/aligned/realign-*.log
 
 echo "== Sudachi で解析して、区切り直す($shards 個を並べて)"
 pids=()
@@ -60,8 +69,8 @@ if [ "$failed" -ne 0 ]; then
   echo "区切り直しに失敗したものがあります($out/aligned/realign-*.log を見てください)" >&2
   exit 1
 fi
-tail -n 7 "$out"/aligned/realign-*.log
+tail -n 9 "$out"/aligned/realign-*.log
 
 echo "== 評価セットを作る"
-"$bin" make-eval "$out"/aligned/aligned-*.tsv.gz -o "$out/eval/wiki.tsv"
+"$bin" make-eval "$out"/aligned/aligned-*.tsv.gz --out-dir "$out/eval"
 echo "完了"

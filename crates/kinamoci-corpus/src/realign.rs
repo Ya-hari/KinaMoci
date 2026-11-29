@@ -26,6 +26,10 @@ pub struct Report {
     pub spaces_removed: usize,
     /// 読みがない、または使えない文字がある語がある文
     pub rejected_reading: usize,
+    /// 数字とほかの文字が混ざった語(「100万」)がある文
+    pub rejected_mixed_digits: usize,
+    /// かっこを含む語(「自治体（コムーネ）」)がある文
+    pub rejected_bracket: usize,
     pub words: usize,
     /// 辞書の語でなかった語(トークンをそのまま語にしたもの)
     pub unknown_words: usize,
@@ -90,11 +94,18 @@ pub fn realign(
 
         // 語ごとに読みを決める。使えない語が1つでもあれば、その文は使わない
         let tokens: Result<Vec<_>, Reject> = morphemes.iter().map(to_token).collect();
-        let Ok(tokens) = tokens else {
-            report.rejected_reading += 1;
-            continue;
+        let tokens = match tokens {
+            Ok(tokens) => tokens,
+            Err(reject) => {
+                match reject {
+                    Reject::Reading => report.rejected_reading += 1,
+                    Reject::MixedDigits => report.rejected_mixed_digits += 1,
+                    Reject::Bracket => report.rejected_bracket += 1,
+                }
+                continue;
+            }
         };
-        // 空白の語(None)を取り除く。latten は Option の中身だけを取り出す
+        // 空白の語(None)を取り除く。`flatten` は Option の中身だけを取り出す
         let before = tokens.len();
         let tokens: Vec<_> = tokens.into_iter().flatten().collect();
         if tokens.len() != before {

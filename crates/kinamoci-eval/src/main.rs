@@ -19,6 +19,8 @@ use std::path::{Path, PathBuf};
 use clap::Parser;
 use kinamoci_core::Converter;
 use kinamoci_core::penalty::Penalties;
+use kinamoci_core::rerank::Rerank;
+use kinamoci_dict::ngram::NgramModel;
 use kinamoci_dict::{Connection, Dictionary};
 use serde::{Deserialize, Serialize};
 
@@ -71,6 +73,20 @@ struct Cli {
     /// 接頭詞で文が終わるときのペナルティ
     #[arg(long)]
     prefix_at_end_penalty: Option<i16>,
+
+    /// 語のつながりの統計(.kmlm)。渡すと、N-best をこれで並べ替える
+    #[arg(long)]
+    lm: Option<PathBuf>,
+
+    /// 言語モデルの重み。カンマで区切って複数渡すと、それぞれで評価する(dev で重みを決めるとき)。
+    /// 最後の重みだけは、`言語モデルの重み` の行ではなく、そのあとの表(`全体` の行)に出る。
+    /// 全部を同じ形の行で見たいときは、最後の重みをもう一度渡す
+    #[arg(long, value_delimiter = ',', default_value = "5.0")]
+    lm_weight: Vec<f64>,
+
+    /// 並べ替える候補の数
+    #[arg(long, default_value_t = 50)]
+    lm_candidates: usize,
 }
 
 impl Cli {
@@ -107,9 +123,20 @@ struct Report {
     /// 使ったペナルティの大きさ(名前 → 値)。古い結果にはない
     #[serde(default)]
     penalties: BTreeMap<String, i16>,
+    /// 使った言語モデルと重み(使わなければ None)
+    #[serde(default)]
+    lm: Option<LmInfo>,
     summary: Summary,
     tags: BTreeMap<String, Summary>,
     cases: Vec<CaseResult>,
+}
+
+/// 使った言語モデルの情報。
+#[derive(Serialize, Deserialize)]
+struct LmInfo {
+    path: String,
+    weight: f64,
+    candidates: usize,
 }
 
 /// 辞書か連接表の情報(META から)。
@@ -176,18 +203,58 @@ fn main() -> Result<(), Box<dyn Error>> {
         p.symbol, p.mixed_script, p.prefix_at_end
     );
 
+    let model = match &cli.lm {
+        Some(path) => Some(
+            NgramModel::open(path).map_err(|e| format!("{} を開けません: {e}", path.display()))?,
+        ),
+        None => None,
+    };
+    // 重みを複数渡されたら、最後以外は表だけを出す(dev で重みを比べるため)
+    let weights: Vec<Option<f64>> = match &model {
+        Some(_) => cli.lm_weight.iter().copied().map(Some).collect(),
+        None => vec![None],
+    };
+    let (last_weight, other_weights) = weights.split_last().expect("重みが1つもありません");
+    for &weight in other_weights {
+        let results = evaluate(
+            &converter,
+            &cases,
+            cli.nbest,
+            model.as_ref(),
+            weight,
+            cli.lm_candidates,
+        );
+        let (summary, _) = summarize(&results);
+        println!(
+            "言語モデルの重み {:>5}: 1位 {}、{}位以内 {}、文字単位 {}",
+            weight.unwrap_or(0.0),
+            percent(summary.top1),
+            cli.nbest,
+            percent(summary.top_n),
+            percent(summary.char_accuracy)
+        );
+    }
+    let weight = *last_weight;
+    if let Some(w) = weight {
+        println!(
+            "言語モデル: {}(重み {w}、候補 {} 件を並べ替え)",
+            cli.lm
+                .as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_default(),
+            cli.lm_candidates
+        );
+    }
+
     let start = std::time::Instant::now();
-    let results: Vec<CaseResult> = cases
-        .iter()
-        .map(|case| {
-            let candidates: Vec<String> = converter
-                .nbest(&case.reading, cli.nbest)
-                .iter()
-                .map(|c| c.text())
-                .collect();
-            CaseResult::score(case, &candidates)
-        })
-        .collect();
+    let results = evaluate(
+        &converter,
+        &cases,
+        cli.nbest,
+        model.as_ref(),
+        weight,
+        cli.lm_candidates,
+    );
     let elapsed = start.elapsed();
 
     let (summary, tags) = summarize(&results);
@@ -208,6 +275,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         version: 0,
         n: cli.nbest,
         data,
+        lm: cli.lm.as_ref().zip(weight).map(|(path, weight)| LmInfo {
+            path: testset::display_path(path),
+            weight,
+            candidates: cli.lm_candidates,
+        }),
         penalties: BTreeMap::from([
             ("symbol".to_string(), p.symbol),
             ("mixed_script".to_string(), p.mixed_script),
@@ -235,6 +307,40 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!("\n結果を {} に書きました", path.display());
     }
     Ok(())
+}
+
+/// テストセットを変換して採点する。`model` を渡すと、N-best をそれで並べ替える。
+fn evaluate(
+    converter: &Converter,
+    cases: &[testset::Case],
+    nbest: usize,
+    model: Option<&NgramModel>,
+    weight: Option<f64>,
+    candidates: usize,
+) -> Vec<CaseResult> {
+    let rerank = model.zip(weight).map(|(model, weight)| Rerank {
+        model,
+        weight,
+        candidates,
+    });
+    cases
+        .iter()
+        .map(|case| {
+            let texts: Vec<String> = match &rerank {
+                Some(r) => converter
+                    .nbest_reranked(&case.reading, nbest, r)
+                    .iter()
+                    .map(|c| c.conversion.text())
+                    .collect(),
+                None => converter
+                    .nbest(&case.reading, nbest)
+                    .iter()
+                    .map(|c| c.text())
+                    .collect(),
+            };
+            CaseResult::score(case, &texts)
+        })
+        .collect()
 }
 
 fn percent(ratio: f64) -> String {

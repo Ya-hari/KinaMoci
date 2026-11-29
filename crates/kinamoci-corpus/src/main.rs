@@ -4,7 +4,8 @@
 //! kinamoci-corpus extract jawiki-…-cirrussearch-content.json.gz --out-dir work/corpus/sentences
 //! cut -f3 sentences-00.tsv | sudachi -a -m C --split-sentences no \
 //!   | kinamoci-corpus realign --sentences sentences-00.tsv -o aligned-00.tsv.gz --oov oov-00.tsv
-//! kinamoci-corpus make-eval work/corpus/aligned/aligned-*.tsv.gz -o work/corpus/eval/wiki.tsv
+//! kinamoci-corpus make-eval work/corpus/aligned/aligned-*.tsv.gz --out-dir work/corpus/eval
+//! kinamoci-corpus count-ngrams work/corpus/aligned/aligned-*.tsv.gz -o work/lm/wiki.kmlm --work-dir work/lm/tmp
 //! ```
 //!
 //! まとめて動かすときは `scripts/corpus/wiki.sh` を使う。重い処理なので、Linux の VM で動かす想定。
@@ -12,6 +13,7 @@
 
 mod eval_set;
 mod extract;
+mod ngram_count;
 mod realign;
 mod record;
 mod sudachi;
@@ -65,14 +67,40 @@ enum Command {
         #[arg(long, default_value = "build/mozc.kmcon")]
         connection: PathBuf,
     },
+    /// 区切り直した文から、単語の 3-gram 言語モデル(.kmlm)を作る
+    CountNgrams {
+        /// realign の出力(gzip)
+        inputs: Vec<PathBuf>,
+        /// 出力する言語モデル(Wikipedia から作るので CC BY-SA。work/ の下に置くこと)
+        #[arg(short, long)]
+        output: PathBuf,
+        /// 途中のファイル(語の ID の並び)を置くディレクトリ。終わったら消してよい
+        #[arg(long)]
+        work_dir: PathBuf,
+        /// この回数より少ない語は <unk> にする
+        #[arg(long, default_value_t = ngram_count::Options::default().min_count)]
+        min_count: u64,
+        /// 続き方の数がこれより少ない 2-gram は捨てる
+        #[arg(long, default_value_t = ngram_count::Options::default().min_bigram)]
+        min_bigram: u32,
+        /// この回数より少ない 3-gram は捨てる
+        #[arg(long, default_value_t = ngram_count::Options::default().min_trigram)]
+        min_trigram: u32,
+        /// 3-gram を何個に分けて数えるか(多いほどメモリが少なくて済む)
+        #[arg(long, default_value_t = ngram_count::Options::default().partitions)]
+        partitions: u32,
+        /// 同時に動かす数
+        #[arg(long, default_value_t = ngram_count::Options::default().threads)]
+        threads: usize,
+    },
     /// 取り置いた記事の文から、評価用のテストセットを作る
     MakeEval {
         /// realign の出力(gzip)
         inputs: Vec<PathBuf>,
-        /// 出力(work/ の下に置くこと)
-        #[arg(short, long)]
-        output: PathBuf,
-        /// 文の数
+        /// 出力するディレクトリ(wiki-dev.tsv と wiki-test.tsv を書く。work/ の下に置くこと)
+        #[arg(long)]
+        out_dir: PathBuf,
+        /// dev と test の、それぞれの文の数
         #[arg(long, default_value_t = eval_set::Options::default().count)]
         count: usize,
     },
@@ -130,26 +158,74 @@ fn main() -> Result<(), Box<dyn Error>> {
             );
             println!("空白を除いた文     {}", r.spaces_removed);
             println!("読みが使えない文   {}", r.rejected_reading);
+            println!("数字が混ざった語   {}", r.rejected_mixed_digits);
+            println!("かっこを含む語     {}", r.rejected_bracket);
             println!(
                 "語                 {}(辞書になかった語 {})",
                 r.words, r.unknown_words
             );
             println!("{:.0} 秒", start.elapsed().as_secs_f64());
         }
-        Command::MakeEval {
+        Command::CountNgrams {
             inputs,
             output,
+            work_dir,
+            min_count,
+            min_bigram,
+            min_trigram,
+            partitions,
+            threads,
+        } => {
+            let options = ngram_count::Options {
+                min_count,
+                min_bigram,
+                min_trigram,
+                partitions,
+                threads,
+            };
+            let meta = serde_json::json!({
+                "format": "kinamoci-meta",
+                "version": 0,
+                "name": output.file_stem().map(|s| s.to_string_lossy()),
+                "domain": "ngram",
+                "description": "Wikipedia 日本語版から作った単語の 3-gram 言語モデル(補間した Modified Kneser-Ney)",
+                "sources": [{
+                    "id": "wikipedia-ja",
+                    "name": "Wikipedia 日本語版(CirrusSearch のダンプ、content)",
+                    "license": "CC-BY-SA-4.0",
+                    "attribution": "Wikipedia 日本語版の執筆者(https://ja.wikipedia.org/)",
+                }],
+                "options": {
+                    "min_count": min_count,
+                    "min_bigram": min_bigram,
+                    "min_trigram": min_trigram,
+                },
+            });
+            let r =
+                ngram_count::count_ngrams(&inputs, &work_dir, &output, meta.to_string(), options)?;
+            println!("文                 {}", r.sentences);
+            println!("語                 {}(<unk> {})", r.tokens, r.unk_tokens);
+            println!("語彙               {}", r.vocab);
+            println!("<unk> にした語     {} 種類", r.unk_types);
+            println!("3-gram の種類      {}", r.distinct_trigrams);
+            println!("割引(3-gram)      {:?}", r.trigram_discounts);
+            println!("割引(2-gram)      {:?}", r.bigram_discounts);
+            println!("割引(1-gram)      {:?}", r.unigram_discounts);
+            println!("残した数(語彙・2-gram・3-gram の文脈・3-gram) {:?}", r.kept);
+        }
+        Command::MakeEval {
+            inputs,
+            out_dir,
             count,
         } => {
             let options = eval_set::Options {
                 count,
                 ..eval_set::Options::default()
             };
-            let usable = eval_set::make_eval(&inputs, &output, options)?;
+            let (dev, test) = eval_set::make_eval(&inputs, &out_dir, options)?;
             println!(
-                "使える文 {usable} から {} 文を選び、{} に書きました",
-                usable.min(count),
-                output.display()
+                "使える文 dev {dev}・test {test} から、それぞれ最大 {count} 文を選び、{} に書きました",
+                out_dir.display()
             );
         }
     }

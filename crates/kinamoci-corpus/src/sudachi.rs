@@ -14,6 +14,9 @@
 //! - そのほかの記号(補助記号。「、」「（」「…」など): 表記を読みにする
 //! - それ以外: Sudachi の読みをひらがなにしたもの
 //! - 空白の語は取り除く(KinaMoci の読みに空白は使えないため)。区切り直した文の表記にも空白は残らない
+//! - 数字とほかの文字が混ざった語(「100万」)がある文は使わない。Sudachi は「いちれいれいまん」のように
+//!   数字を1桁ずつ読むため。英数字だけの語でないので、表記を読みにすることもできない
+//! - かっこを含む語(「自治体（コムーネ）」)がある文は使わない。読みが、かっこの外の部分の分しかないため
 
 use kinamoci_core::align::AlignToken;
 use kinamoci_dict::kana;
@@ -34,6 +37,10 @@ pub struct Morpheme {
 pub enum Reject {
     /// 読みがない、または読みに使えない文字がある
     Reading,
+    /// 数字とほかの文字が混ざっている(「100万」)
+    MixedDigits,
+    /// 記号でない語の中にかっこがある(「自治体（コムーネ）」)
+    Bracket,
 }
 
 /// 出力の1行(`EOS` 以外)を読む。
@@ -63,6 +70,28 @@ fn is_alnum_word(surface: &str) -> bool {
     surface.chars().all(|c| to_ascii(c).is_ascii_graphic())
 }
 
+/// かっこの文字か。
+fn is_bracket(c: char) -> bool {
+    matches!(
+        to_ascii(c),
+        '(' | ')'
+            | '['
+            | ']'
+            | '{'
+            | '}'
+            | '「'
+            | '」'
+            | '『'
+            | '』'
+            | '【'
+            | '】'
+            | '〈'
+            | '〉'
+            | '《'
+            | '》'
+    )
+}
+
 /// 1語を、強制アラインメントに渡すトークンにする。空白の語なら `Ok(None)`(取り除く)。
 pub fn to_token(m: &Morpheme) -> Result<Option<AlignToken>, Reject> {
     if m.surface.chars().all(char::is_whitespace) {
@@ -71,9 +100,17 @@ pub fn to_token(m: &Morpheme) -> Result<Option<AlignToken>, Reject> {
     if m.surface.chars().any(char::is_whitespace) {
         return Err(Reject::Reading);
     }
-    let reading = if is_alnum_word(&m.surface) {
+    let alnum = is_alnum_word(&m.surface);
+    if !alnum && m.surface.chars().any(|c| to_ascii(c).is_ascii_digit()) {
+        return Err(Reject::MixedDigits);
+    }
+    let is_symbol = m.pos.starts_with("補助記号");
+    if !alnum && !is_symbol && m.surface.chars().any(is_bracket) {
+        return Err(Reject::Bracket);
+    }
+    let reading = if alnum {
         m.surface.chars().map(to_ascii).collect()
-    } else if m.pos.starts_with("補助記号") {
+    } else if is_symbol {
         m.surface.clone()
     } else {
         kana::katakana_to_hiragana(&m.reading)
@@ -145,6 +182,17 @@ mod tests {
 
     #[test]
     fn rejects() {
+        // 数字とほかの文字が混ざった語、かっこを含む語
+        assert_eq!(
+            token("100万\t名詞,数詞,*,*,*,*\t100万\t100万\tイチレイレイマン\t-1\t[]\t(OOV)"),
+            Err(Reject::MixedDigits)
+        );
+        assert_eq!(
+            token(
+                "自治体（コムーネ）\t名詞,普通名詞,一般,*,*,*\t自治体\t自治体\tジチタイ\t-1\t[]\t(OOV)"
+            ),
+            Err(Reject::Bracket)
+        );
         // 空白の語は取り除く
         assert_eq!(token(" \t空白,*,*,*,*,*\t \t \tキゴウ\t0\t[]\t"), Ok(None));
         // 読みがない語
