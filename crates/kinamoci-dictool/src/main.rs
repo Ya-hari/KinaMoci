@@ -1,19 +1,25 @@
 //! 辞書を作るツール。
 //!
 //! ```text
+//! scripts/fetch/mozc.sh                                  # Mozc の辞書を work/sources/mozc に取得
+//! kinamoci-dictool import-mozc                           # build/base-mozc.kmdic と build/mozc.kmcon を作る
 //! kinamoci-dictool build data/testdict/mini.tsv -o build/mini.kmdic --name mini
-//! kinamoci-dictool lookup build/mini.kmdic きょう
-//! kinamoci-dictool lookup build/mini.kmdic きょうはいいてんき --prefix
-//! kinamoci-dictool info build/mini.kmdic
+//! kinamoci-dictool lookup build/base-mozc.kmdic きょう
+//! kinamoci-dictool lookup build/base-mozc.kmdic きょうはいいてんき --prefix
+//! kinamoci-dictool info build/base-mozc.kmdic
+//! kinamoci-dictool info build/mozc.kmcon
 //! ```
 //!
-//! Mozc の辞書の取り込みは PR3、SudachiDict は PR7 で足す。
+//! SudachiDict の取り込みは PR7 で足す。
+
+mod mozc;
+mod sources;
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
-use kinamoci_dict::{Dictionary, DictionaryBuilder, Entry, kana};
+use kinamoci_dict::{Connection, Dictionary, DictionaryBuilder, Entry, kana};
 
 /// KinaMoci の辞書を作る・調べる
 #[derive(Parser)]
@@ -25,6 +31,18 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Mozc の辞書から、基本の辞書(base-mozc.kmdic)と連接表(mozc.kmcon)を作る
+    ImportMozc {
+        /// scripts/fetch/mozc.sh で取得した場所
+        #[arg(long, default_value = "work/sources/mozc")]
+        source: PathBuf,
+        /// 元データの一覧
+        #[arg(long, default_value = "sources.toml")]
+        sources: PathBuf,
+        /// 出力するディレクトリ
+        #[arg(long, default_value = "build")]
+        out_dir: PathBuf,
+    },
     /// TSV(読み・左ID・右ID・コスト・表記)から辞書を作る
     Build {
         /// 入力の TSV。列の並びは Mozc の辞書と同じ
@@ -46,15 +64,23 @@ enum Command {
         /// 読みの先頭部分に一致する語をすべて出す
         #[arg(long)]
         prefix: bool,
+        /// 連接表を渡すと、品詞の名前も出す
+        #[arg(long)]
+        connection: Option<PathBuf>,
     },
-    /// 辞書の情報を表示する
-    Info { dictionary: PathBuf },
+    /// 辞書(.kmdic)か連接表(.kmcon)の情報を表示する
+    Info { file: PathBuf },
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
     // enum のバリアントが名前付きのフィールドを持つときは、`{ a, b }` の形で中身を取り出せる
     match cli.command {
+        Command::ImportMozc {
+            source,
+            sources,
+            out_dir,
+        } => import_mozc(&source, &sources, &out_dir),
         Command::Build {
             input,
             output,
@@ -65,9 +91,40 @@ fn main() -> Result<(), Box<dyn Error>> {
             dictionary,
             reading,
             prefix,
-        } => lookup(&dictionary, &reading, prefix),
-        Command::Info { dictionary } => info(&dictionary),
+            connection,
+        } => lookup(&dictionary, &reading, prefix, connection.as_deref()),
+        Command::Info { file } => info(&file),
     }
+}
+
+fn import_mozc(source: &Path, sources: &Path, out_dir: &Path) -> Result<(), Box<dyn Error>> {
+    let start = std::time::Instant::now();
+    let sources = sources::SourcesFile::load(sources)?;
+    let report = mozc::import(source, &sources, out_dir)?;
+
+    println!("品詞(文脈 ID)      {}", report.pos_count);
+    println!("品詞体系の ID      {:#018x}", report.pos_system_id);
+    println!("読んだ語           {}", report.read);
+    println!("aux で足した語     {}", report.aux_added);
+    for missing in &report.aux_missing {
+        println!("  元の語がない     {missing}");
+    }
+    println!("属性つきで除いた語 {}", report.with_attribute);
+    println!("filter で除いた語  {}", report.filtered);
+    println!("重複をまとめた数   {}", report.duplicates);
+    println!("読みが使えない語   {}", report.unencodable);
+    for example in &report.unencodable_examples {
+        println!("  例               {example}");
+    }
+    println!("辞書に書いた語     {}", report.written);
+    println!(
+        "{} と {} を {} に書きました({:.1} 秒)",
+        mozc::DICTIONARY_FILE,
+        mozc::CONNECTION_FILE,
+        out_dir.display(),
+        start.elapsed().as_secs_f64()
+    );
+    Ok(())
 }
 
 fn build(
@@ -77,40 +134,23 @@ fn build(
     pos_system_id: u64,
 ) -> Result<(), Box<dyn Error>> {
     let text = std::fs::read_to_string(input)?;
+    let entries = mozc::parse_dictionary(&text, &input.display().to_string(), None)?;
+
     let mut builder = DictionaryBuilder::new(pos_system_id);
     builder.set_meta_json(
         serde_json::json!({
+            "format": "kinamoci-meta",
+            "version": 0,
             "name": name,
             "sources": [],
         })
         .to_string(),
     );
-
-    for (index, line) in text.lines().enumerate() {
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        // `format!` でエラーの文言を作り、`.into()` で `Box<dyn Error>` に変換する
-        let err = |message: &str| -> Box<dyn Error> {
-            format!("{} の {} 行目: {message}", input.display(), index + 1).into()
-        };
-        let fields: Vec<&str> = line.split('\t').collect();
-        let [reading, left, right, cost, surface] = fields.as_slice() else {
-            return Err(err("列は5つ(読み・左ID・右ID・コスト・表記)にしてください"));
-        };
-        // `parse::<u16>()` は文字列を数値にする。失敗したら `map_err` でエラーの文言に変える
-        let left = left
-            .parse::<u16>()
-            .map_err(|_| err("左ID が数値ではありません"))?;
-        let right = right
-            .parse::<u16>()
-            .map_err(|_| err("右ID が数値ではありません"))?;
-        let cost = cost
-            .parse::<i16>()
-            .map_err(|_| err("コストが数値ではありません"))?;
-        builder
-            .add(reading, Entry::new(surface, left, right, cost))
-            .map_err(|e| err(&e.to_string()))?;
+    for entry in &entries {
+        builder.add(
+            &entry.reading,
+            Entry::new(&entry.surface, entry.left_id, entry.right_id, entry.cost),
+        )?;
     }
 
     let count = builder.len();
@@ -122,8 +162,21 @@ fn build(
     Ok(())
 }
 
-fn lookup(path: &Path, reading: &str, prefix: bool) -> Result<(), Box<dyn Error>> {
+fn lookup(
+    path: &Path,
+    reading: &str,
+    prefix: bool,
+    connection: Option<&Path>,
+) -> Result<(), Box<dyn Error>> {
     let dict = Dictionary::open(path)?;
+    // `transpose` は `Option<Result<T, E>>` を `Result<Option<T>, E>` に入れ替える。
+    // 連接表が渡されたときだけ開き、開けなければ `?` でエラーにする
+    let connection = connection.map(Connection::open).transpose()?;
+    if let Some(conn) = &connection {
+        if conn.pos_system_id() != dict.pos_system_id() {
+            return Err("辞書と連接表の品詞体系の ID が違います".into());
+        }
+    }
     let codes =
         kana::encode(reading).map_err(|c| format!("読みに使えない文字「{c}」があります"))?;
 
@@ -144,21 +197,54 @@ fn lookup(path: &Path, reading: &str, prefix: bool) -> Result<(), Box<dyn Error>
         // 符号の数 = 文字の数なので、先頭から len 文字が一致した読み
         let matched: String = reading.chars().take(len).collect();
         for entry in dict.entries(group) {
-            println!(
+            print!(
                 "{matched}\t{}\t{}\t{}\t{}",
                 entry.surface, entry.left_id, entry.right_id, entry.cost
             );
+            if let Some(conn) = &connection {
+                print!("\t{}", conn.pos_name(entry.left_id).unwrap_or("?"));
+            }
+            println!();
         }
     }
     Ok(())
 }
 
 fn info(path: &Path) -> Result<(), Box<dyn Error>> {
-    let dict = Dictionary::open(path)?;
-    println!("語の数        {}", dict.entry_count());
-    println!("読みの種類    {}", dict.group_count());
-    println!("トライ        {} ユニット", dict.trie().unit_count());
-    println!("品詞体系の ID {:#018x}", dict.pos_system_id());
-    println!("META          {}", dict.meta_json());
+    // 拡張子で、辞書か連接表かを決める
+    if path.extension().is_some_and(|ext| ext == "kmcon") {
+        let conn = Connection::open(path)?;
+        println!("大きさ        {} × {}", conn.rows(), conn.cols());
+        println!("品詞の名前    {} 個", conn.pos_name_count());
+        println!("品詞体系の ID {:#018x}", conn.pos_system_id());
+        println!("META          {}", summarize_meta(conn.meta_json()));
+    } else {
+        let dict = Dictionary::open(path)?;
+        println!("語の数        {}", dict.entry_count());
+        println!("読みの種類    {}", dict.group_count());
+        println!("トライ        {} ユニット", dict.trie().unit_count());
+        println!("品詞体系の ID {:#018x}", dict.pos_system_id());
+        println!("META          {}", summarize_meta(dict.meta_json()));
+    }
     Ok(())
+}
+
+/// META の JSON を、同梱の文書の本文を省いて表示用にする(本文は長いため)。
+fn summarize_meta(json: &str) -> String {
+    let Ok(mut meta) = serde_json::from_str::<serde_json::Value>(json) else {
+        return json.to_string();
+    };
+    if let Some(sources) = meta.get_mut("sources").and_then(|s| s.as_array_mut()) {
+        for source in sources {
+            if let Some(notices) = source.get_mut("notices").and_then(|n| n.as_array_mut()) {
+                for notice in notices {
+                    if let Some(text) = notice.get_mut("text") {
+                        let len = text.as_str().map_or(0, str::len);
+                        *text = serde_json::json!(format!("({len} バイト)"));
+                    }
+                }
+            }
+        }
+    }
+    serde_json::to_string_pretty(&meta).unwrap_or_else(|_| json.to_string())
 }

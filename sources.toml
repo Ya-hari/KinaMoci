@@ -1,0 +1,25 @@
+# 辞書の元データの一覧。
+#
+# - revision: 取得するバージョン(コミットなど)。取得スクリプトはこの値を読む
+# - license: SPDX の書き方。SPDX にないものは LicenseRef-* で表す
+# - notices: 配布するときに同梱が必要な文書(取得したファイルの中の相対パス)
+# - ファイルごとの sha256 は scripts/fetch/<id>.sha256 にある
+#
+# 辞書を作るとき、ここに書いた内容(と notices の本文)が辞書パックの META に入る。
+
+[sources.mozc]
+name = "Mozc dictionary_oss"
+homepage = "https://github.com/google/mozc"
+revision = "40437a0731f6b358a5478b74f346e8c121c37342"  # 2026-11-26 Update Mozc OSS dictionary to 20260816
+license = "BSD-3-Clause AND NAIST-2003 AND LicenseRef-Okinawa-Dictionary-PublicDomain"
+attribution = """
+Copyright 2010-2018, Google Inc.
+Copyright 2000, 2001, 2002, 2003 Nara Institute of Science and Technology (IPAdic)
+Okinawa Dictionary (Public Domain)"""
+notices = ["LICENSE", "src/data/dictionary_oss/README.txt"]
+# ライセンスの確認メモ(2026-11-29)
+# - Mozc 本体は BSD-3-Clause
+# - LICENSE の「Files: src/data/dictionary*」に、IPAdic(NAIST、ICOT の条件を含む)と
+#   沖縄辞書(パブリックドメイン)の許諾が書かれている
+# - IPAdic の許諾は、著作権表示と許諾の文面を同梱すれば、改変・再配布してよい
+# - dictionary_oss/README.txt に、語彙は基本的に IPAdic(mecab-ipadic-2.7.0-20070801)と同じとある
