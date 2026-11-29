@@ -1,0 +1,6 @@
+# Windows(MSVC)では、C ランタイム(VCRUNTIME140.dll など)を DLL・exe に静的に取り込む。
+# 入力メソッドの DLL(kinamoci-tsf)は、メモ帳など、どのアプリにも読み込まれる。そのアプリの PC に
+# Visual C++ の再頒布パッケージが入っていなくても読み込めるように、ランタイムへの依存をなくす。
+# (環境変数 RUSTFLAGS を設定しているときは、この設定は使われない。CI がそう)
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
