@@ -29,6 +29,7 @@ pub mod converter;
 pub mod lattice;
 pub mod nbest;
 pub mod penalty;
+pub mod rerank;
 pub mod romaji;
 
 // `#[cfg(test)]` を付けたものは、テストのときだけコンパイルされる
