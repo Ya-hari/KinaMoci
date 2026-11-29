@@ -50,6 +50,8 @@ v1(5列目が `note`)のファイルは、先頭に `# reading	expected	tags	lef
 
 サンプルは [sample.tsv](sample.tsv) にあります。
 
+[sudachi-sample.tsv](sudachi-sample.tsv) は、SudachiDict にあって Mozc の辞書にない名詞から無作為に選んだ 100 語です(タグ `sudachi`)。SudachiDict の取り込みの効果を測るためのもので、語は SudachiDict(Apache-2.0)から取っています。
+
 ## 指標
 
 - **1位の正解率:** 1位の候補が `expected` のどれかと完全に一致した割合
@@ -76,4 +78,4 @@ cargo run --release -p kinamoci-eval -- --save work/eval-result.json            
 
 ## 基準値
 
-[baseline/mozc.json](baseline/mozc.json) は、Mozc の辞書だけ(`import-mozc` で作ったもの)で `data/eval` を、いまの変換の方法(既定のペナルティを含む)で評価した結果です。辞書や変換の方法を変えたら、`--compare` でこの基準と比べます。基準を更新するときは、PR の説明に前後の数字を書いてください。
+[baseline/mozc.json](baseline/mozc.json) は、Mozc の辞書だけ(`import-mozc` で作ったもの)で `data/eval` を、いまの変換の方法(既定のペナルティを含む)で評価した結果です。[baseline/mozc-sudachi.json](baseline/mozc-sudachi.json) は、それに SudachiDict の辞書パック(`--dict build/base-mozc.kmdic --dict build/sudachi.kmdic`)を足した結果です。辞書や変換の方法を変えたら、`--compare` でこの基準と比べます。基準を更新するときは、PR の説明に前後の数字を書いてください。

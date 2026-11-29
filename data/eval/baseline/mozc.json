@@ -24,11 +24,11 @@
     "symbol": 5000
   },
   "summary": {
-    "cases": 12,
-    "top1": 0.8333333333333334,
-    "top_n": 0.9166666666666666,
-    "char_accuracy": 0.9625,
-    "mean_rank": 1.7272727272727273,
+    "cases": 112,
+    "top1": 0.33035714285714285,
+    "top_n": 0.5892857142857143,
+    "char_accuracy": 0.5441816120387549,
+    "mean_rank": 2.590909090909091,
     "unwanted_cases": 2,
     "unwanted_hits": 0
   },
@@ -85,6 +85,51 @@
       "char_accuracy": 1.0,
       "mean_rank": 1.0,
       "unwanted_cases": 1,
+      "unwanted_hits": 0
+    },
+    "sudachi": {
+      "cases": 100,
+      "top1": 0.27,
+      "top_n": 0.55,
+      "char_accuracy": 0.4939834054834056,
+      "mean_rank": 2.7636363636363637,
+      "unwanted_cases": 0,
+      "unwanted_hits": 0
+    },
+    "sudachi-common": {
+      "cases": 40,
+      "top1": 0.2,
+      "top_n": 0.55,
+      "char_accuracy": 0.4340656565656566,
+      "mean_rank": 3.3181818181818183,
+      "unwanted_cases": 0,
+      "unwanted_hits": 0
+    },
+    "sudachi-name": {
+      "cases": 20,
+      "top1": 0.0,
+      "top_n": 0.2,
+      "char_accuracy": 0.25083333333333335,
+      "mean_rank": 2.75,
+      "unwanted_cases": 0,
+      "unwanted_hits": 0
+    },
+    "sudachi-place": {
+      "cases": 20,
+      "top1": 0.65,
+      "top_n": 0.9,
+      "char_accuracy": 0.8541666666666666,
+      "mean_rank": 1.8888888888888888,
+      "unwanted_cases": 0,
+      "unwanted_hits": 0
+    },
+    "sudachi-proper": {
+      "cases": 20,
+      "top1": 0.3,
+      "top_n": 0.55,
+      "char_accuracy": 0.4967857142857143,
+      "mean_rank": 3.090909090909091,
+      "unwanted_cases": 0,
       "unwanted_hits": 0
     },
     "symbol": {
@@ -306,6 +351,1706 @@
         "daily"
       ],
       "top1": "こんにちは",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 5,
+      "reading": "こぼしばなし",
+      "expected": [
+        "こぼし話"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "翻話",
+      "rank": 2,
+      "char_accuracy": 0.25,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 6,
+      "reading": "れいい",
+      "expected": [
+        "礼意"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "0位",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 7,
+      "reading": "とうあんれんしゅう",
+      "expected": [
+        "答案練習"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "答案練習",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 8,
+      "reading": "がんぐう",
+      "expected": [
+        "岩偶"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "玩具う",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 9,
+      "reading": "ぱんちら",
+      "expected": [
+        "パンチラ"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "パンチ等",
+      "rank": 2,
+      "char_accuracy": 0.75,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 10,
+      "reading": "なぶりもの",
+      "expected": [
+        "なぶり者"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "嬲りもの",
+      "rank": 4,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 11,
+      "reading": "せんじちゃ",
+      "expected": [
+        "煎じ茶"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "煎じちゃ",
+      "rank": null,
+      "char_accuracy": 0.33333333333333337,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 12,
+      "reading": "にわさき",
+      "expected": [
+        "庭さき"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "庭先",
+      "rank": null,
+      "char_accuracy": 0.33333333333333337,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 13,
+      "reading": "ひらめがお",
+      "expected": [
+        "ヒラメ顔"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "ヒラメ顔",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 14,
+      "reading": "れいべる",
+      "expected": [
+        "レイベル"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "0ベル",
+      "rank": 3,
+      "char_accuracy": 0.5,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 15,
+      "reading": "じつぎょうか",
+      "expected": [
+        "実業科"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "実業家",
+      "rank": 4,
+      "char_accuracy": 0.6666666666666667,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 16,
+      "reading": "ざりがにとり",
+      "expected": [
+        "ざりがに取り"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "ザリガニ取り",
+      "rank": 9,
+      "char_accuracy": 0.33333333333333337,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 17,
+      "reading": "あんふぉげったぶる",
+      "expected": [
+        "アンフォゲッタブル"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "案フォゲッタブル",
+      "rank": 3,
+      "char_accuracy": 0.7777777777777778,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 18,
+      "reading": "いきどまり",
+      "expected": [
+        "行き留まり"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "行き止まり",
+      "rank": null,
+      "char_accuracy": 0.8,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 19,
+      "reading": "とんずら",
+      "expected": [
+        "トンズラ"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "とんずら",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 20,
+      "reading": "ひとおもい",
+      "expected": [
+        "ひと思い"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "日と思い",
+      "rank": 5,
+      "char_accuracy": 0.75,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 21,
+      "reading": "かじゅ",
+      "expected": [
+        "加授"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "果樹",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 22,
+      "reading": "どろわに",
+      "expected": [
+        "泥鰐"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "ドロワに",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 23,
+      "reading": "いんせん",
+      "expected": [
+        "院線"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "陰線",
+      "rank": 10,
+      "char_accuracy": 0.5,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 24,
+      "reading": "えいきょく",
+      "expected": [
+        "郢曲"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "英局",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 25,
+      "reading": "えちりでんびすほすほん",
+      "expected": [
+        "エチリデンビスホスホン"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "愛知リデンビスホスホン",
+      "rank": null,
+      "char_accuracy": 0.8181818181818181,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 26,
+      "reading": "ていしゅつぎむ",
+      "expected": [
+        "提出義務"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "提出義務",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 27,
+      "reading": "しびょう",
+      "expected": [
+        "祀廟"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "死病",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 28,
+      "reading": "とりけししんせい",
+      "expected": [
+        "取消し申請"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "取り消し申請",
+      "rank": 3,
+      "char_accuracy": 0.8,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 29,
+      "reading": "いちまつ",
+      "expected": [
+        "いちまつ"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "市松",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 30,
+      "reading": "ごうりてきはいりょ",
+      "expected": [
+        "合理的配慮"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "合理的配慮",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 31,
+      "reading": "あせっとまねーじめんと",
+      "expected": [
+        "アセットマネージメント"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "アセットマネージメント",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 32,
+      "reading": "きほんせってい",
+      "expected": [
+        "基本設定"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "基本設定",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 33,
+      "reading": "ひとりぼっち",
+      "expected": [
+        "ひとりぼっち"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "一人ぼっち",
+      "rank": null,
+      "char_accuracy": 0.5,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 34,
+      "reading": "ほっかく",
+      "expected": [
+        "北郭"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "ホッ核",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 35,
+      "reading": "ぜんかちょう",
+      "expected": [
+        "前課長"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "全課長",
+      "rank": 2,
+      "char_accuracy": 0.6666666666666667,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 36,
+      "reading": "いとぐち",
+      "expected": [
+        "糸ぐち"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "糸口",
+      "rank": 8,
+      "char_accuracy": 0.33333333333333337,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 37,
+      "reading": "うおつり",
+      "expected": [
+        "うおつり"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "魚釣",
+      "rank": 4,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 38,
+      "reading": "せんとう",
+      "expected": [
+        "剪灯"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "戦闘",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 39,
+      "reading": "さりゃく",
+      "expected": [
+        "詐略"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "サリャク",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 40,
+      "reading": "あくぬけ",
+      "expected": [
+        "灰汁ぬけ"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "悪抜け",
+      "rank": null,
+      "char_accuracy": 0.25,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 41,
+      "reading": "べかぶね",
+      "expected": [
+        "べか船"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "べか船",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 42,
+      "reading": "こせがれ",
+      "expected": [
+        "こせがれ"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "小倅",
+      "rank": 6,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 43,
+      "reading": "あんちしょっく",
+      "expected": [
+        "アンチショック"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "アンチショック",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 44,
+      "reading": "かんよう",
+      "expected": [
+        "管用"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-common"
+      ],
+      "top1": "観葉",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 45,
+      "reading": "にしとばえき",
+      "expected": [
+        "西鳥羽駅"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "西鳥羽駅",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 46,
+      "reading": "えんま",
+      "expected": [
+        "えんま"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "閻魔",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 47,
+      "reading": "きくじゅえき",
+      "expected": [
+        "菊樹駅"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "聞く樹液",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 48,
+      "reading": "けいはんきょうと",
+      "expected": [
+        "京阪京都"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "京阪京都",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 49,
+      "reading": "うゎーる",
+      "expected": [
+        "ウヮール"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "うゎーる",
+      "rank": null,
+      "char_accuracy": 0.25,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 50,
+      "reading": "てれびたれんとびゅーろー",
+      "expected": [
+        "テレビタレントビューロー"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "テレビタレントビューロー",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 51,
+      "reading": "せおてぃー",
+      "expected": [
+        "セオティー"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "瀬尾ティー",
+      "rank": 3,
+      "char_accuracy": 0.6,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 52,
+      "reading": "あまきえき",
+      "expected": [
+        "天城駅"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "天城駅",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 53,
+      "reading": "りょうあんじみちえき",
+      "expected": [
+        "竜安寺道駅"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "龍安寺道駅",
+      "rank": null,
+      "char_accuracy": 0.8,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 54,
+      "reading": "よこはまれいとう",
+      "expected": [
+        "横浜冷凍"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "横浜冷凍",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 55,
+      "reading": "とぅなんえき",
+      "expected": [
+        "トゥナン駅"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "トゥ何駅",
+      "rank": 7,
+      "char_accuracy": 0.6,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 56,
+      "reading": "じぇっかー",
+      "expected": [
+        "ジェッカー"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "じぇっカー",
+      "rank": 2,
+      "char_accuracy": 0.4,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 57,
+      "reading": "かるぬーてーす",
+      "expected": [
+        "カルヌーテース"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "軽ぬーてーす",
+      "rank": null,
+      "char_accuracy": 0.2857142857142857,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 58,
+      "reading": "ざいほん",
+      "expected": [
+        "財翻"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "剤本",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 59,
+      "reading": "なんぎん",
+      "expected": [
+        "なんぎん"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "何銀",
+      "rank": 10,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 60,
+      "reading": "いてうぉんえき",
+      "expected": [
+        "梨泰院駅"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "イテウォン駅",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 61,
+      "reading": "ぴょんちょんえき",
+      "expected": [
+        "坪村駅"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "ぴょんチョン液",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 62,
+      "reading": "いさぐ",
+      "expected": [
+        "伊佐具"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "良さ具",
+      "rank": 6,
+      "char_accuracy": 0.33333333333333337,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 63,
+      "reading": "しんまえき",
+      "expected": [
+        "新馬駅"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "新間駅",
+      "rank": null,
+      "char_accuracy": 0.6666666666666667,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 64,
+      "reading": "ふどうてとら",
+      "expected": [
+        "不動テトラ"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-proper"
+      ],
+      "top1": "不動テトラ",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 65,
+      "reading": "あやと",
+      "expected": [
+        "文音"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "文と",
+      "rank": null,
+      "char_accuracy": 0.5,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 66,
+      "reading": "せつひと",
+      "expected": [
+        "摂等"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "説人",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 67,
+      "reading": "おっぺんれんだー",
+      "expected": [
+        "オッペンレンダー"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "おっペンレンダー",
+      "rank": 2,
+      "char_accuracy": 0.75,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 68,
+      "reading": "まっかれー",
+      "expected": [
+        "マッカレー"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "まっカレー",
+      "rank": null,
+      "char_accuracy": 0.6,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 69,
+      "reading": "せいしん",
+      "expected": [
+        "成晋"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "精神",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 70,
+      "reading": "ひめか",
+      "expected": [
+        "比女香"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "ひめか",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 71,
+      "reading": "なかくろしま",
+      "expected": [
+        "仲黒島"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "中黒島",
+      "rank": 3,
+      "char_accuracy": 0.6666666666666667,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 72,
+      "reading": "やすのじょう",
+      "expected": [
+        "安之丞"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "安の上",
+      "rank": null,
+      "char_accuracy": 0.33333333333333337,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 73,
+      "reading": "ぐれにす",
+      "expected": [
+        "グレニス"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "グレにす",
+      "rank": 3,
+      "char_accuracy": 0.5,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 74,
+      "reading": "ひろの",
+      "expected": [
+        "裕野"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "ひろの",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 75,
+      "reading": "りかこ",
+      "expected": [
+        "梨果子"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "りかこ",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 76,
+      "reading": "ゆきね",
+      "expected": [
+        "雪寧"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "雪音",
+      "rank": null,
+      "char_accuracy": 0.5,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 77,
+      "reading": "ふみとよ",
+      "expected": [
+        "史晨"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "文豊",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 78,
+      "reading": "わきのまる",
+      "expected": [
+        "脇之丸"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "脇の丸",
+      "rank": null,
+      "char_accuracy": 0.6666666666666667,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 79,
+      "reading": "そよか",
+      "expected": [
+        "奏葉花"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "そよか",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 80,
+      "reading": "こしむた",
+      "expected": [
+        "越牟田"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "腰ムタ",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 81,
+      "reading": "いえしげ",
+      "expected": [
+        "家栄"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "家重",
+      "rank": null,
+      "char_accuracy": 0.5,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 82,
+      "reading": "じょうほう",
+      "expected": [
+        "城寶"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "情報",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 83,
+      "reading": "きりょう",
+      "expected": [
+        "木了"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "器量",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 84,
+      "reading": "ひさきよ",
+      "expected": [
+        "久清"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-name"
+      ],
+      "top1": "日先よ",
+      "rank": 3,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 85,
+      "reading": "つづや",
+      "expected": [
+        "廿屋"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "つづや",
+      "rank": null,
+      "char_accuracy": 0.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 86,
+      "reading": "くろせちょうかねさわ",
+      "expected": [
+        "黒瀬町兼沢"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "黒瀬町金沢",
+      "rank": 3,
+      "char_accuracy": 0.8,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 87,
+      "reading": "やたべまち",
+      "expected": [
+        "谷田部町"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "谷田部町",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 88,
+      "reading": "えんざんふじき",
+      "expected": [
+        "塩山藤木"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "円山藤木",
+      "rank": 3,
+      "char_accuracy": 0.75,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 89,
+      "reading": "あつぎしあいこうひがし",
+      "expected": [
+        "厚木市愛甲東"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "厚木市愛光東",
+      "rank": 2,
+      "char_accuracy": 0.8333333333333334,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 90,
+      "reading": "ふくおかけんくろばる",
+      "expected": [
+        "福岡県黒原"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "福岡県黒原",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 91,
+      "reading": "ざっくせん",
+      "expected": [
+        "ザックセン"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "ザック線",
+      "rank": 9,
+      "char_accuracy": 0.6,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 92,
+      "reading": "ちばしあすみがおかひがし",
+      "expected": [
+        "千葉市あすみが丘東"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "千葉市あすみが丘東",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 93,
+      "reading": "おのみちしつちどう",
+      "expected": [
+        "尾道市土堂"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "尾道市土堂",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 94,
+      "reading": "かながわけんうらしまおか",
+      "expected": [
+        "神奈川県浦島丘"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "神奈川県浦島丘",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 95,
+      "reading": "ごきょうだんち",
+      "expected": [
+        "呉郷団地"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "ご教団地",
+      "rank": null,
+      "char_accuracy": 0.5,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 96,
+      "reading": "たかおかしかなやほんまち",
+      "expected": [
+        "高岡市金屋本町"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "高岡市金屋本町",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 97,
+      "reading": "ふくいけんきたひきだ",
+      "expected": [
+        "福井県北疋田"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "福井県北疋田",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 98,
+      "reading": "たるいちょうおさ",
+      "expected": [
+        "垂井町表佐"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "垂井町長",
+      "rank": 4,
+      "char_accuracy": 0.6,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 99,
+      "reading": "ひがしくりんかいちょう",
+      "expected": [
+        "東区臨海町"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "東区臨海町",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 100,
+      "reading": "さいたましざいけ",
+      "expected": [
+        "さいたま市在家"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "さいたま市在家",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 101,
+      "reading": "はびきのしがくえんまえ",
+      "expected": [
+        "羽曳野市学園前"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "羽曳野市学園前",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 102,
+      "reading": "ふみぞのちょう",
+      "expected": [
+        "文園町"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "文園町",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 103,
+      "reading": "みやぎけんたなか",
+      "expected": [
+        "宮城県田中"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "宮城県田中",
+      "rank": 1,
+      "char_accuracy": 1.0,
+      "unwanted": [],
+      "unwanted_hits": []
+    },
+    {
+      "file": "data/eval/sudachi-sample.tsv",
+      "line": 104,
+      "reading": "つだにしまち",
+      "expected": [
+        "津田西町"
+      ],
+      "tags": [
+        "sudachi",
+        "sudachi-place"
+      ],
+      "top1": "津田西町",
       "rank": 1,
       "char_accuracy": 1.0,
       "unwanted": [],

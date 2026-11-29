@@ -3,6 +3,8 @@
 //! ```text
 //! scripts/fetch/mozc.sh                                  # Mozc の辞書を work/sources/mozc に取得
 //! kinamoci-dictool import-mozc                           # build/base-mozc.kmdic と build/mozc.kmcon を作る
+//! scripts/fetch/sudachi.sh                               # SudachiDict を work/sources/sudachi に取得
+//! kinamoci-dictool import-sudachi                        # build/sudachi.kmdic を作る(import-mozc のあとで)
 //! kinamoci-dictool build-connection data/testdict/mini-connection.tsv -o build/mini.kmcon
 //! kinamoci-dictool build data/testdict/mini.tsv -o build/mini.kmdic --name mini --connection build/mini.kmcon
 //! kinamoci-dictool lookup build/base-mozc.kmdic きょう
@@ -11,10 +13,10 @@
 //! kinamoci-dictool info build/mozc.kmcon
 //! ```
 //!
-//! SudachiDict の取り込みは PR7 で足す。
 
 mod mozc;
 mod sources;
+mod sudachi;
 
 use std::error::Error;
 use std::path::{Path, PathBuf};
@@ -43,6 +45,28 @@ enum Command {
         /// 出力するディレクトリ
         #[arg(long, default_value = "build")]
         out_dir: PathBuf,
+    },
+    /// SudachiDict の名詞から、基本の辞書にない語の辞書パック(sudachi.kmdic)を作る
+    ImportSudachi {
+        /// scripts/fetch/sudachi.sh で取得した場所
+        #[arg(long, default_value = "work/sources/sudachi")]
+        source: PathBuf,
+        /// 元データの一覧
+        #[arg(long, default_value = "sources.toml")]
+        sources: PathBuf,
+        /// 基本の辞書(読みと表記が同じ語は取り込まない。コストを合わせるのにも使う)
+        #[arg(long, default_value = "build/base-mozc.kmdic")]
+        base: PathBuf,
+        /// 連接表(品詞の ID を引くのに使う)
+        #[arg(long, default_value = "build/mozc.kmcon")]
+        connection: PathBuf,
+        /// 出力するディレクトリ
+        #[arg(long, default_value = "build")]
+        out_dir: PathBuf,
+        /// Sudachi にだけある語のコストに足す値
+        // 負の数も渡せるように allow_hyphen_values を付ける
+        #[arg(long, default_value_t = sudachi::Options::default().extra_cost, allow_hyphen_values = true)]
+        extra_cost: i16,
     },
     /// TSV(読み・左ID・右ID・コスト・表記)から辞書を作る
     Build {
@@ -89,6 +113,21 @@ fn main() -> Result<(), Box<dyn Error>> {
             sources,
             out_dir,
         } => import_mozc(&source, &sources, &out_dir),
+        Command::ImportSudachi {
+            source,
+            sources,
+            base,
+            connection,
+            out_dir,
+            extra_cost,
+        } => import_sudachi(
+            &source,
+            &sources,
+            &base,
+            &connection,
+            &out_dir,
+            sudachi::Options { extra_cost },
+        ),
         Command::Build {
             input,
             output,
@@ -130,6 +169,39 @@ fn import_mozc(source: &Path, sources: &Path, out_dir: &Path) -> Result<(), Box<
         "{} と {} を {} に書きました({:.1} 秒)",
         mozc::DICTIONARY_FILE,
         mozc::CONNECTION_FILE,
+        out_dir.display(),
+        start.elapsed().as_secs_f64()
+    );
+    Ok(())
+}
+
+fn import_sudachi(
+    source: &Path,
+    sources: &Path,
+    base: &Path,
+    connection: &Path,
+    out_dir: &Path,
+    options: sudachi::Options,
+) -> Result<(), Box<dyn Error>> {
+    let start = std::time::Instant::now();
+    let sources = sources::SourcesFile::load(sources)?;
+    let report = sudachi::import(source, &sources, base, connection, out_dir, options)?;
+
+    println!("読んだ行             {}", report.read);
+    println!("名詞の12種類以外     {}", report.other_pos);
+    println!("ラテン文字の語       {}", report.latin);
+    println!("記号だけの語         {}", report.symbol);
+    println!("読みが使えない語     {}", report.unencodable);
+    println!("基本の辞書にある語   {}", report.in_base);
+    println!("重複をまとめた数     {}", report.duplicates);
+    println!("辞書に書いた語       {}", report.written);
+    println!("品詞ごと(Mozc の ID、コスト、語の数、Sudachi の品詞)");
+    for (pos, id, cost, count) in &report.per_pos {
+        println!("  {id:>5} {cost:>6} {count:>8}  {pos}");
+    }
+    println!(
+        "{} を {} に書きました({:.1} 秒)",
+        sudachi::DICTIONARY_FILE,
         out_dir.display(),
         start.elapsed().as_secs_f64()
     );
