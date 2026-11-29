@@ -70,9 +70,10 @@ cargo run --release -p kinamoci-eval -- --save work/eval-result.json            
 ```
 
 - ディレクトリを渡すと、その直下の `.tsv` を名前の順に読みます
+- `--no-penalties` で、不自然な候補を出にくくするペナルティ(記号・ひらがなとカタカナの混ざり・文の終わりの接頭詞)を使わずに測れます。`--symbol-penalty 3000` のように、1つずつ値を変えることもできます
 - `--compare` では、全体の指標の差と、順位がよくなった問題・悪くなった問題を出します。問題は「読みと正解」の組で見分けます
 - **`--save` の JSON には、問題の文章がそのまま入ります。** 自分のテストセットの結果は `work/` の下に書いてください
 
 ## 基準値
 
-[baseline/mozc.json](baseline/mozc.json) は、Mozc の辞書だけ(`import-mozc` で作ったもの)で `data/eval` を評価した結果です。辞書や変換の方法を変えたら、`--compare` でこの基準と比べます。基準を更新するときは、PR の説明に前後の数字を書いてください。
+[baseline/mozc.json](baseline/mozc.json) は、Mozc の辞書だけ(`import-mozc` で作ったもの)で `data/eval` を、いまの変換の方法(既定のペナルティを含む)で評価した結果です。辞書や変換の方法を変えたら、`--compare` でこの基準と比べます。基準を更新するときは、PR の説明に前後の数字を書いてください。

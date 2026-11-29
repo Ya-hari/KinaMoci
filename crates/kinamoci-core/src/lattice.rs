@@ -35,7 +35,16 @@ pub struct Node {
     pub left_id: u16,
     pub right_id: u16,
     pub cost: i16,
+    /// 不自然な候補を出にくくするために足したコスト([`crate::penalty`])。語のコストとは別に持つ
+    pub penalty: i16,
     pub origin: Origin,
+}
+
+impl Node {
+    /// 語のコストとペナルティの合計。
+    pub fn total_cost(&self) -> i64 {
+        i64::from(self.cost) + i64::from(self.penalty)
+    }
 }
 
 /// ラティス。
@@ -77,6 +86,7 @@ impl Lattice {
                 left_id: unknown.left_id,
                 right_id: unknown.right_id,
                 cost: unknown.cost,
+                penalty: 0,
                 origin: Origin::Unknown,
             });
         }
@@ -113,6 +123,7 @@ impl Lattice {
                     left_id: entry.left_id,
                     right_id: entry.right_id,
                     cost: entry.cost,
+                    penalty: 0,
                     origin: Origin::Dictionary {
                         dictionary: index,
                         source: entry.source,
@@ -147,6 +158,11 @@ impl Lattice {
     /// すべての節点。
     pub fn nodes(&self) -> &[Node] {
         &self.nodes
+    }
+
+    /// すべての節点(書き換え用。ペナルティを足すのに使う)。
+    pub(crate) fn nodes_mut(&mut self) -> &mut [Node] {
+        &mut self.nodes
     }
 
     /// 番号 `id` の節点。

@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 
 use clap::Parser;
 use kinamoci_core::Converter;
+use kinamoci_core::penalty::Penalties;
 use kinamoci_dict::{Connection, Dictionary};
 use serde::{Deserialize, Serialize};
 
@@ -54,6 +55,44 @@ struct Cli {
     /// 前に保存した結果(JSON)と比べる
     #[arg(long)]
     compare: Option<PathBuf>,
+
+    /// ペナルティ(記号・ひらがなとカタカナの混ざり・文の終わりの接頭詞)を使わない
+    #[arg(long)]
+    no_penalties: bool,
+
+    /// 記号だけの語を、読みの一部に使うときのペナルティ
+    #[arg(long)]
+    symbol_penalty: Option<i16>,
+
+    /// ひらがな1文字の語とカタカナの語が隣り合うときのペナルティ
+    #[arg(long)]
+    mixed_script_penalty: Option<i16>,
+
+    /// 接頭詞で文が終わるときのペナルティ
+    #[arg(long)]
+    prefix_at_end_penalty: Option<i16>,
+}
+
+impl Cli {
+    /// 引数から、使うペナルティを決める。
+    fn penalties(&self) -> Penalties {
+        let mut p = if self.no_penalties {
+            Penalties::none()
+        } else {
+            Penalties::default()
+        };
+        // if let Some(v) = .. で、引数があったものだけ上書きする
+        if let Some(v) = self.symbol_penalty {
+            p.symbol = v;
+        }
+        if let Some(v) = self.mixed_script_penalty {
+            p.mixed_script = v;
+        }
+        if let Some(v) = self.prefix_at_end_penalty {
+            p.prefix_at_end = v;
+        }
+        p
+    }
 }
 
 /// 保存する結果。
@@ -65,6 +104,9 @@ struct Report {
     n: usize,
     /// 使った辞書と連接表
     data: Vec<DataInfo>,
+    /// 使ったペナルティの大きさ(名前 → 値)。古い結果にはない
+    #[serde(default)]
+    penalties: BTreeMap<String, i16>,
     summary: Summary,
     tags: BTreeMap<String, Summary>,
     cases: Vec<CaseResult>,
@@ -126,7 +168,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     let connection = Connection::open(&cli.connection)
         .map_err(|e| format!("{} を開けません: {e}", cli.connection.display()))?;
     data.push(DataInfo::from_meta(&cli.connection, connection.meta_json()));
-    let converter = Converter::new(dictionaries, connection)?;
+    let mut converter = Converter::new(dictionaries, connection)?;
+    converter.set_penalties(cli.penalties());
+    let p = converter.penalties();
+    println!(
+        "ペナルティ: 記号 {}、ひらがなとカタカナの混ざり {}、文の終わりの接頭詞 {}",
+        p.symbol, p.mixed_script, p.prefix_at_end
+    );
 
     let start = std::time::Instant::now();
     let results: Vec<CaseResult> = cases
@@ -160,6 +208,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         version: 0,
         n: cli.nbest,
         data,
+        penalties: BTreeMap::from([
+            ("symbol".to_string(), p.symbol),
+            ("mixed_script".to_string(), p.mixed_script),
+            ("prefix_at_end".to_string(), p.prefix_at_end),
+        ]),
         summary,
         tags,
         cases: results,

@@ -3,12 +3,14 @@
 //! 並び方のコストは、語のコストと、隣り合う語の連接コスト(前の語の右 ID と次の語の左 ID の組で決まる)の合計。
 //! 文の始め(BOS)と終わり(EOS)も、品詞 ID 0 の語として連接コストに入れる。
 //! コストの合計が一番小さい並び方が1位。
+//! 不自然な並び方には、ペナルティ([`crate::penalty`])も足す。
 
 use std::fmt;
 
 use kinamoci_dict::{Connection, Dictionary};
 
 use crate::lattice::{Lattice, Node, Origin, UnknownWord};
+use crate::penalty::{Penalties, PosKinds};
 
 /// 文の始め・終わり(BOS/EOS)の品詞 ID。Mozc の id.def でも 0。
 pub const BOS_EOS_ID: u16 = 0;
@@ -55,6 +57,8 @@ pub struct Segment {
     pub right_id: u16,
     /// 語のコスト(連接コストは含まない)
     pub word_cost: i16,
+    /// 語に足したペナルティ(記号など。語と語の間のペナルティは含まない)
+    pub penalty: i16,
     pub origin: Origin,
 }
 
@@ -62,7 +66,7 @@ pub struct Segment {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Conversion {
     pub segments: Vec<Segment>,
-    /// 語のコストと連接コスト(BOS・EOS を含む)の合計
+    /// 語のコスト・連接コスト(BOS・EOS を含む)・ペナルティの合計
     pub cost: i64,
 }
 
@@ -78,6 +82,8 @@ pub struct Converter {
     dictionaries: Vec<Dictionary>,
     connection: Connection,
     unknown: UnknownWord,
+    penalties: Penalties,
+    pos_kinds: PosKinds,
 }
 
 impl Converter {
@@ -112,10 +118,22 @@ impl Converter {
             return Err(ConvertError::PosSystemMismatch { index });
         }
         Ok(Converter {
+            pos_kinds: PosKinds::from_connection(&connection),
             dictionaries,
             connection,
             unknown,
+            penalties: Penalties::default(),
         })
+    }
+
+    /// ペナルティの大きさ。
+    pub fn penalties(&self) -> Penalties {
+        self.penalties
+    }
+
+    /// ペナルティの大きさを変える(評価で値を比べるときなど)。
+    pub fn set_penalties(&mut self, penalties: Penalties) {
+        self.penalties = penalties;
     }
 
     /// 連接表。
@@ -128,9 +146,15 @@ impl Converter {
         &self.dictionaries
     }
 
-    /// 読みのラティスを作る。
+    /// 読みのラティスを作る。節点のペナルティ(記号など)もここで足す。
     pub fn lattice(&self, reading: &str) -> Lattice {
-        Lattice::build(reading, &self.dictionaries, self.unknown)
+        let mut lattice = Lattice::build(reading, &self.dictionaries, self.unknown);
+        let len = lattice.len();
+        for node in lattice.nodes_mut() {
+            let whole = node.start == 0 && node.end == len;
+            node.penalty = self.penalties.node(node, whole);
+        }
+        lattice
     }
 
     /// 読み(ひらがな)を変換し、1位の並び方を返す。
@@ -145,6 +169,21 @@ impl Converter {
         i64::from(self.connection.cost(right_id, left_id))
     }
 
+    /// 文の始めから、最初の節点 `first` へつなぐコスト。
+    pub(crate) fn bos_cost(&self, first: &Node) -> i64 {
+        self.link(BOS_EOS_ID, first.left_id)
+    }
+
+    /// 節点 `prev` から `next` へつなぐコスト(連接コストと、語と語の間のペナルティ)。
+    pub(crate) fn transition_cost(&self, prev: &Node, next: &Node) -> i64 {
+        self.link(prev.right_id, next.left_id) + self.penalties.between(&self.pos_kinds, prev, next)
+    }
+
+    /// 最後の節点 `last` から、文の終わりへつなぐコスト。
+    pub(crate) fn eos_cost(&self, last: &Node) -> i64 {
+        self.link(last.right_id, BOS_EOS_ID) + self.penalties.at_end(&self.pos_kinds, last)
+    }
+
     /// ビタビ探索の前向きの計算。節点ごとに、文の始めからその節点まで(その節点の語のコストを含む)の
     /// 一番安いコストと、その道で1つ前の節点の番号を返す。
     ///
@@ -155,9 +194,9 @@ impl Converter {
         for start in 0..lattice.len() {
             for &id in lattice.starts_at(start) {
                 let node = lattice.node(id);
-                let word = i64::from(node.cost);
+                let word = node.total_cost();
                 best[id] = if start == 0 {
-                    Some((self.link(BOS_EOS_ID, node.left_id) + word, None))
+                    Some((self.bos_cost(node) + word, None))
                 } else {
                     // 位置 start で終わる節点(=この節点の直前に来られる節点)から、一番安いものを選ぶ
                     let mut found: Option<(i64, Option<usize>)> = None;
@@ -167,7 +206,7 @@ impl Converter {
                             continue;
                         };
                         let total =
-                            prev_cost + self.link(lattice.node(prev).right_id, node.left_id) + word;
+                            prev_cost + self.transition_cost(lattice.node(prev), node) + word;
                         // `is_none_or` は「None か、中身が条件を満たす」。同じコストなら先に見つけたほうを残す
                         if found.is_none_or(|(cost, _)| total < cost) {
                             found = Some((total, Some(prev)));
@@ -201,7 +240,7 @@ impl Converter {
         let mut last: Option<(i64, usize)> = None;
         for &id in lattice.ends_at(n) {
             let Some((cost, _)) = best[id] else { continue };
-            let total = cost + self.link(lattice.node(id).right_id, BOS_EOS_ID);
+            let total = cost + self.eos_cost(lattice.node(id));
             if last.is_none_or(|(best_total, _)| total < best_total) {
                 last = Some((total, id));
             }
@@ -234,6 +273,7 @@ pub(crate) fn segment(lattice: &Lattice, node: &Node) -> Segment {
         left_id: node.left_id,
         right_id: node.right_id,
         word_cost: node.cost,
+        penalty: node.penalty,
         origin: node.origin,
     }
 }
@@ -241,6 +281,7 @@ pub(crate) fn segment(lattice: &Lattice, node: &Node) -> Segment {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::penalty::Penalties;
     use crate::testutil::mini;
     use kinamoci_dict::{ConnectionBuilder, DictionaryBuilder};
 
@@ -328,5 +369,85 @@ mod tests {
             Converter::new(Vec::new(), connection).err(),
             Some(ConvertError::UnknownPosNotFound)
         );
+    }
+
+    /// ラティスから、位置 `start` で始まる、表記が `surface` の辞書の語を探す。
+    fn find<'a>(lattice: &'a Lattice, start: usize, surface: &str) -> &'a Node {
+        lattice
+            .starts_at(start)
+            .iter()
+            .map(|&id| lattice.node(id))
+            .find(|n| n.surface == surface && n.origin != Origin::Unknown)
+            .unwrap()
+    }
+
+    #[test]
+    fn symbol_penalty_only_inside_the_reading() {
+        let converter = mini();
+        let default = converter.penalties().symbol;
+        // 読み全体が記号の語なら足さない
+        assert_eq!(find(&converter.lattice("びょう"), 0, "′′").penalty, 0);
+        // 読みの一部なら足す。記号でない語には足さない
+        let lattice = converter.lattice("びょうびょう");
+        assert_eq!(find(&lattice, 0, "′′").penalty, default);
+        assert_eq!(find(&lattice, 3, "′′").penalty, default);
+        assert_eq!(find(&lattice, 0, "秒").penalty, 0);
+        assert_eq!(convert("びょうびょう"), "秒秒");
+    }
+
+    #[test]
+    fn mixed_script_penalty() {
+        let converter = mini();
+        let p = i64::from(converter.penalties().mixed_script);
+        let extra = |prev: &Node, next: &Node| {
+            converter.transition_cost(prev, next) - converter.link(prev.right_id, next.left_id)
+        };
+        // ひらがな1文字の名詞「こ」と、カタカナの「ロス」
+        let lattice = converter.lattice("ころす");
+        assert_eq!(extra(find(&lattice, 0, "こ"), find(&lattice, 1, "ロス")), p);
+        // 助詞の「は」の後ろのカタカナには足さない
+        let lattice = converter.lattice("はろす");
+        assert_eq!(extra(find(&lattice, 0, "は"), find(&lattice, 1, "ロス")), 0);
+        // 2文字以上のひらがなの語には足さない
+        let lattice = converter.lattice("いいろす");
+        assert_eq!(
+            extra(find(&lattice, 0, "いい"), find(&lattice, 2, "ロス")),
+            0
+        );
+    }
+
+    #[test]
+    fn prefix_at_end_penalty() {
+        let converter = mini();
+        let lattice = converter.lattice("おもち");
+        let prefix = find(&lattice, 0, "お");
+        let extra = converter.eos_cost(prefix) - converter.link(prefix.right_id, BOS_EOS_ID);
+        assert_eq!(extra, i64::from(converter.penalties().prefix_at_end));
+        // 接頭詞でない語には足さない
+        let noun = find(&lattice, 1, "餅");
+        assert_eq!(
+            converter.eos_cost(noun),
+            converter.link(noun.right_id, BOS_EOS_ID)
+        );
+    }
+
+    #[test]
+    fn penalties_can_be_turned_off() {
+        let mut converter = mini();
+        let with = converter.nbest("ころす", 10);
+        converter.set_penalties(Penalties::none());
+        let without = converter.nbest("ころす", 10);
+        let cost = |list: &[Conversion], text: &str| {
+            list.iter()
+                .find(|c| c.text() == text)
+                .map(|c| c.cost)
+                .unwrap()
+        };
+        assert_eq!(
+            cost(&with, "こロス") - cost(&without, "こロス"),
+            i64::from(Penalties::default().mixed_script)
+        );
+        assert_eq!(cost(&with, "殺す"), cost(&without, "殺す"));
+        assert_eq!(with[0].text(), "殺す");
     }
 }

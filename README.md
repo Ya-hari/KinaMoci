@@ -63,7 +63,7 @@ cargo run --release -p kinamoci-cli -- interactive                          # �
 
 対話モードでは、1行入れて Enter を押すたびに候補を出します。`:s 番号` でその候補の語の区切りと品詞、`:n 数` で候補の数の変更、`:q` で終わります。
 
-Mozc の辞書を取得しなくても、テスト用のミニ辞書(`data/testdict/`、28語)で試せます。
+Mozc の辞書を取得しなくても、テスト用のミニ辞書(`data/testdict/`、34語)で試せます。
 
 ```sh
 cargo run --release -p kinamoci-dictool -- build-connection data/testdict/mini-connection.tsv -o build/mini.kmcon
