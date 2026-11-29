@@ -140,31 +140,19 @@ impl Converter {
     }
 
     /// 前の語の右 ID と次の語の左 ID の連接コスト。
-    fn link(&self, right_id: u16, left_id: u16) -> i64 {
+    pub(crate) fn link(&self, right_id: u16, left_id: u16) -> i64 {
         // 表の外の ID は INVALID_COST(とても大きい値)になり、選ばれにくくなる
         i64::from(self.connection.cost(right_id, left_id))
     }
 
-    /// ビタビ探索で、コストの合計が一番小さい並び方を選ぶ。
+    /// ビタビ探索の前向きの計算。節点ごとに、文の始めからその節点まで(その節点の語のコストを含む)の
+    /// 一番安いコストと、その道で1つ前の節点の番号を返す。
     ///
-    /// 節点を始まりの位置の順に見ていき、各節点について「文の始めからその節点までの一番安い道」の
-    /// コストと、その道で1つ前の節点を覚える。節点 X の一番安い道は、X の直前で終わる節点 P のうち
-    /// 「P までの一番安い道 + P と X の連接コスト」が一番小さいものを通る。
-    /// 最後に文の終わりから1つ前の節点をたどり直すと、一番安い並び方がわかる。
-    pub fn best_path(&self, lattice: &Lattice) -> Conversion {
-        let n = lattice.len();
-        if n == 0 {
-            return Conversion {
-                segments: Vec::new(),
-                cost: self.link(BOS_EOS_ID, BOS_EOS_ID),
-            };
-        }
-
-        // best[id] = Some((文の始めからこの節点までの一番安いコスト, 1つ前の節点の番号))
-        // 1つ前が文の始め(BOS)なら None。どこからもたどり着けない節点は best[id] = None
+    /// 戻り値の `[id]` は、1つ前が文の始め(BOS)なら `Some((コスト, None))`、
+    /// どこからもたどり着けない節点なら `None`。N-best([`crate::nbest`])でも使う。
+    pub(crate) fn forward(&self, lattice: &Lattice) -> Vec<Option<(i64, Option<usize>)>> {
         let mut best: Vec<Option<(i64, Option<usize>)>> = vec![None; lattice.nodes().len()];
-
-        for start in 0..n {
+        for start in 0..lattice.len() {
             for &id in lattice.starts_at(start) {
                 let node = lattice.node(id);
                 let word = i64::from(node.cost);
@@ -189,6 +177,25 @@ impl Converter {
                 };
             }
         }
+        best
+    }
+
+    /// ビタビ探索で、コストの合計が一番小さい並び方を選ぶ。
+    ///
+    /// 節点を始まりの位置の順に見ていき、各節点について「文の始めからその節点までの一番安い道」の
+    /// コストと、その道で1つ前の節点を覚える。節点 X の一番安い道は、X の直前で終わる節点 P のうち
+    /// 「P までの一番安い道 + P と X の連接コスト」が一番小さいものを通る。
+    /// 最後に文の終わりから1つ前の節点をたどり直すと、一番安い並び方がわかる。
+    pub fn best_path(&self, lattice: &Lattice) -> Conversion {
+        let n = lattice.len();
+        if n == 0 {
+            return Conversion {
+                segments: Vec::new(),
+                cost: self.link(BOS_EOS_ID, BOS_EOS_ID),
+            };
+        }
+
+        let best = self.forward(lattice);
 
         // 文の終わり(EOS)につなぐ
         let mut last: Option<(i64, usize)> = None;
@@ -220,7 +227,7 @@ impl Converter {
     }
 }
 
-fn segment(lattice: &Lattice, node: &Node) -> Segment {
+pub(crate) fn segment(lattice: &Lattice, node: &Node) -> Segment {
     Segment {
         reading: lattice.reading(node.start, node.end),
         surface: node.surface.clone(),
@@ -234,34 +241,8 @@ fn segment(lattice: &Lattice, node: &Node) -> Segment {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kinamoci_dict::{ConnectionBuilder, DictionaryBuilder, Entry};
-
-    /// data/testdict のミニ辞書とテスト用の連接表から変換器を作る。
-    fn mini() -> Converter {
-        let conn_text = include_str!("../../../data/testdict/mini-connection.tsv");
-        let conn_bytes = ConnectionBuilder::from_text(conn_text)
-            .unwrap()
-            .build()
-            .unwrap();
-        let connection = Connection::from_bytes(conn_bytes).unwrap();
-
-        let mut builder = DictionaryBuilder::new(connection.pos_system_id());
-        for line in include_str!("../../../data/testdict/mini.tsv").lines() {
-            if line.is_empty() || line.starts_with('#') {
-                continue;
-            }
-            let f: Vec<&str> = line.split('\t').collect();
-            let entry = Entry::new(
-                f[4],
-                f[1].parse().unwrap(),
-                f[2].parse().unwrap(),
-                f[3].parse().unwrap(),
-            );
-            builder.add(f[0], entry).unwrap();
-        }
-        let dict = Dictionary::from_bytes(builder.build().unwrap()).unwrap();
-        Converter::new(vec![dict], connection).unwrap()
-    }
+    use crate::testutil::mini;
+    use kinamoci_dict::{ConnectionBuilder, DictionaryBuilder};
 
     fn convert(reading: &str) -> String {
         mini().convert(reading).text()

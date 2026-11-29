@@ -2,7 +2,7 @@
 //!
 //! - ローマ字 → ひらがな([`romaji`]、PR1)
 //! - ラティスの構築([`lattice`])とビタビ探索([`converter`]、PR4)
-//! - N-best(PR5)
+//! - N-best([`nbest`]、PR5)
 //! - 入力中の状態を持つ `Session` と差分更新(PR9)
 //!
 //! OS への組み込み(TSF・fcitx5・macOS)はこのクレートの外で行う。
@@ -16,11 +16,19 @@
 //! let conn = Connection::open(Path::new("build/mozc.kmcon")).unwrap();
 //! let converter = Converter::new(vec![dict], conn).unwrap();
 //! println!("{}", converter.convert("きょうはいいてんきですね").text());
+//! for candidate in converter.nbest("きしゃ", 5) {
+//!     println!("{} {}", candidate.text(), candidate.cost);
+//! }
 //! ```
 
 // `pub mod romaji;` で、同じフォルダの romaji.rs をこのクレートのモジュールとして公開する
 pub mod converter;
 pub mod lattice;
+pub mod nbest;
 pub mod romaji;
+
+// `#[cfg(test)]` を付けたものは、テストのときだけコンパイルされる
+#[cfg(test)]
+mod testutil;
 
 pub use converter::{Conversion, ConvertError, Converter, Segment};
