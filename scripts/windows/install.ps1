@@ -64,7 +64,7 @@ try {
     }
     Write-Host "登録しました: $target" -ForegroundColor Green
     Write-Host '「設定 > 時刻と言語 > 言語と地域 > 日本語 > キーボードの追加」か、Win+Space で、「日本語 - KinaMoci」を選びます。'
-    Write-Host '元に戻すには、Win+Space で Microsoft IME を選ぶか、uninstall.ps1 を実行します。状態は status.ps1 で確かめられます。'
+    Write-Host '元に戻すには、Win+Space で元の入力メソッド(Google 日本語入力など)を選ぶか、uninstall.ps1 を実行します。状態は status.ps1 で確かめられます。'
     Wait-Enter
 }
 catch {

@@ -53,6 +53,9 @@ try {
             }
         }
     }
+    # 解除のあとで、選択中の入力メソッドの記録が、使えないものを指していないかを確かめる(読むだけ)
+    Write-Host '--- 解除後の確認(選択中の入力メソッド)'
+    & "$PSScriptRoot\status.ps1" -OnlySelectedProfile
     Wait-Enter
 }
 catch {

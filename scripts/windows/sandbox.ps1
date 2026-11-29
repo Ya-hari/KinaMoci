@@ -16,6 +16,7 @@ New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item $dll $stage
 Copy-Item (Join-Path $PSScriptRoot 'install.ps1') $stage
 Copy-Item (Join-Path $PSScriptRoot 'uninstall.ps1') $stage
+Copy-Item (Join-Path $PSScriptRoot 'status.ps1') $stage
 
 $wsb = Join-Path $root 'target\kinamoci.wsb'
 @"

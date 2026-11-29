@@ -13,6 +13,8 @@ mod com;
 #[cfg(windows)]
 mod display_attribute;
 #[cfg(windows)]
+mod fallback;
+#[cfg(windows)]
 mod guids;
 #[cfg(windows)]
 mod keys;

@@ -24,6 +24,7 @@ use windows::Win32::UI::TextServices::{
 use windows::core::{GUID, Interface, PCWSTR, Result};
 
 use crate::com::{call, module};
+use crate::fallback;
 use crate::guids::{
     CLSID_DESCRIPTION, CLSID_KINAMOCI, GUID_PROFILE, LANGID_JAPANESE, PROFILE_DESCRIPTION,
 };
@@ -160,6 +161,8 @@ pub fn register_server() -> Result<()> {
 
 /// 登録を消す。途中まで登録された状態でも、消せるものは全部消す(失敗は無視して、最後まで進む)。
 pub fn unregister_server() -> Result<()> {
+    // 選択中が KinaMoci なら、先に別の入力メソッドへ切り替える(消えたあとに、無効な入力メソッドに落ちないように)
+    let switched_to = fallback::switch_away_from_ours();
     if let Ok(categories) = call!(CoCreateInstance::<_, ITfCategoryMgr>(
         &CLSID_TF_CategoryMgr,
         None,
@@ -189,6 +192,10 @@ pub fn unregister_server() -> Result<()> {
     // キーがなくても(すでに消えていても)、失敗にはしない
     // SAFETY: `key` は 0 で終わる文字列
     let _ = unsafe { RegDeleteTreeW(HKEY_LOCAL_MACHINE, PCWSTR(key.as_ptr())) };
+    // TSF が、選択を別のものに書き換えていたら、もう一度切り替える
+    if let Some(target) = switched_to {
+        fallback::restore_after_unregister(target);
+    }
     Ok(())
 }
 
