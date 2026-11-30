@@ -270,8 +270,8 @@ fn for_each_trigram(path: &Path, mut f: impl FnMut(u32, u32, u32)) -> Result<(),
             }
             n += m;
         }
-        for chunk in buf[..n].chunks_exact(4) {
-            let w = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+        for chunk in buf[..n].as_chunks::<4>().0 {
+            let w = u32::from_le_bytes(*chunk);
             f(u, v, w);
             if w == EOS {
                 u = BOS;

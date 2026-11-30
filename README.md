@@ -31,7 +31,7 @@ KinaMoci-IME(きなもち)は、Rust で一から書いている日本語入力(
 
 ## ビルド
 
-Rust 1.85 以降(edition 2024)が必要です。
+Rust 1.95 以降(edition 2024)が必要です。
 
 ```sh
 cargo build
