@@ -30,6 +30,9 @@ pub struct Options {
     pub min_chars: usize,
     pub max_chars: usize,
     pub seed: u64,
+    /// `make-eval-open` で、1 文に含んでよい、辞書にない語の数の上限。穴が多い文は、1 位の完全一致がほぼ 0% になり、
+    /// パックを足しても数字が動かないので、1〜2 個の文に絞る
+    pub max_holes: usize,
 }
 
 impl Default for Options {
@@ -39,6 +42,7 @@ impl Default for Options {
             min_chars: 8,
             max_chars: 60,
             seed: 20261129,
+            max_holes: 2,
         }
     }
 }
@@ -167,7 +171,7 @@ pub fn make_eval(
 //
 // 文の決まり:
 // - 取り置いた記事(`held`)の文で、表記が `min_chars`〜`max_chars` 文字、読みに英数字を含まない(`make-eval` と同じ)
-// - 辞書にない語を 1 つ以上含み、辞書にない語は、**カタカナだけの語**か、**漢字を含む語**だけ
+// - 辞書にない語を 1 つ以上、`max_holes`(2)個以下含み、辞書にない語は、**カタカナだけの語**か、**漢字を含む語**だけ
 //   (記号・ひらがなの語を含む文は、辞書の問題ではないので使わない)
 // - 次の 3 つの層から、それぞれ決まった数を選ぶ。1 文は、上にある層に入れる
 //   1. `open-kata`: カタカナの、辞書にない語を含む(外国の人名・地名・固有名詞など)
@@ -228,12 +232,17 @@ fn open_stratum(
     let surface: Vec<char> = record.surface.chars().collect();
     let (mut r, mut s) = (0, 0);
     let mut has = [false; 3];
+    let mut holes = 0;
     for word in &record.words {
         let (r_end, s_end) = (r + word.reading_len, s + word.surface_len);
         if r_end > reading.len() || s_end > surface.len() {
             return None;
         }
         if !word.known {
+            holes += 1;
+            if holes > options.max_holes {
+                return None;
+            }
             let w_reading: String = reading[r..r_end].iter().collect();
             let w_surface: String = surface[s..s_end].iter().collect();
             match classify_hole(&w_reading, &w_surface, dicts) {
@@ -552,6 +561,25 @@ mod tests {
         assert_eq!(open_stratum(&digits, &options, &dicts), None);
         let short = sentence("held", &[("ふら", "フラ", false)]);
         assert_eq!(open_stratum(&short, &options, &dicts), None);
+    }
+
+    #[test]
+    fn open_sentences_with_too_many_holes_are_rejected() {
+        let dicts = [mini_dictionary()];
+        let options = Options::default();
+        let known = ("いいてんきですね", "いい天気ですね", true);
+        let two = sentence("held", &[KATA, ("ごじゅうおん", "五十音", false), known]);
+        assert!(open_stratum(&two, &options, &dicts).is_some());
+        let three = sentence(
+            "held",
+            &[KATA, ("ごじゅうおん", "五十音", false), KATA, known],
+        );
+        assert_eq!(open_stratum(&three, &options, &dicts), None);
+        let relaxed = Options {
+            max_holes: 3,
+            ..options
+        };
+        assert!(open_stratum(&three, &relaxed, &dicts).is_some());
     }
 
     #[test]
