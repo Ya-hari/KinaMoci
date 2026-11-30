@@ -2,9 +2,11 @@
 //!
 //! 使い方(普段は、DLL がバックグラウンドで起動する。手で動かすときの例):
 //! ```text
-//! cargo run -p kinamoci-server                         # 標準の設定ファイルとパイプ名で動かす
-//! cargo run -p kinamoci-server -- --settings C:\x\settings.json --pipe \\.\pipe\kinamoci-test-control
+//! cargo run -p kinamoci-server -- --data-dir build     # リポジトリの build/ の辞書で動かす(標準の設定ファイルとパイプ名)
+//! cargo run -p kinamoci-server -- --data-dir build --settings C:\x\settings.json --pipe \\.\pipe\kinamoci-test-control --ime-pipe \\.\pipe\kinamoci-test-ime
 //! ```
+//! 辞書(`base-mozc.kmdic`・`sudachi.kmdic`)と連接表(`mozc.kmcon`)は、`--data-dir` で指定する。指定しなければ、実行ファイルの隣の
+//! `..\data\`、なければ `data\` を使う。読み込みは別のスレッドで行い、その間も、管理用パイプには答える(`engine` が `loading`)。
 //! 終了は、`cargo run -p kinamoci-ipc --example ctl -- shutdown`。ログは `%LOCALAPPDATA%\KinaMoci\log\server.log`。
 //! リリースビルドは、コンソールの窓を出さない(デバッグビルドは、出す)。
 
@@ -16,7 +18,7 @@ fn main() {
     use std::time::Duration;
 
     use kinamoci_server::log;
-    use kinamoci_server::pipe::{PipeError, run};
+    use kinamoci_server::pipe::{PipeError, run, run_ime};
     use kinamoci_server::state::ServerState;
 
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -43,12 +45,40 @@ fn main() {
             }
         },
     };
+    let ime_pipe_path = match value_of("--ime-pipe") {
+        Some(path) => path,
+        None => match kinamoci_ipc::pipe::ime_pipe_path() {
+            Ok(path) => path,
+            Err(e) => {
+                log!("cannot determine the IME pipe name: {e}");
+                eprintln!("IME 用パイプの名前を決められません: {e}");
+                std::process::exit(1);
+            }
+        },
+    };
+    // 辞書の場所: --data-dir、なければ、実行ファイルの隣の ..\data、なければ data
+    let data_dir = value_of("--data-dir")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| {
+            let exe_dir = std::env::current_exe()
+                .ok()
+                .and_then(|p| p.parent().map(std::path::Path::to_path_buf))
+                .unwrap_or_default();
+            let shared = exe_dir.join("..").join("data");
+            if shared.is_dir() {
+                shared
+            } else {
+                exe_dir.join("data")
+            }
+        });
     log!(
-        "starting: version={version} pid={} pipe={pipe_path} settings={settings_path:?}",
-        std::process::id()
+        "starting: version={version} pid={} pipe={pipe_path} ime-pipe={ime_pipe_path} settings={settings_path:?} data={}",
+        std::process::id(),
+        data_dir.display()
     );
 
     let state = Arc::new(ServerState::new(version, settings_path));
+    state.start_engine_loading(data_dir);
     for warning in &state.status().settings.warnings {
         log!("settings: {} {}", warning.key, warning.message);
     }
@@ -60,6 +90,22 @@ fn main() {
             std::thread::sleep(Duration::from_secs(1));
             if watcher_state.poll_file_change() {
                 log!("settings file changed on disk; reloaded");
+            }
+        }
+    });
+
+    // IME 用パイプは、別のスレッドで待ち受ける。止まったら(失敗したら)、サーバー全体を止める
+    let ime_state = Arc::clone(&state);
+    std::thread::spawn(move || {
+        if let Err(e) = run_ime(&ime_pipe_path, Arc::clone(&ime_state)) {
+            log!("IME pipe server failed: {e}");
+            ime_state.request_shutdown();
+            // 管理用パイプの待ち受けを起こして、終了させる
+            for path in ime_state.pipe_paths() {
+                let _ = std::fs::OpenOptions::new()
+                    .read(true)
+                    .write(true)
+                    .open(&path);
             }
         }
     });

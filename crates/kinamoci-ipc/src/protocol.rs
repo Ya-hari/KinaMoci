@@ -114,6 +114,13 @@ pub enum ErrorCode {
     HelloRequired,
     TooLarge,
     Internal,
+    /// 知らない Session(IME 用パイプ)
+    UnknownSession,
+    /// 1 つの接続の Session が、上限を超えた(IME 用パイプ)
+    TooManySessions,
+    /// このクレートが知らない値(新しいサーバーが、コードを足しても、古いクライアントが読めなくならない)
+    #[serde(other)]
+    Unknown,
 }
 
 /// 応答の `error`。

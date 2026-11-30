@@ -15,8 +15,15 @@ name = "kinamoci-server"
 path = "src/main.rs"
 
 [dependencies]
+kinamoci-core.workspace = true
+kinamoci-dict.workspace = true
 kinamoci-ipc.workspace = true
+serde = "1"
 serde_json = "1"
+
+[dev-dependencies]
+# テスト用のミニ辞書の変換器(testutil::mini)を使う
+kinamoci-core = { workspace = true, features = ["testutil"] }
 
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62"

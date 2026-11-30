@@ -15,12 +15,12 @@ use crate::log;
 use crate::state::ServerState;
 
 /// 要求 1 つの処理の結果。`close` が true なら、応答を返したあと、接続を閉じる。
-struct Outcome {
-    response: ResponseMessage,
-    close: bool,
+pub(crate) struct Outcome {
+    pub(crate) response: ResponseMessage,
+    pub(crate) close: bool,
 }
 
-fn reply(response: ResponseMessage) -> Outcome {
+pub(crate) fn reply(response: ResponseMessage) -> Outcome {
     Outcome {
         response,
         close: false,
@@ -104,14 +104,17 @@ fn dispatch(state: &ServerState, hello_done: &mut bool, message: &RequestMessage
     }
 }
 
-fn send<S: Write>(stream: &mut S, response: &ResponseMessage) -> io::Result<()> {
+pub(crate) fn send<S: Write>(stream: &mut S, response: &ResponseMessage) -> io::Result<()> {
     let body = serde_json::to_vec(response).expect("JSON にできる");
     write_message(stream, &body)
 }
 
-/// 1 つの接続を、相手が閉じるまで処理する。要求は 1 つずつ、応答を返してから、次を読む。
-pub fn serve_connection<S: Read + Write>(stream: &mut S, state: &ServerState) -> io::Result<()> {
-    let mut hello_done = false;
+/// 接続の共通のループ: 要求を 1 つ読み、`handle` で処理して、応答を返す。相手が閉じるまで(または `close` が来るまで)繰り返す。
+/// 要求は 1 つずつ、応答を返してから、次を読む。読めない要求・大きすぎる要求への応答は、ここで返す。
+pub(crate) fn serve_loop<S: Read + Write>(
+    stream: &mut S,
+    mut handle: impl FnMut(&RequestMessage) -> Outcome,
+) -> io::Result<()> {
     loop {
         let body = match read_message(stream) {
             Ok(Some(body)) => body,
@@ -138,7 +141,7 @@ pub fn serve_connection<S: Read + Write>(stream: &mut S, state: &ServerState) ->
                 continue;
             }
         };
-        let outcome = dispatch(state, &mut hello_done, &message);
+        let outcome = handle(&message);
         send(stream, &outcome.response)?;
         if outcome.close {
             return Ok(());
@@ -146,6 +149,11 @@ pub fn serve_connection<S: Read + Write>(stream: &mut S, state: &ServerState) ->
     }
 }
 
+/// 管理用パイプの接続を、相手が閉じるまで処理する。
+pub fn serve_connection<S: Read + Write>(stream: &mut S, state: &ServerState) -> io::Result<()> {
+    let mut hello_done = false;
+    serve_loop(stream, |message| dispatch(state, &mut hello_done, message))
+}
 #[cfg(test)]
 mod tests {
     use super::*;

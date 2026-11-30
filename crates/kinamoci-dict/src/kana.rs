@@ -88,6 +88,18 @@ pub fn katakana_to_hiragana(text: &str) -> String {
         .collect()
 }
 
+/// ひらがなをカタカナにする(「ゔ」は「ヴ」、「ゕ」「ゖ」は「ヵ」「ヶ」)。カタカナに当たる字がない文字はそのまま。
+/// 変換の候補に、読みのカタカナを足すのに使う。
+pub fn hiragana_to_katakana(text: &str) -> String {
+    text.chars()
+        .map(|c| match c {
+            // ぁ(U+3041)〜ゖ(U+3096) は、ァ(U+30A1)〜ヶ(U+30F6) から 0x60 だけ前にある
+            'ぁ'..='ゖ' => char::from_u32(c as u32 + 0x60).unwrap_or(c),
+            _ => c,
+        })
+        .collect()
+}
+
 /// 符号の列を読みに戻す。使われていない符号があれば `None`。
 pub fn decode(codes: &[u8]) -> Option<String> {
     // `Option` の要素を集めるときは、1つでも `None` があれば全体が `None` になる
@@ -137,5 +149,17 @@ mod tests {
         assert_eq!(encode("きなモチ"), Err('モ'));
         assert_eq!(encode("今日"), Err('今'));
         assert_eq!(code_of(' '), None);
+    }
+
+    #[test]
+    fn hiragana_to_katakana_round_trips() {
+        assert_eq!(hiragana_to_katakana("きょうは"), "キョウハ");
+        assert_eq!(hiragana_to_katakana("ゔぁいおりん"), "ヴァイオリン");
+        // ひらがなでない文字は、そのまま
+        assert_eq!(hiragana_to_katakana("abc漢字ー"), "abc漢字ー");
+        assert_eq!(
+            katakana_to_hiragana(&hiragana_to_katakana("ひらがな")),
+            "ひらがな"
+        );
     }
 }

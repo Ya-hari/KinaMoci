@@ -25,6 +25,7 @@ use windows::Win32::System::Pipes::{
 };
 use windows::core::PCWSTR;
 
+use crate::ime_serve::serve_ime_connection;
 use crate::log;
 use crate::serve::serve_connection;
 use crate::state::ServerState;
@@ -48,6 +49,37 @@ impl std::fmt::Display for PipeError {
 
 impl std::error::Error for PipeError {}
 
+/// 待ち受けるパイプの種類。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PipeKind {
+    /// 管理用パイプ(設定画面)
+    Control,
+    /// IME 用パイプ(アプリの中の DLL)
+    Ime,
+}
+
+impl PipeKind {
+    /// パイプのアクセス権(SDDL)。`sid` は、ユーザーの SID。
+    pub fn sddl(self, sid: &str) -> String {
+        match self {
+            // そのユーザーだけに、すべての権限を与える。継承はしない(`P`)
+            PipeKind::Control => format!("D:P(A;;GA;;;{sid})"),
+            // そのユーザーに加えて、AppContainer(`S-1-15-2-1` = ALL APPLICATION PACKAGES、`S-1-15-2-2` = ALL RESTRICTED
+            // APPLICATION PACKAGES)に、読み書きを許す。AppContainer のプロセスは、ユーザーの SID への許可だけでは、
+            // アクセスを通してもらえない。`S:(ML;;NW;;;LW)` は、整合性レベルを Low にする
+            PipeKind::Ime => format!(
+                "D:P(A;;GA;;;{sid})(A;;GRGW;;;S-1-15-2-1)(A;;GRGW;;;S-1-15-2-2)S:(ML;;NW;;;LW)"
+            ),
+        }
+    }
+
+    fn serve(self, file: &mut File, state: &ServerState) -> io::Result<()> {
+        match self {
+            PipeKind::Control => serve_connection(file, state),
+            PipeKind::Ime => serve_ime_connection(file, state),
+        }
+    }
+}
 fn wide_z(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
@@ -106,10 +138,21 @@ fn create_instance(path_wide: &[u16], sddl_wide: &[u16], first: bool) -> Result<
 ///
 /// `pipe_path` は、`\\.\pipe\…` の全体の名前。
 pub fn run(pipe_path: &str, state: Arc<ServerState>) -> Result<(), PipeError> {
+    run_kind(PipeKind::Control, pipe_path, state)
+}
+
+/// IME 用パイプを待ち受ける。終了の合図が来るまで、戻らない。
+pub fn run_ime(pipe_path: &str, state: Arc<ServerState>) -> Result<(), PipeError> {
+    run_kind(PipeKind::Ime, pipe_path, state)
+}
+
+/// 指定した種類のパイプを待ち受ける。
+pub fn run_kind(kind: PipeKind, pipe_path: &str, state: Arc<ServerState>) -> Result<(), PipeError> {
     let sid = kinamoci_ipc::pipe::current_user_sid().map_err(PipeError::Io)?;
-    // そのユーザーだけに、すべての権限を与える。継承はしない(`P`)
-    let sddl_wide = wide_z(&format!("D:P(A;;GA;;;{sid})"));
+    let sddl_wide = wide_z(&kind.sddl(&sid));
     let path_wide = wide_z(pipe_path);
+    // 終了のとき、待ち受けを起こすために、全部のパイプの名前を覚えておく
+    state.register_pipe(pipe_path);
 
     let mut first = true;
     loop {
@@ -139,12 +182,11 @@ pub fn run(pipe_path: &str, state: Arc<ServerState>) -> Result<(), PipeError> {
 
         let raw = handle.0 as usize;
         let state = Arc::clone(&state);
-        let wake_path = pipe_path.to_string();
         std::thread::spawn(move || {
             let handle = HANDLE(raw as *mut c_void);
             // SAFETY: `raw` は、`ConnectNamedPipe` でつながった有効なパイプのハンドル。このスレッドが、持ち主になる
             let mut file = unsafe { File::from_raw_handle(raw as RawHandle) };
-            if let Err(e) = serve_connection(&mut file, &state) {
+            if let Err(e) = kind.serve(&mut file, &state) {
                 log!("connection ended with an error: {e}");
             }
             // 相手が、応答を読み終わるまで待ってから、切る(待たずに切ると、応答が失われる)
@@ -153,11 +195,13 @@ pub fn run(pipe_path: &str, state: Arc<ServerState>) -> Result<(), PipeError> {
             let _ = unsafe { DisconnectNamedPipe(handle) };
             drop(file);
             if state.shutdown_requested() {
-                // 待ち受けの側は、次の接続を待って止まっている。接続して起こす
-                let _ = std::fs::OpenOptions::new()
-                    .read(true)
-                    .write(true)
-                    .open(&wake_path);
+                // 待ち受けの側は、次の接続を待って止まっている。全部のパイプ(管理用・IME 用)に接続して、起こす
+                for path in state.pipe_paths() {
+                    let _ = std::fs::OpenOptions::new()
+                        .read(true)
+                        .write(true)
+                        .open(&path);
+                }
             }
         });
     }
