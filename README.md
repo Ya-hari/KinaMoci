@@ -112,21 +112,16 @@ Wikipedia の文章は CC BY-SA 4.0 なので、作ったもの(`work/corpus/`)�
 
 ## ライセンス
 
-コードは **LGPL-3.0-or-later**(GNU Lesser General Public License のバージョン 3、または、それ以降のバージョン)に、**リンク例外**(`LGPL-3.0-linking-exception`)を加えたものです。SPDX の書き方では `LGPL-3.0-or-later WITH LGPL-3.0-linking-exception` です。著作権は ya-hari にあります。
+コードは **GPL-3.0-or-later**(GNU General Public License のバージョン 3、または、それ以降のバージョン)です。全文は [LICENSE](LICENSE) にあります。著作権は ya-hari にあります。
 
-| ファイル | 中身 |
-|---|---|
-| [COPYING](COPYING) | GNU General Public License バージョン 3(LGPL の土台) |
-| [COPYING.LESSER](COPYING.LESSER) | GNU Lesser General Public License バージョン 3(GPL-3.0 に上乗せする条件) |
-| [COPYING.EXCEPTION](COPYING.EXCEPTION) | リンク例外(SPDX の `LGPL-3.0-linking-exception` の文面) |
+ざっくりした意味です(正確な条件は、LICENSE の文面で決まります)。
 
-ざっくりした意味です(正確な条件は、上の文面で決まります)。
-
-- **KinaMoci 自体を改造して配る**ときは、改造した KinaMoci のソースを、LGPL-3.0 で公開してください
-- **KinaMoci を組み込んだアプリやシステム**(KinaMoci のライブラリを、リンクして使うもの)は、そのアプリ自身のソースを公開しなくてかまいません。リンク例外があるので、静的にリンクしたときも、LGPL が通常求める、アプリ側のソースの提供や、KinaMoci を差し替えられるようにするための情報の提供(LGPL-3.0 第 4 条の d・e)は、要りません。ただし、KinaMoci が使われていることと、そのライセンスの表示、GPL と LGPL の文面の添付(第 4 条の a〜c)は必要です。LGPL のそれ以外の条項も、そのまま適用されます
+- **自分で使うだけ**なら、改造しても、公開する義務はありません
+- **KinaMoci を、そのまま、または改造して配る**ときは、そのソースを、GPL-3.0 以降の条件で、受け取った人に渡してください
+- **KinaMoci のコードを組み込んだ(リンクした)アプリやシステムを配る**ときも、そのアプリやシステム全体が、GPL-3.0 以降の対象になり、ソースの公開が必要です
 - **辞書やデータのパック**(辞書パック・n-gram など)には、コードのライセンスは及びません。それぞれの元データのライセンスに従います(下の表)
 
-リポジトリに入れている自作のテストデータ(`data/eval/sample.tsv`、`data/romaji/`、`data/testdict/` など)も、コードと同じライセンスです。ただし、`data/eval/sudachi-sample.tsv`(SudachiDict の語)と、その語を含む `data/eval/baseline/` の評価結果は、元データである SudachiDict(Apache-2.0)のライセンスに従います([data/eval/README.md](data/eval/README.md))。
+リポジトリに入れている自作のテストデータ(`data/eval/sample.tsv`、`data/romaji/`、`data/testdict/` など)も、コードと同じ GPL-3.0-or-later です。ただし、`data/eval/sudachi-sample.tsv`(SudachiDict の語)と、その語を含む `data/eval/baseline/` の評価結果は、元データである SudachiDict(Apache-2.0)のライセンスに従います([data/eval/README.md](data/eval/README.md))。
 
 辞書データには、それぞれの出典のライセンスが適用されます。出典とライセンスは [sources.toml](sources.toml) にまとめてあり、辞書ファイルの META にも同梱が必要な文書ごと入ります。一覧を出力するコマンドは、辞書パックのオンオフと一緒に作ります。
 | 出典 | ライセンス | 備考 |
