@@ -278,10 +278,10 @@ impl ITfTextInputProcessor_Impl for TextService_Impl {
             });
             // 起動していなかった(Activate が呼ばれていない)ときは、何もログに書かない
             let was_active = matches!(taken, Some((Some(_), _)));
-            if let Some((Some(thread_mgr), client_id)) = taken {
-                if let Ok(keystroke) = thread_mgr.cast::<ITfKeystrokeMgr>() {
-                    let _ = call!(keystroke.UnadviseKeyEventSink(client_id));
-                }
+            if let Some((Some(thread_mgr), client_id)) = taken
+                && let Ok(keystroke) = thread_mgr.cast::<ITfKeystrokeMgr>()
+            {
+                let _ = call!(keystroke.UnadviseKeyEventSink(client_id));
             }
             if let Ok(mut composition) = self.composition.try_borrow_mut() {
                 *composition = None;
