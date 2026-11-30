@@ -120,23 +120,41 @@ impl Output {
 }
 
 /// 入力中の読み。打ったローマ字を持っておき(Backspace で 1 文字戻すため)、かなにして見せる。
+///
+/// Mozc(Google 日本語入力)の動きに揃えてある:
+/// - かなにならない英字は、全角で残る(`abc` → `あｂｃ`)
+/// - 大文字を打つと、そこから先は、ローマ字にせず、半角の英字のまま(`Abc` → `Abc`、`Rust` → `Rust`)
 struct InputBuffer {
     table: Arc<RomajiTable>,
     raw: Vec<char>,
-    composer: Composer,
+    /// 大文字を打った位置(`raw` の添え字)。そこから先は、英字のまま
+    literal_from: Option<usize>,
+}
+
+/// 半角の英字(ASCII の英字)を、全角にする。ほかの文字は、そのまま。
+fn fullwidth_letters(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            if c.is_ascii_alphabetic() {
+                // 全角の英字は、半角の英字から 0xFEE0 離れている
+                char::from_u32(c as u32 + 0xFEE0).unwrap_or(c)
+            } else {
+                c
+            }
+        })
+        .collect()
 }
 
 impl InputBuffer {
     fn new(table: Arc<RomajiTable>) -> InputBuffer {
-        let composer = Composer::new(Arc::clone(&table));
         InputBuffer {
             table,
             raw: Vec::new(),
-            composer,
+            literal_from: None,
         }
     }
 
-    /// 読み(ひらがな)から作る。変換から、入力に戻るときに使う。
+    /// 読み(ひらがななど)から作る。変換から、入力に戻るときに使う。
     fn from_reading(table: Arc<RomajiTable>, reading: &str) -> InputBuffer {
         let mut buffer = InputBuffer::new(table);
         for c in reading.chars() {
@@ -150,33 +168,51 @@ impl InputBuffer {
     }
 
     fn push(&mut self, c: char) {
+        if self.literal_from.is_none() && c.is_ascii_uppercase() {
+            self.literal_from = Some(self.raw.len());
+        }
         self.raw.push(c);
-        self.composer.push(c);
     }
 
     fn backspace(&mut self) {
         if self.raw.pop().is_none() {
             return;
         }
-        self.composer = Composer::new(Arc::clone(&self.table));
-        for &c in &self.raw {
-            self.composer.push(c);
+        if self.literal_from.is_some_and(|from| from >= self.raw.len()) {
+            self.literal_from = None;
         }
     }
 
-    /// 画面に出す文字列(かなのあとに、まだかなにならないローマ字が続く。例: `きょうh`)。
-    fn text(&self) -> String {
-        self.composer.preedit()
+    /// ローマ字にする部分と、英字のままの部分に分ける。
+    fn split(&self) -> (&[char], &[char]) {
+        let at = self.literal_from.unwrap_or(self.raw.len());
+        self.raw.split_at(at)
     }
 
-    /// 確定する読み。保留中のローマ字も確定させる(`n` は `ん` になる)。
-    fn reading(&self) -> String {
+    fn composer(&self, romaji: &[char]) -> Composer {
         let mut composer = Composer::new(Arc::clone(&self.table));
-        for &c in &self.raw {
+        for &c in romaji {
             composer.push(c);
         }
+        composer
+    }
+
+    /// 画面に出す文字列(かなのあとに、まだかなにならないローマ字が続く。例: `きょうｈ`)。
+    fn text(&self) -> String {
+        let (romaji, literal) = self.split();
+        let mut text = fullwidth_letters(&self.composer(romaji).preedit());
+        text.extend(literal);
+        text
+    }
+
+    /// 確定する読み。保留中のローマ字も確定させる(`n` は `ん` になる。かなにならない英字は全角)。
+    fn reading(&self) -> String {
+        let (romaji, literal) = self.split();
+        let mut composer = self.composer(romaji);
         composer.flush();
-        composer.kana()
+        let mut reading = fullwidth_letters(&composer.kana());
+        reading.extend(literal);
+        reading
     }
 }
 
@@ -540,7 +576,7 @@ mod tests {
         let mut s = session();
         let out = type_str(&mut s, "kyouh", None);
         assert!(out.consumed);
-        assert_eq!(preedit_text(&out), "きょうh");
+        assert_eq!(preedit_text(&out), "きょうｈ");
         let p = out.preedit.unwrap();
         assert_eq!((p.state, p.cursor), (PreeditState::Input, 4));
         let out = type_str(&mut s, "a", None);
@@ -558,7 +594,7 @@ mod tests {
         assert_eq!(preedit_text(&key(&mut s, Key::Backspace, None)), "きょ");
         key(&mut s, Key::Backspace, None);
         let out = key(&mut s, Key::Backspace, None);
-        assert_eq!(preedit_text(&out), "k");
+        assert_eq!(preedit_text(&out), "ｋ");
         let out = key(&mut s, Key::Backspace, None);
         assert!(out.consumed && out.preedit.is_none() && out.committed.is_none());
         assert!(!s.is_composing());
@@ -703,7 +739,7 @@ mod tests {
         assert!(out.consumed);
         assert_eq!(out.committed.as_deref(), Some("今日は"));
         let p = out.preedit.unwrap();
-        assert_eq!((p.state, p.text.as_str()), (PreeditState::Input, "t"));
+        assert_eq!((p.state, p.text.as_str()), (PreeditState::Input, "ｔ"));
     }
 
     #[test]
@@ -764,11 +800,66 @@ mod tests {
     }
 
     #[test]
-    fn uppercase_and_symbols_follow_the_romaji_table() {
-        let mut s = session();
-        let out = type_str(&mut s, "Rust", None);
-        assert_eq!(preedit_text(&out), "Rうst");
+    fn symbols_follow_the_romaji_table() {
         let mut s = session();
         assert_eq!(preedit_text(&type_str(&mut s, "ka,", None)), "か、");
+    }
+
+    /// Mozc(Google 日本語入力)で確かめた動き。Enter で確定した結果。
+    fn typed_and_committed(text: &str) -> (String, String) {
+        let mut s = session();
+        let shown = preedit_text(&type_str(&mut s, text, None));
+        let committed = key(&mut s, Key::Enter, None).committed.unwrap();
+        (shown, committed)
+    }
+
+    #[test]
+    fn letters_that_cannot_become_kana_stay_fullwidth_like_mozc() {
+        assert_eq!(
+            typed_and_committed("abc"),
+            ("あｂｃ".into(), "あｂｃ".into())
+        );
+        // 打っている途中の、保留中のローマ字も全角
+        let mut s = session();
+        assert_eq!(preedit_text(&type_str(&mut s, "kyouh", None)), "きょうｈ");
+        assert_eq!(
+            typed_and_committed("kyouha"),
+            ("きょうは".into(), "きょうは".into())
+        );
+    }
+
+    #[test]
+    fn starting_with_an_uppercase_letter_keeps_halfwidth_alphabet_like_mozc() {
+        assert_eq!(typed_and_committed("Abc"), ("Abc".into(), "Abc".into()));
+        assert_eq!(typed_and_committed("Rust"), ("Rust".into(), "Rust".into()));
+        // 大文字のあとは、ローマ字にしない(小文字の `ka` も、そのまま)
+        assert_eq!(typed_and_committed("Ska"), ("Ska".into(), "Ska".into()));
+    }
+
+    #[test]
+    fn an_uppercase_letter_in_the_middle_makes_the_rest_alphabet() {
+        assert_eq!(
+            typed_and_committed("kyouHa"),
+            ("きょうHa".into(), "きょうHa".into())
+        );
+    }
+
+    #[test]
+    fn backspace_through_the_alphabet_part_returns_to_romaji() {
+        let mut s = session();
+        type_str(&mut s, "kaRu", None);
+        assert_eq!(preedit_text(&key(&mut s, Key::Backspace, None)), "かR");
+        // 大文字を消したら、また、ローマ字になる
+        assert_eq!(preedit_text(&key(&mut s, Key::Backspace, None)), "か");
+        assert_eq!(preedit_text(&type_str(&mut s, "ta", None)), "かた");
+    }
+
+    #[test]
+    fn unconvertible_reading_is_a_candidate_as_typed() {
+        // 変換器がないとき、読みのまま確定する(全角の英字も、そのまま)
+        let mut s = session();
+        type_str(&mut s, "abc", None);
+        let out = key(&mut s, Key::Space, None);
+        assert_eq!(out.committed.as_deref(), Some("あｂｃ"));
     }
 }
