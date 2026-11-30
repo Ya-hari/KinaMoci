@@ -62,6 +62,12 @@ pub fn control_pipe_path() -> std::io::Result<String> {
     current_user_sid().map(|sid| control_pipe_path_for(&sid))
 }
 
+/// このユーザーの、IME 用パイプの名前。
+#[cfg(windows)]
+pub fn ime_pipe_path() -> std::io::Result<String> {
+    current_user_sid().map(|sid| ime_pipe_path_for(&sid))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
