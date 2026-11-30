@@ -222,7 +222,8 @@ impl<T: Read + Write> Worker<T> {
             Err(e) => {
                 self.note_error(&e);
                 SaveOutcome {
-                    note: "保存しました(サーバーに届きませんでした。最大 1 秒ほどで反映されます)".into(),
+                    note: "保存しました(サーバーに届きませんでした。最大 1 秒ほどで反映されます)"
+                        .into(),
                     failed: false,
                     warnings: None,
                 }
@@ -281,7 +282,9 @@ impl<T: Read + Write> Worker<T> {
                 .map_or(next_poll, |(_, due)| next_poll.min(*due));
             let timeout = wake.saturating_duration_since(Instant::now());
             match commands.recv_timeout(timeout) {
-                Ok(Command::Save(settings)) => pending = Some((settings, Instant::now() + DEBOUNCE)),
+                Ok(Command::Save(settings)) => {
+                    pending = Some((settings, Instant::now() + DEBOUNCE))
+                }
                 Ok(Command::Restart) => {
                     let outcome = self.restart();
                     emit(Event::Saved(outcome));
@@ -317,7 +320,10 @@ mod tests {
     }
 
     fn temp_path(name: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("kinamoci-settings-test-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "kinamoci-settings-test-{name}-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&dir);
         dir.join("settings.json")
     }
@@ -347,7 +353,14 @@ mod tests {
         assert_eq!(saved.len(), 1, "保存は 1 回だけ");
         assert!(!saved[0].failed);
         assert!(saved[0].note.contains("サーバー停止中"));
-        assert_eq!(settings::load(&path).settings.appearance.candidate_window.font_size, 20);
+        assert_eq!(
+            settings::load(&path)
+                .settings
+                .appearance
+                .candidate_window
+                .font_size,
+            20
+        );
         let _ = std::fs::remove_dir_all(path.parent().unwrap());
     }
 
@@ -367,7 +380,8 @@ mod tests {
 
     #[test]
     fn 場所が分からないときは保存の失敗を返す() {
-        let mut worker: Worker<Cursor<Vec<u8>>> = Worker::new(None, || Err(ClientError::Disconnected));
+        let mut worker: Worker<Cursor<Vec<u8>>> =
+            Worker::new(None, || Err(ClientError::Disconnected));
         let outcome = worker.save(&Settings::default());
         assert!(outcome.failed);
     }
@@ -387,17 +401,29 @@ mod tests {
             server_version: "0.1.0".into(),
             uptime_secs: 90,
             engine: EngineState::NotConnected,
-            dictionaries: vec![DictionaryInfo { id: "mozc".into(), name: "Mozc".into() }],
+            dictionaries: vec![DictionaryInfo {
+                id: "mozc".into(),
+                name: "Mozc".into(),
+            }],
             learned_words: None,
             settings: SettingsStatus {
                 path: "C:\\s.json".into(),
                 loaded_at: "2026-11-30T09:12:34Z".into(),
-                warnings: vec![Warning { key: "appearance.accent".into(), message: "色が読めません".into() }],
+                warnings: vec![Warning {
+                    key: "appearance.accent".into(),
+                    message: "色が読めません".into(),
+                }],
             },
         };
         let view = StatusView::from_status(&status);
         assert_eq!((view.engine_kind, view.learned_words.as_str()), (1, "—"));
-        assert_eq!(view.dictionaries, vec![("mozc".to_string(), "Mozc".to_string())]);
-        assert_eq!(view.warnings, vec!["appearance.accent: 色が読めません".to_string()]);
+        assert_eq!(
+            view.dictionaries,
+            vec![("mozc".to_string(), "Mozc".to_string())]
+        );
+        assert_eq!(
+            view.warnings,
+            vec!["appearance.accent: 色が読めません".to_string()]
+        );
     }
 }

@@ -36,7 +36,13 @@ impl Bridge {
 
 fn local_app_data_dir(leaf: &str) -> String {
     std::env::var_os("LOCALAPPDATA")
-        .map(|dir| PathBuf::from(dir).join("KinaMoci").join(leaf).display().to_string())
+        .map(|dir| {
+            PathBuf::from(dir)
+                .join("KinaMoci")
+                .join(leaf)
+                .display()
+                .to_string()
+        })
         .unwrap_or_default()
 }
 
@@ -84,7 +90,10 @@ fn show_status(ui: &Ui<'_>, s: StatusView) {
     let rows: Vec<DictionaryRow> = s
         .dictionaries
         .into_iter()
-        .map(|(id, name)| DictionaryRow { id: id.into(), name: name.into() })
+        .map(|(id, name)| DictionaryRow {
+            id: id.into(),
+            name: name.into(),
+        })
         .collect();
     ui.set_dictionaries(ModelRc::new(VecModel::from(rows)));
     ui.set_learned_words(s.learned_words.into());
@@ -134,10 +143,13 @@ pub fn install(app: &App) -> Bridge {
     let path = settings::default_path();
 
     // 初期の値
-    let loaded = path.as_deref().map(settings::load).unwrap_or_else(|| settings::Loaded {
-        settings: Settings::default(),
-        warnings: Vec::new(),
-    });
+    let loaded = path
+        .as_deref()
+        .map(settings::load)
+        .unwrap_or_else(|| settings::Loaded {
+            settings: Settings::default(),
+            warnings: Vec::new(),
+        });
     let accents: Vec<Color> = model::ACCENTS
         .iter()
         .filter_map(|hex| model::parse_hex(hex))
@@ -155,7 +167,12 @@ pub fn install(app: &App) -> Bridge {
             .into(),
     );
     ui.set_log_dir(local_app_data_dir("log").into());
-    ui.set_settings_path(path.as_deref().map(|p| p.display().to_string()).unwrap_or_default().into());
+    ui.set_settings_path(
+        path.as_deref()
+            .map(|p| p.display().to_string())
+            .unwrap_or_default()
+            .into(),
+    );
     set_warnings(&ui, super::worker::format_warnings(&loaded.warnings));
 
     // ワーカー
@@ -204,5 +221,8 @@ pub fn install(app: &App) -> Bridge {
         });
     }
 
-    Bridge { commands, thread: Some(thread) }
+    Bridge {
+        commands,
+        thread: Some(thread),
+    }
 }
