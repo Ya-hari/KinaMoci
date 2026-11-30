@@ -3,8 +3,18 @@ import { Ui } from "../state.slint";
 
 // 右に固定するプレビュー。見た目ページの値(角の丸さ・文字の大きさ・候補の数・読み)に、その場で追従する。
 export component CandidatePreview inherits Rectangle {
-    // 見本の候補(読みはどれも「きなこもち」。同じ読みの別の表記が並ぶ様子を見せる)
-    property <[string]> samples: ["きな粉餅", "きなこもち", "黄な粉餅", "キナコモチ", "きな粉持ち", "黄粉餅", "木菜粉餅", "キナ粉餅", "きなこ餅"];
+    // 見本の候補。読みは、表記がかなのもの(読みと同じ)には付けない。短い区切りの候補は、読みが短い
+    property <[{ text: string, reading: string }]> samples: [
+        { text: "きな粉餅", reading: "きなこもち" },
+        { text: "きなこもち", reading: "" },
+        { text: "黄な粉餅", reading: "きなこもち" },
+        { text: "キナコモチ", reading: "" },
+        { text: "きな粉", reading: "きなこ" },
+        { text: "黄粉", reading: "きなこ" },
+        { text: "黄粉餅", reading: "きなこもち" },
+        { text: "キナ粉餅", reading: "きなこもち" },
+        { text: "きなこ餅", reading: "きなこもち" },
+    ];
     property <int> shown: Ui.page-size;
     property <length> row-height: Ui.font-size * 1px + 12px;
     property <length> radius: Ui.corner-radius * 1px;
@@ -72,15 +82,15 @@ export component CandidatePreview inherits Rectangle {
                     }
                     Text {
                         vertical-alignment: center;
-                        text: w;
+                        text: w.text;
                         font-size: Ui.font-size * 1px;
                         color: i == 0 ? Theme.on-accent : Theme.text;
                     }
-                    if Ui.reading: Text {
+                    if Ui.reading && w.reading != "": Text {
                         horizontal-stretch: 1;
                         horizontal-alignment: right;
                         vertical-alignment: center;
-                        text: "きなこもち";
+                        text: w.reading;
                         font-size: 12px;
                         color: i == 0 ? Theme.on-accent : Theme.text-sub;
                     }

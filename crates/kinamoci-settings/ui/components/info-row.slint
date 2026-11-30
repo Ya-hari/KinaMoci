@@ -1,0 +1,34 @@
+import { Theme } from "../theme.slint";
+
+// 名前と値を並べるだけの行(読み取り専用)。ホームと「について」で使う。
+// 名前の幅は、「Wikipedia 日本語版」が入る広さ。
+export component InfoRow inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <color> value-color: Theme.text;
+    height: 34px;
+    border-radius: Theme.radius-medium;
+    background: hover.has-hover ? Theme.hover : transparent;
+    hover := TouchArea { }
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 16px;
+        Text {
+            width: 160px;
+            vertical-alignment: center;
+            text: root.label;
+            font-size: 14px;
+            color: Theme.text-sub;
+            overflow: elide;
+        }
+        Text {
+            horizontal-stretch: 1;
+            vertical-alignment: center;
+            text: root.value;
+            font-size: 14px;
+            color: root.value-color;
+            overflow: elide;
+        }
+    }
+}

@@ -32,7 +32,8 @@ export component ConversionPage inherits VerticalLayout {
         Switch { enabled: false; checked: false; }
     }
     SettingRow {
-        label: "確定のとき、先頭の候補を自動で選ぶ";
+        label: "Enter で、先頭の候補に変換して確定する";
+        sub: "オフのときは、変換せずに、読みのまま確定する";
         Switch { enabled: false; checked: true; }
     }
     SettingRow {
