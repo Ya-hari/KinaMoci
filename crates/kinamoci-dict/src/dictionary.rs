@@ -345,13 +345,13 @@ impl Dictionary {
 /// GRUP が「0 から始まり、減らずに、最後がエントリの総数」になっているか。
 fn check_groups(groups: &[u8], entry_count: usize) -> Result<(), DictError> {
     let bad = || DictError::format("GRUP の中身が正しくありません");
-    if groups.len() < 4 || groups.len() % 4 != 0 {
+    if groups.len() < 4 || !groups.len().is_multiple_of(4) {
         return Err(bad());
     }
     let mut previous = 0u32;
-    // `chunks_exact(4)` は4バイトずつに区切ったスライスを順に返す
-    for (i, raw) in groups.chunks_exact(4).enumerate() {
-        let start = u32::from_le_bytes(raw.try_into().map_err(|_| bad())?);
+    // `as_chunks::<4>()` は4バイトずつに区切った配列を順に返す(端数は、上で長さを確かめてあるので、ない)
+    for (i, raw) in groups.as_chunks::<4>().0.iter().enumerate() {
+        let start = u32::from_le_bytes(*raw);
         if (i == 0 && start != 0) || start < previous {
             return Err(bad());
         }
@@ -365,7 +365,7 @@ fn check_groups(groups: &[u8], entry_count: usize) -> Result<(), DictError> {
 
 /// すべてのエントリの表記が STRS の範囲に収まり、UTF-8 として正しいか。
 fn check_surfaces(entries: &[u8], strings: &[u8]) -> Result<(), DictError> {
-    for (i, entry) in entries.chunks_exact(ENTRY_SIZE).enumerate() {
+    for (i, entry) in entries.as_chunks::<ENTRY_SIZE>().0.iter().enumerate() {
         let offset = u32_at(entry, 8).unwrap_or(u32::MAX) as usize;
         let len = u16_at(entry, 12).unwrap_or(0) as usize;
         let ok = strings

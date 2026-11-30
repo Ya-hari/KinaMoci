@@ -277,10 +277,10 @@ fn lookup(
     // `transpose` は `Option<Result<T, E>>` を `Result<Option<T>, E>` に入れ替える。
     // 連接表が渡されたときだけ開き、開けなければ `?` でエラーにする
     let connection = connection.map(Connection::open).transpose()?;
-    if let Some(conn) = &connection {
-        if conn.pos_system_id() != dict.pos_system_id() {
-            return Err("辞書と連接表の品詞体系の ID が違います".into());
-        }
+    if let Some(conn) = &connection
+        && conn.pos_system_id() != dict.pos_system_id()
+    {
+        return Err("辞書と連接表の品詞体系の ID が違います".into());
     }
     let codes =
         kana::encode(reading).map_err(|c| format!("読みに使えない文字「{c}」があります"))?;
