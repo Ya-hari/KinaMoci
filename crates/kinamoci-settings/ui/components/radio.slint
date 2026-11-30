@@ -1,0 +1,30 @@
+import { Theme } from "../theme.slint";
+
+export component Radio inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 28px;
+    width: 22px + t.preferred-width;
+    opacity: enabled ? 1 : 0.45;
+    Rectangle {
+        x: 0px;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: Theme.control-face;
+        border-width: root.checked ? 5px : 1.5px;
+        border-color: root.checked ? Theme.accent : Theme.control-border;
+    }
+    t := Text {
+        x: 22px;
+        height: parent.height;
+        vertical-alignment: center;
+        text: root.label;
+        font-size: 14px;
+        color: Theme.text;
+    }
+    TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+}

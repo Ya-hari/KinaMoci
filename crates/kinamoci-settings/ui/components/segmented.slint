@@ -1,0 +1,29 @@
+import { Theme } from "../theme.slint";
+
+// 2〜4 個の選択肢から 1 つを選ぶ(「5 件 / 9 件」など)。
+export component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in property <int> current;
+    in property <bool> enabled: true;
+    callback selected(int);
+    height: 28px;
+    width: row.preferred-width;
+    border-radius: Theme.radius-medium;
+    background: Theme.field;
+    opacity: enabled ? 1 : 0.45;
+    row := HorizontalLayout {
+        padding: 2px;
+        for option[i] in root.options: Rectangle {
+            width: label.preferred-width + 24px;
+            border-radius: Theme.radius-small;
+            background: i == root.current ? Theme.control-face : transparent;
+            label := Text {
+                text: option;
+                font-size: 13px;
+                font-weight: i == root.current ? 600 : 400;
+                color: Theme.text;
+            }
+            TouchArea { enabled: root.enabled; clicked => { root.selected(i); } }
+        }
+    }
+}

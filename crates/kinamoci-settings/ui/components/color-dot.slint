@@ -1,0 +1,24 @@
+import { Theme } from "../theme.slint";
+
+export component ColorDot inherits Rectangle {
+    in property <color> c;
+    in property <bool> selected;
+    callback clicked;
+    width: 22px;
+    height: 22px;
+    border-radius: 11px;
+    background: c;
+    Path {
+        visible: root.selected;
+        x: 5px;
+        y: 5px;
+        width: 12px;
+        height: 12px;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        commands: "M 3.5 8.5 L 6.5 11.5 L 12.5 4.5";
+        stroke: white;
+        stroke-width: 2px;
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}

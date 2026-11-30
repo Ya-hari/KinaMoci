@@ -1,0 +1,39 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { Card } from "../components/card.slint";
+
+component Line inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    spacing: 12px;
+    Text { width: 96px; text: root.label; font-size: 13px; color: Theme.text-sub; }
+    Text { horizontal-stretch: 1; text: root.value; font-size: 13px; color: Theme.text; wrap: word-wrap; }
+}
+
+// KinaMoci について。版・ライセンス・使っているもの。
+export component AboutPage inherits VerticalLayout {
+    alignment: start;
+    spacing: 12px;
+
+    Card {
+        title: "KinaMoci";
+        Text { text: "Windows 用の、日本語入力(IME)"; font-size: 14px; color: Theme.text; }
+        Line { label: "版"; value: "v" + Ui.app-version; }
+        Line { label: "ライセンス"; value: Ui.license; }
+        Line { label: "設定フォルダ"; value: Ui.settings-dir; }
+        Line { label: "ログフォルダ"; value: Ui.log-dir; }
+    }
+
+    Card {
+        title: "使っているもの";
+        Line { label: "Slint"; value: "この設定画面の部品。GPLv3 版として使っています(https://slint.dev)"; }
+        Line { label: "Mozc"; value: "辞書の元データ。BSD-3-Clause ほか(IPAdic・沖縄辞書の許諾を含む)"; }
+        Line { label: "SudachiDict"; value: "辞書の元データ。Apache-2.0 ほか(UniDic・NEologd の一部を含む)"; }
+        Line { label: "Wikipedia 日本語版"; value: "言語モデルの元データ。CC BY-SA 4.0(執筆者の皆さんに感謝します)"; }
+        Text {
+            text: "それぞれの著作権表示と許諾の全文は、辞書パックに同梱しています。";
+            font-size: 12px;
+            color: Theme.text-sub;
+        }
+    }
+}

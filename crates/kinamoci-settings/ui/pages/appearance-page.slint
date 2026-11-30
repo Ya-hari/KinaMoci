@@ -1,0 +1,86 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { GroupHeader } from "../components/group-header.slint";
+import { SettingRow } from "../components/setting-row.slint";
+import { Radio } from "../components/radio.slint";
+import { ColorDot } from "../components/color-dot.slint";
+import { Switch } from "../components/switch.slint";
+import { IntSlider } from "../components/int-slider.slint";
+import { Segmented } from "../components/segmented.slint";
+
+// 見た目。ここだけ、settings.json に保存する(docs/settings.md)。
+export component AppearancePage inherits VerticalLayout {
+    alignment: start;
+
+    GroupHeader { text: "テーマ"; }
+    SettingRow {
+        label: "配色";
+        HorizontalLayout {
+            spacing: 18px;
+            Radio { label: "ライト"; checked: Ui.theme == 0; clicked => { Ui.theme = 0; Ui.appearance-changed(); } }
+            Radio { label: "ダーク"; checked: Ui.theme == 1; clicked => { Ui.theme = 1; Ui.appearance-changed(); } }
+            Radio { label: "OSに合わせる"; checked: Ui.theme == 2; clicked => { Ui.theme = 2; Ui.appearance-changed(); } }
+        }
+    }
+    SettingRow {
+        label: "アクセントの色";
+        HorizontalLayout {
+            spacing: 8px;
+            for c[i] in Ui.accents: ColorDot {
+                c: c;
+                selected: Ui.accent-index == i;
+                clicked => { Ui.accent-index = i; Ui.appearance-changed(); }
+            }
+        }
+    }
+
+    GroupHeader { text: "候補ウィンドウ"; }
+    SettingRow {
+        label: "角の丸さ";
+        sub: "候補ウィンドウの角の丸み";
+        Text { vertical-alignment: center; text: Ui.corner-radius + " px"; font-size: 13px; color: Theme.text-sub; }
+        IntSlider {
+            value <=> Ui.corner-radius;
+            minimum: 0;
+            maximum: 16;
+            edited => { Ui.appearance-changed(); }
+        }
+    }
+    SettingRow {
+        label: "文字の大きさ";
+        sub: "候補の文字の大きさ";
+        Text { vertical-alignment: center; text: Ui.font-size + " px"; font-size: 13px; color: Theme.text-sub; }
+        IntSlider {
+            value <=> Ui.font-size;
+            minimum: 12;
+            maximum: 22;
+            edited => { Ui.appearance-changed(); }
+        }
+    }
+    SettingRow {
+        label: "一度に出す候補の数";
+        sub: "数字キーの 1〜5 か 1〜9 で選べる数";
+        Segmented {
+            options: ["5 件", "9 件"];
+            current: Ui.page-size == 5 ? 0 : 1;
+            selected(i) => { Ui.page-size = i == 0 ? 5 : 9; Ui.appearance-changed(); }
+        }
+    }
+    SettingRow {
+        label: "すりガラス";
+        sub: "候補ウィンドウの後ろをぼかす(効くのは、あとの版から)";
+        Switch { checked <=> Ui.glass; animated: Ui.smooth; toggled => { Ui.appearance-changed(); } }
+    }
+    SettingRow {
+        label: "候補の横に読みを出す";
+        sub: "同じ読みの漢字が多いときに区別しやすくする";
+        Switch { checked <=> Ui.reading; animated: Ui.smooth; toggled => { Ui.appearance-changed(); } }
+    }
+
+    GroupHeader { text: "動き"; }
+    SettingRow {
+        label: "なめらかな動き";
+        sub: "開くときと、選択を移すときのアニメーション";
+        Switch { checked <=> Ui.smooth; animated: Ui.smooth; toggled => { Ui.appearance-changed(); } }
+    }
+}

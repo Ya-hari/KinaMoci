@@ -1,0 +1,16 @@
+import { Theme } from "../theme.slint";
+
+// 枠つきのまとまり。ホームで使う。
+export component Card inherits Rectangle {
+    in property <string> title;
+    border-radius: Theme.radius-large;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.border;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+        Text { text: root.title; font-size: 12px; font-weight: 600; color: Theme.text-sub; }
+        @children
+    }
+}

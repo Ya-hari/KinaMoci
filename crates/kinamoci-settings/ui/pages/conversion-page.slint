@@ -1,0 +1,42 @@
+import { Ui } from "../state.slint";
+import { GroupHeader } from "../components/group-header.slint";
+import { SettingRow } from "../components/setting-row.slint";
+import { Notice } from "../components/notice.slint";
+import { Switch } from "../components/switch.slint";
+import { Segmented } from "../components/segmented.slint";
+import { IntSlider } from "../components/int-slider.slint";
+
+// 変換。対応する機能ができるまで、無効表示。
+export component ConversionPage inherits VerticalLayout {
+    alignment: start;
+    spacing: 4px;
+
+    Notice { }
+
+    GroupHeader { text: "候補の並べ方"; }
+    SettingRow {
+        label: "並べ替え";
+        sub: "言語モデルは、前後の語のつながりで、自然な候補を先に出す";
+        Segmented { enabled: false; options: ["辞書の順", "言語モデル"]; current: 1; }
+    }
+    SettingRow {
+        label: "不自然な候補の抑え方";
+        sub: "強くすると、まれな変換が出にくくなる";
+        IntSlider { enabled: false; value: 5; minimum: 0; maximum: 10; }
+    }
+
+    GroupHeader { text: "変換のしかた"; }
+    SettingRow {
+        label: "予測候補を出す";
+        sub: "読みの途中で、続きの候補を出す";
+        Switch { enabled: false; checked: false; }
+    }
+    SettingRow {
+        label: "確定のとき、先頭の候補を自動で選ぶ";
+        Switch { enabled: false; checked: true; }
+    }
+    SettingRow {
+        label: "文節の区切りを、変換前に見せる";
+        Switch { enabled: false; checked: false; }
+    }
+}

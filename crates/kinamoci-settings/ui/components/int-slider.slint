@@ -1,0 +1,68 @@
+import { Theme } from "../theme.slint";
+
+// 整数のスライダー。つまみを動かすと value が変わって、edited が呼ばれる。
+export component IntSlider inherits Rectangle {
+    in-out property <int> value;
+    in property <int> minimum: 0;
+    in property <int> maximum: 10;
+    in property <bool> enabled: true;
+    callback edited;
+    width: 180px;
+    height: 22px;
+    opacity: enabled ? 1 : 0.45;
+
+    property <length> track-width: root.width - 16px;
+    property <length> knob-x: 8px + track-width * (root.value - root.minimum) / (root.maximum - root.minimum);
+
+    function set-from(x: length) {
+        let v = Math.round((x - 8px) / track-width * (root.maximum - root.minimum)) + root.minimum;
+        let clamped = Math.clamp(v, root.minimum, root.maximum);
+        if clamped != root.value {
+            root.value = clamped;
+            root.edited();
+        }
+    }
+
+    // 溝
+    Rectangle {
+        x: 8px;
+        y: (parent.height - self.height) / 2;
+        width: track-width;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.control-off;
+    }
+    // 色のついた部分
+    Rectangle {
+        x: 8px;
+        y: (parent.height - self.height) / 2;
+        width: root.knob-x - 8px;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.accent;
+    }
+    // つまみ
+    Rectangle {
+        x: root.knob-x - 8px;
+        y: (parent.height - self.height) / 2;
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        background: Theme.control-face;
+        border-width: 2px;
+        border-color: Theme.accent;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        pointer-event(e) => {
+            if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                root.set-from(self.mouse-x);
+            }
+        }
+        moved => {
+            if self.pressed {
+                root.set-from(self.mouse-x);
+            }
+        }
+    }
+}

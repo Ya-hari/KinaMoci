@@ -1,0 +1,42 @@
+// 色と大きさの決まり。ライトとダークの色は、ここだけで決める。
+import { Palette } from "std-widgets.slint";
+import { Ui } from "state.slint";
+
+export global Theme {
+    // 配色の選択(0: ライト、1: ダーク、2: OS に合わせる)と、アクセントの色は、見た目ページの値に追従する
+    out property <int> mode: Ui.theme;
+    out property <color> accent: Ui.accent-index >= 0 && Ui.accent-index < Ui.accents.length ? Ui.accents[Ui.accent-index] : Ui.custom-accent;
+
+    out property <bool> dark: mode == 1 || (mode == 2 && Palette.color-scheme == ColorScheme.dark);
+
+    out property <color> sidebar: dark ? #1E1B19 : #F3EDE4;
+    out property <color> main: dark ? #262220 : #FBF8F3;
+    out property <color> border: dark ? #3A3430 : #E3DACD;
+    out property <color> text: dark ? #EDE6DD : #1F1A18;
+    out property <color> text-sub: dark ? #B3A99E : #5C5550;
+    out property <color> text-hint: dark ? #9A9085 : #6E655E;
+    out property <color> hover: dark ? #ffffff0d : #00000008;
+    out property <color> field: dark ? #ffffff10 : #0000000a;
+    out property <color> field-hover: dark ? #ffffff1c : #00000012;
+    out property <color> nav-selected: dark ? #ffffff1a : #ffffffbf;
+    out property <color> control-off: dark ? #5A524B : #C9BFB1;
+    out property <color> control-border: dark ? #A39889 : #8C8278;
+    out property <color> control-face: dark ? #2A2623 : white;
+    out property <color> card: dark ? #2D2926 : #F6F0E7;
+    out property <color> preview-bg: dark ? #1E1B19 : #F3EDE4;
+    out property <color> candidate-bg: dark ? #34302C : #FAF5EC;
+    out property <color> candidate-border: dark ? #ffffff26 : #7a5a3c40;
+    out property <color> candidate-shadow: dark ? #00000080 : #3c281e29;
+    out property <color> on-accent: white;
+
+    // 状態の色
+    out property <color> ok: dark ? #6FB36A : #3F7A3A;
+    out property <color> caution: dark ? #D9A441 : #B07A1A;
+    out property <color> bad: dark ? #E0706A : #B3372F;
+    out property <color> idle: dark ? #7C736A : #9A9086;
+
+    // 角の丸み(4〜8px。影は候補ウィンドウだけ)
+    out property <length> radius-small: 4px;
+    out property <length> radius-medium: 6px;
+    out property <length> radius-large: 8px;
+}

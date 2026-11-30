@@ -1,0 +1,33 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { GroupHeader } from "../components/group-header.slint";
+import { SettingRow } from "../components/setting-row.slint";
+import { Notice } from "../components/notice.slint";
+import { Switch } from "../components/switch.slint";
+import { Button } from "../components/button.slint";
+
+// 学習。学習した語の数は、サーバーから見える(学習ができるまで「—」)。
+export component LearningPage inherits VerticalLayout {
+    alignment: start;
+    spacing: 4px;
+
+    Notice { }
+
+    GroupHeader { text: "学習"; }
+    SettingRow {
+        label: "変換の学習を使う";
+        sub: "選んだ候補を覚えて、次から先に出す";
+        Switch { enabled: false; checked: true; }
+    }
+    SettingRow {
+        label: "学習した語の数";
+        Text { vertical-alignment: center; text: Ui.learned-words; font-size: 14px; color: Theme.text; }
+    }
+
+    GroupHeader { text: "データ"; }
+    SettingRow {
+        label: "学習の内容を消す";
+        sub: "学習データは、この PC の中だけに保存される";
+        Button { enabled: false; text: "消去…"; }
+    }
+}

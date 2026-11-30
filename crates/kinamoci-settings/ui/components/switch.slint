@@ -1,0 +1,31 @@
+import { Theme } from "../theme.slint";
+
+export component Switch inherits Rectangle {
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    in property <bool> animated: true;
+    // 利用者が操作して、値が変わった
+    callback toggled;
+    width: 36px;
+    height: 20px;
+    border-radius: 10px;
+    opacity: enabled ? 1 : 0.45;
+    background: checked ? Theme.accent : Theme.control-off;
+    animate background { duration: root.animated ? 150ms : 0ms; }
+    Rectangle {
+        y: 3px;
+        x: root.checked ? 19px : 3px;
+        animate x { duration: root.animated ? 150ms : 0ms; easing: ease-out; }
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: white;
+    }
+    TouchArea {
+        enabled: root.enabled;
+        clicked => {
+            root.checked = !root.checked;
+            root.toggled();
+        }
+    }
+}

@@ -1,0 +1,21 @@
+import { Theme } from "../theme.slint";
+
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <bool> enabled: true;
+    in property <bool> primary: false;
+    callback clicked;
+    width: label.preferred-width + 24px;
+    height: 30px;
+    border-radius: Theme.radius-medium;
+    opacity: enabled ? 1 : 0.45;
+    background: primary
+        ? (touch.has-hover && enabled ? Theme.accent.darker(0.15) : Theme.accent)
+        : (touch.has-hover && enabled ? Theme.field-hover : Theme.field);
+    label := Text {
+        text: root.text;
+        font-size: 13px;
+        color: root.primary ? Theme.on-accent : Theme.text;
+    }
+    touch := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+}
