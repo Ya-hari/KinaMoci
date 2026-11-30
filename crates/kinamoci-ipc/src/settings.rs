@@ -405,10 +405,10 @@ pub fn save(path: &Path, settings: &Settings) -> Result<(), SaveError> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Value::Object(Map::new()),
         Err(e) => return Err(e.into()),
     };
-    if let Some(version) = raw.get("version").and_then(Value::as_u64) {
-        if version > VERSION {
-            return Err(SaveError::NewerVersion(version));
-        }
+    if let Some(version) = raw.get("version").and_then(Value::as_u64)
+        && version > VERSION
+    {
+        return Err(SaveError::NewerVersion(version));
     }
     settings.apply_to(&mut raw);
 

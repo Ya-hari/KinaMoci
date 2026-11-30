@@ -126,10 +126,10 @@ pub fn parse_dictionary(
             .parse::<i16>()
             .map_err(|_| err("コストが i16 の数値ではありません"))?;
         // `if let Some(n) = pos_count` で、pos_count が渡されたときだけ確かめる
-        if let Some(count) = pos_count {
-            if left_id as usize >= count || right_id as usize >= count {
-                return Err(err("ID が id.def の範囲の外です"));
-            }
+        if let Some(count) = pos_count
+            && (left_id as usize >= count || right_id as usize >= count)
+        {
+            return Err(err("ID が id.def の範囲の外です"));
         }
         entries.push(MozcEntry {
             reading: reading.to_string(),
