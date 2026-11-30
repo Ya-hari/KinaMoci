@@ -31,9 +31,11 @@ pub mod nbest;
 pub mod penalty;
 pub mod rerank;
 pub mod romaji;
+pub mod session;
 
 // `#[cfg(test)]` を付けたものは、テストのときだけコンパイルされる
-#[cfg(test)]
-mod testutil;
+// テスト用の部品。ほかのクレートのテストでも使えるよう、機能 	estutil で公開できる
+#[cfg(any(test, feature = "testutil"))]
+pub mod testutil;
 
 pub use converter::{Conversion, ConvertError, Converter, Segment};

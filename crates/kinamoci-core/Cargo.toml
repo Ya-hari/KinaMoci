@@ -10,5 +10,9 @@ publish.workspace = true
 [dependencies]
 kinamoci-dict.workspace = true
 
+[features]
+# テスト用のミニ辞書の変換器(testutil::mini)を、ほかのクレートのテストにも公開する
+testutil = []
+
 [lints]
 workspace = true
