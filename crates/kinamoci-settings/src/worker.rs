@@ -264,12 +264,12 @@ impl<T: Read + Write> Worker<T> {
         let mut next_poll = Instant::now();
         loop {
             let now = Instant::now();
-            if pending.as_ref().is_some_and(|(_, due)| now >= *due) {
-                if let Some((settings, _)) = pending.take() {
-                    let outcome = self.save(&settings);
-                    emit(Event::Saved(outcome));
-                    next_poll = now; // 反映のあとの状態を、すぐ見せる
-                }
+            if pending.as_ref().is_some_and(|(_, due)| now >= *due)
+                && let Some((settings, _)) = pending.take()
+            {
+                let outcome = self.save(&settings);
+                emit(Event::Saved(outcome));
+                next_poll = now; // 反映のあとの状態を、すぐ見せる
             }
             if now >= next_poll {
                 emit(Event::Status(self.poll_status()));

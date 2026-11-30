@@ -10,8 +10,7 @@ publish.workspace = true
 [dependencies]
 kinamoci-ipc.workspace = true
 # KinaMoci は GPL-3.0-or-later なので、Slint は GPLv3 版として使う。
-# 最新の 1.x を使う(Rust 1.95 以上が要る。ワークスペースの MSRV を上げる PR が main に入ったあと)。
-# それまでの手元の確認では、MSRV に合う古い版(1.13 系)が選ばれる
+# 最新の 1.x を使う(Rust 1.95 以上が要る。ワークスペースの MSRV が 1.95)。
 slint = "1"
 
 [build-dependencies]
