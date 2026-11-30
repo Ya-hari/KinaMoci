@@ -77,30 +77,45 @@ impl From<FrameError> for ClientError {
     }
 }
 
-pub struct ControlClient<T: Read + Write> {
-    stream: T,
+/// 要求を送って、応答を読む、共通の部分。管理用パイプのクライアント([`ControlClient`])と、IME 用パイプのクライアントが使う。
+///
+/// 通信の失敗(時間切れ・切断・読めない応答)のあとは、この接続は使えない(以後は [`ClientError::Disconnected`])。
+/// サーバーが返したエラーは、接続を壊さない。
+pub struct Rpc<T: Read + Write> {
+    pub(crate) stream: T,
     next_id: u64,
     /// 通信に失敗して、使えなくなったか(サーバーが、エラーを返しただけなら、使える)
     broken: bool,
 }
 
-impl<T: Read + Write> ControlClient<T> {
-    pub fn new(stream: T) -> ControlClient<T> {
-        ControlClient {
+impl<T: Read + Write> Rpc<T> {
+    pub fn new(stream: T) -> Rpc<T> {
+        Rpc {
             stream,
             next_id: 1,
             broken: false,
         }
     }
 
-    /// 要求を送って、応答の `result` を返す。サーバーのエラーは [`ClientError::Server`]。
-    ///
-    /// 通信の失敗(時間切れ・切断・読めない応答)のあとは、この接続は使えない(以後は [`ClientError::Disconnected`])。
-    pub fn call(&mut self, request: &Request) -> Result<Value, ClientError> {
+    /// 下の接続(時間切れの設定など)。
+    pub fn stream_mut(&mut self) -> &mut T {
+        &mut self.stream
+    }
+
+    pub fn stream(&self) -> &T {
+        &self.stream
+    }
+
+    /// 要求を送って、応答の `result` を返す。`build` は、要求の `id` を受け取って、要求を作る。
+    /// サーバーのエラーは [`ClientError::Server`]。
+    pub fn call(
+        &mut self,
+        build: impl FnOnce(u64) -> RequestMessage,
+    ) -> Result<Value, ClientError> {
         if self.broken {
             return Err(ClientError::Disconnected);
         }
-        let result = self.exchange(request);
+        let result = self.exchange(build);
         // サーバーが返したエラーは、接続が壊れたことではない
         if !matches!(result, Ok(_) | Err(ClientError::Server(_))) {
             self.broken = true;
@@ -108,10 +123,22 @@ impl<T: Read + Write> ControlClient<T> {
         result
     }
 
-    fn exchange(&mut self, request: &Request) -> Result<Value, ClientError> {
+    /// `call` の結果を、型に読む。
+    pub fn call_typed<R: DeserializeOwned>(
+        &mut self,
+        build: impl FnOnce(u64) -> RequestMessage,
+    ) -> Result<R, ClientError> {
+        let value = self.call(build)?;
+        serde_json::from_value(value).map_err(|e| ClientError::Protocol(e.to_string()))
+    }
+
+    fn exchange(
+        &mut self,
+        build: impl FnOnce(u64) -> RequestMessage,
+    ) -> Result<Value, ClientError> {
         let id = self.next_id;
         self.next_id += 1;
-        let message: RequestMessage = request.to_message(id);
+        let message: RequestMessage = build(id);
         let body = serde_json::to_vec(&message).expect("JSON にできる");
         write_message(&mut self.stream, &body)?;
         let reply = read_message(&mut self.stream)?
@@ -132,11 +159,30 @@ impl<T: Read + Write> ControlClient<T> {
             .result
             .ok_or_else(|| ClientError::Protocol("`result` も `error` もありません".into()))
     }
-    fn call_typed<R: DeserializeOwned>(&mut self, request: &Request) -> Result<R, ClientError> {
-        let value = self.call(request)?;
-        serde_json::from_value(value).map_err(|e| ClientError::Protocol(e.to_string()))
+}
+
+/// 管理用パイプのクライアント。
+pub struct ControlClient<T: Read + Write> {
+    pub(crate) rpc: Rpc<T>,
+}
+
+impl<T: Read + Write> ControlClient<T> {
+    pub fn new(stream: T) -> ControlClient<T> {
+        ControlClient {
+            rpc: Rpc::new(stream),
+        }
     }
 
+    /// 要求を送って、応答の `result` を返す。サーバーのエラーは [`ClientError::Server`]。
+    ///
+    /// 通信の失敗(時間切れ・切断・読めない応答)のあとは、この接続は使えない(以後は [`ClientError::Disconnected`])。
+    pub fn call(&mut self, request: &Request) -> Result<Value, ClientError> {
+        self.rpc.call(|id| request.to_message(id))
+    }
+
+    fn call_typed<R: DeserializeOwned>(&mut self, request: &Request) -> Result<R, ClientError> {
+        self.rpc.call_typed(|id| request.to_message(id))
+    }
     /// 最初の挨拶。つないだら、最初に呼ぶこと。
     pub fn hello(
         &mut self,
@@ -188,12 +234,12 @@ impl ControlClient<crate::pipe_stream::PipeStream> {
 
     /// 読み書き 1 回ごとの時間切れを変える。
     pub fn set_timeout(&mut self, timeout: std::time::Duration) {
-        self.stream.set_timeout(timeout);
+        self.rpc.stream.set_timeout(timeout);
     }
 
     /// いまの、時間切れ。
     pub fn timeout(&self) -> std::time::Duration {
-        self.stream.timeout()
+        self.rpc.stream.timeout()
     }
 }
 #[cfg(test)]
@@ -243,7 +289,7 @@ mod tests {
         let result = client.hello("kinamoci-settings", "9.9").unwrap();
         assert_eq!(result.server_version, "0.1.0");
         // 送った要求を読み返す(最初の 4 バイトは、長さ)
-        let sent = &client.stream.sent[4..];
+        let sent = &client.rpc.stream.sent[4..];
         let request: RequestMessage = serde_json::from_slice(sent).unwrap();
         assert_eq!(request.method, "Hello");
         assert_eq!(request.params["protocol"], 1);
@@ -290,9 +336,9 @@ mod tests {
             json!({"id": 2, "result": {}}),
         ]);
         assert!(matches!(client.shutdown(), Err(ClientError::Protocol(_))));
-        let sent_after_first = client.stream.sent.len();
+        let sent_after_first = client.rpc.stream.sent.len();
         assert!(matches!(client.shutdown(), Err(ClientError::Disconnected)));
-        assert_eq!(client.stream.sent.len(), sent_after_first);
+        assert_eq!(client.rpc.stream.sent.len(), sent_after_first);
     }
 
     #[test]
