@@ -7,6 +7,8 @@
 //! - [`log`] … ファイルのログ(`init` を呼ぶまでは、何も書かない)
 //! - `pipe`(Windows のみ)… 名前付きパイプの待ち受け
 
+pub mod engine;
+pub mod ime_serve;
 pub mod log;
 pub mod serve;
 pub mod state;

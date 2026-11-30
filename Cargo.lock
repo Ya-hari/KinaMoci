@@ -272,7 +272,10 @@ dependencies = [
 name = "kinamoci-server"
 version = "0.1.0"
 dependencies = [
+ "kinamoci-core",
+ "kinamoci-dict",
  "kinamoci-ipc",
+ "serde",
  "serde_json",
  "windows",
 ]

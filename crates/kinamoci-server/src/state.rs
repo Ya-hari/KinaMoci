@@ -4,10 +4,11 @@
 //! 更新時刻の見張り(`poll_file_change`)は、送り忘れや、手で書き換えたときのための保険。
 
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
+use kinamoci_core::Converter;
 use kinamoci_ipc::protocol::{DictionaryInfo, EngineState, SettingsStatus, Status};
 use kinamoci_ipc::settings::{self, Loaded, Settings, Warning};
 use kinamoci_ipc::timefmt::format_utc_rfc3339;
@@ -34,11 +35,21 @@ struct Inner {
     stamp: Option<Stamp>,
 }
 
+/// エンジン(変換器)の状態。
+struct EngineSlot {
+    state: EngineState,
+    converter: Option<Arc<Converter>>,
+    dictionaries: Vec<DictionaryInfo>,
+}
+
 pub struct ServerState {
     version: String,
     started: Instant,
     settings_path: Option<PathBuf>,
     inner: Mutex<Inner>,
+    engine: RwLock<EngineSlot>,
+    /// 待ち受けているパイプの名前(終了のとき、待ち受けを起こすために、全部につなぐ)
+    pipes: Mutex<Vec<String>>,
     shutdown: AtomicBool,
 }
 
@@ -61,8 +72,78 @@ impl ServerState {
                 loaded_at: now_secs(),
                 stamp,
             }),
+            // エンジンを読み込み始めるまで(読み込む場所がないときも)は、つながっていない
+            engine: RwLock::new(EngineSlot {
+                state: EngineState::NotConnected,
+                converter: None,
+                dictionaries: Vec::new(),
+            }),
+            pipes: Mutex::new(Vec::new()),
             shutdown: AtomicBool::new(false),
         }
+    }
+
+    /// エンジンの読み込みを、別のスレッドで始める。読み込み中は `loading`、できたら `running`、失敗したら `error`。
+    pub fn start_engine_loading(self: &Arc<Self>, data_dir: PathBuf) {
+        self.set_engine_state(EngineState::Loading);
+        let state = Arc::clone(self);
+        std::thread::spawn(move || {
+            let started = Instant::now();
+            match crate::engine::load(&data_dir) {
+                Ok(loaded) => {
+                    crate::log!(
+                        "engine loaded in {:?} from {}",
+                        started.elapsed(),
+                        data_dir.display()
+                    );
+                    state.set_engine(loaded.converter, loaded.dictionaries);
+                }
+                Err(message) => {
+                    crate::log!("engine failed to load: {message}");
+                    state.set_engine_state(EngineState::Error);
+                }
+            }
+        });
+    }
+
+    fn set_engine_state(&self, engine_state: EngineState) {
+        self.engine.write().unwrap_or_else(|e| e.into_inner()).state = engine_state;
+    }
+
+    /// 読み込み済みの変換器を載せる(`running` になる)。
+    pub fn set_engine(&self, converter: Converter, dictionaries: Vec<DictionaryInfo>) {
+        let mut slot = self.engine.write().unwrap_or_else(|e| e.into_inner());
+        *slot = EngineSlot {
+            state: EngineState::Running,
+            converter: Some(Arc::new(converter)),
+            dictionaries,
+        };
+    }
+
+    /// 変換に使える変換器(まだ読み込み中・失敗なら `None`)。
+    pub fn engine(&self) -> Option<Arc<Converter>> {
+        self.engine
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .converter
+            .clone()
+    }
+
+    pub fn engine_state(&self) -> EngineState {
+        self.engine.read().unwrap_or_else(|e| e.into_inner()).state
+    }
+
+    /// 待ち受けているパイプの名前を覚える。
+    pub fn register_pipe(&self, path: &str) {
+        self.pipes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .push(path.to_string());
+    }
+
+    /// 終了を頼んだあと、待ち受けているすべてのパイプにつないで、`ConnectNamedPipe` の待ちを起こす。
+    pub fn pipe_paths(&self) -> Vec<String> {
+        self.pipes.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     fn read(path: Option<&Path>) -> (Loaded, Option<Stamp>) {
@@ -138,12 +219,12 @@ impl ServerState {
     /// `GetStatus` の結果。
     pub fn status(&self) -> Status {
         let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        let engine = self.engine.read().unwrap_or_else(|e| e.into_inner());
         Status {
             server_version: self.version.clone(),
             uptime_secs: self.started.elapsed().as_secs(),
-            // エンジンは、まだ載っていない(PR 3 で、つなぐ)
-            engine: EngineState::NotConnected,
-            dictionaries: Vec::<DictionaryInfo>::new(),
+            engine: engine.state,
+            dictionaries: engine.dictionaries.clone(),
             learned_words: None,
             settings: SettingsStatus {
                 path: self

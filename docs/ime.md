@@ -185,6 +185,25 @@ DLL は、アプリに読み込まれたままなので、サーバーより古�
 - **3a(単体テスト):** Session の動き(上の表の全部の行、`n` の扱い、候補の並び、エンジンなしのとき)、`Hello` の強制・`unknown_session`・上限、メモリの接続での通しの会話、本物のパイプでの通し(ミニ辞書で)
 - **3b(手で):** メモ帳で、`kyouha` + Space → 候補、Space で次、Enter で確定、Esc、Backspace。サーバーを止めて(`ctl shutdown`)打つと、ひらがなで確定する(自動起動で、また変換できるようになる)。ほかのアプリでも
 
+## 手で試す(3a。DLL をつなぐ前の確認)
+
+```powershell
+cargo run -p kinamoci-server -- --data-dir build                      # サーバー(辞書は、リポジトリの build/)。別のウィンドウで
+cargo run -p kinamoci-ipc --example ctl -- status                     # engine が loading → running になる。辞書の一覧が出る
+cargo run -p kinamoci-ipc --example ime -- kyouhaiitenkidesune        # 打って、Space で変換する
+cargo run -p kinamoci-ipc --example ime -- kyouha --next 2 --commit   # 候補を 2 つ進めて、Enter で確定する
+cargo run -p kinamoci-ipc --example ctl -- shutdown                   # 止める(管理用パイプ・IME 用パイプの両方が止まる)
+```
+
+- `ime` の出力は、`SendKey` の結果の JSON そのもの(`committed`・`preedit`・`notice`)
+- 辞書(`base-mozc.kmdic`・`sudachi.kmdic`)と連接表(`mozc.kmcon`)は、`--data-dir` で指定する。指定しなければ、実行ファイルの隣の `..\data\`、なければ `data\`(インストールの置き場所。3b)
+- サーバーのログ(`%LOCALAPPDATA%\KinaMoci\log\server.log`)には、挨拶・Session の数・エンジンの読み込みの時間だけが書かれる。**打った文字・確定した文字は、書かない**
+
+## 実装
+
+- `crates/kinamoci-core/src/session.rs`: Session(上の表の動き。画面にもパイプにも依存しない)
+- `crates/kinamoci-ipc/src/ime.rs`: この文書の型と、`ImeClient`(`Rpc` の上。時間切れ付き)
+- `crates/kinamoci-server/src/ime_serve.rs`: 接続の処理(Session の表・上限 16・`unknown_session`)。`engine.rs`: エンジンの読み込み。`pipe.rs`: 2 本のパイプ(IME 用は AppContainer を許し、整合性レベルが Low。実際のアクセス権を、テストで読み返して確かめる)
 ## 決まったこと
 
 - パイプの整合性レベルは Low にする。あわせて、**ストアアプリ(AppContainer)からもつなげる**ようにする(上の SDDL。3a で実装する)
