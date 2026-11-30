@@ -11,10 +11,14 @@
 //! kinamoci-dictool lookup build/base-mozc.kmdic きょうはいいてんき --prefix
 //! kinamoci-dictool info build/base-mozc.kmdic
 //! kinamoci-dictool info build/mozc.kmcon
+//! kinamoci-dictool build-pack work/packs/x.tsv --source x --name x -o build/x.kmdic   # 元データごとのパック(docs/packs.md)
+//! kinamoci-dictool licenses build/*.kmdic build/mozc.kmcon                              # パックのライセンスの一覧
 //! ```
 //!
 
+mod licenses;
 mod mozc;
+mod pack;
 mod sources;
 mod sudachi;
 
@@ -82,6 +86,54 @@ enum Command {
         #[arg(long)]
         connection: Option<PathBuf>,
     },
+    /// 元データごとのパックを、TSV(読み・左ID・右ID・コスト・表記)から作る。基本の辞書にある語は除き、META にライセンスを入れる
+    BuildPack {
+        /// 入力の TSV(`docs/packs.md`)
+        input: PathBuf,
+        /// 出力する辞書(.kmdic)
+        #[arg(short, long)]
+        output: PathBuf,
+        /// 元データの ID(`sources.toml` の `[sources.<ID>]`)。複数のときは、何度でも指定する(エントリの出典の番号は、この並び順)
+        #[arg(long = "source", required = true)]
+        source_ids: Vec<String>,
+        /// 元データの一覧
+        #[arg(long, default_value = "sources.toml")]
+        sources: PathBuf,
+        /// 元データを取得した場所の親(`<この場所>/<ID>/` の中の、`notices` の文書を META に入れる)
+        #[arg(long, default_value = "work/sources")]
+        sources_dir: PathBuf,
+        /// パックの名前(META の `name`)
+        #[arg(long)]
+        name: String,
+        /// パックの分野(META の `domain`)
+        #[arg(long, default_value = "general")]
+        domain: String,
+        /// パックの説明(META の `description`)
+        #[arg(long, default_value = "")]
+        description: String,
+        /// 基本の辞書。ここにある語(読みと表記が同じ)は、パックに入れない。何度でも指定できる
+        #[arg(long = "base", default_value = "build/base-mozc.kmdic")]
+        bases: Vec<PathBuf>,
+        /// 連接表(品詞体系の ID を取る)
+        #[arg(long, default_value = "build/mozc.kmcon")]
+        connection: PathBuf,
+        /// すべての語のコストに足す値(出にくくする量)。`docs/packs.md` の決め方を見ること
+        // 負の数も渡せるように allow_hyphen_values を付ける
+        #[arg(long, default_value_t = 0, allow_hyphen_values = true)]
+        extra_cost: i16,
+    },
+    /// 辞書・連接表・語のつながりの統計のライセンスの一覧を出す
+    Licenses {
+        /// パックのファイル(.kmdic・.kmcon・.kmlm)
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        /// 出力の形
+        #[arg(long, value_enum, default_value = "text")]
+        format: licenses::Format,
+        /// 同梱が必要な文書を、このフォルダに書き出す(`<フォルダ>/<パック>/<出典の ID>/<文書>`)
+        #[arg(long)]
+        notices_dir: Option<PathBuf>,
+    },
     /// 手書き用のテキスト形式(data/testdict/mini-connection.tsv)から連接表を作る
     BuildConnection {
         input: PathBuf,
@@ -134,6 +186,36 @@ fn main() -> Result<(), Box<dyn Error>> {
             name,
             connection,
         } => build(&input, &output, &name, connection.as_deref()),
+        Command::BuildPack {
+            input,
+            output,
+            source_ids,
+            sources,
+            sources_dir,
+            name,
+            domain,
+            description,
+            bases,
+            connection,
+            extra_cost,
+        } => build_pack(&BuildPackArgs {
+            input: &input,
+            output: &output,
+            source_ids: &source_ids,
+            sources: &sources,
+            sources_dir: &sources_dir,
+            name: &name,
+            domain: &domain,
+            description: &description,
+            bases: &bases,
+            connection: &connection,
+            extra_cost,
+        }),
+        Command::Licenses {
+            files,
+            format,
+            notices_dir,
+        } => print_licenses(&files, format, notices_dir.as_deref()),
         Command::BuildConnection { input, output } => build_connection(&input, &output),
         Command::Lookup {
             dictionary,
@@ -244,6 +326,98 @@ fn build(
     }
     builder.write_to(output)?;
     println!("{count} 語を {} に書きました", output.display());
+    Ok(())
+}
+
+struct BuildPackArgs<'a> {
+    input: &'a Path,
+    output: &'a Path,
+    source_ids: &'a [String],
+    sources: &'a Path,
+    sources_dir: &'a Path,
+    name: &'a str,
+    domain: &'a str,
+    description: &'a str,
+    bases: &'a [PathBuf],
+    connection: &'a Path,
+    extra_cost: i16,
+}
+
+fn build_pack(args: &BuildPackArgs) -> Result<(), Box<dyn Error>> {
+    let start = std::time::Instant::now();
+    let file = sources::SourcesFile::load(args.sources)?;
+    let dirs: Vec<PathBuf> = args
+        .source_ids
+        .iter()
+        .map(|id| args.sources_dir.join(id))
+        .collect();
+    let mut chosen = Vec::new();
+    for (id, dir) in args.source_ids.iter().zip(&dirs) {
+        chosen.push((id.as_str(), file.get(id)?, dir.as_path()));
+    }
+    let meta = sources::meta_json(args.name, args.domain, args.description, &chosen)?;
+
+    let pos_system_id = Connection::open(args.connection)
+        .map_err(|e| format!("{} を開けません: {e}", args.connection.display()))?
+        .pos_system_id();
+    let mut base = Vec::new();
+    for path in args.bases {
+        base.push(
+            Dictionary::open(path).map_err(|e| format!("{} を開けません: {e}", path.display()))?,
+        );
+    }
+    let text = std::fs::read_to_string(args.input)
+        .map_err(|e| format!("{} を読めません: {e}", args.input.display()))?;
+    let entries = pack::parse_tsv(&text, &args.input.display().to_string())?;
+    let ids: Vec<&str> = args.source_ids.iter().map(String::as_str).collect();
+    let report = pack::build(
+        &entries,
+        &base,
+        pos_system_id,
+        meta,
+        &ids,
+        pack::Options {
+            extra_cost: args.extra_cost,
+        },
+        args.output,
+    )?;
+    println!("読んだ語               {}", report.read);
+    println!("読みが使えない語       {}", report.unencodable);
+    println!("基本の辞書にある語     {}", report.in_base);
+    println!("パックの中で重なった語 {}", report.duplicates);
+    println!("辞書に書いた語         {}", report.written);
+    println!(
+        "{} に書きました({:.1} 秒。コストの底上げ {})",
+        args.output.display(),
+        start.elapsed().as_secs_f64(),
+        args.extra_cost
+    );
+    Ok(())
+}
+
+fn print_licenses(
+    files: &[PathBuf],
+    format: licenses::Format,
+    notices_dir: Option<&Path>,
+) -> Result<(), Box<dyn Error>> {
+    let mut packs = Vec::new();
+    for file in files {
+        packs.push(licenses::read_pack(file)?);
+    }
+    let output = match format {
+        licenses::Format::Text => licenses::render_text(&packs),
+        licenses::Format::Markdown => licenses::render_markdown(&packs),
+        licenses::Format::Json => licenses::render_json(&packs),
+    };
+    println!("{output}");
+    if let Some(dir) = notices_dir {
+        let written = licenses::write_notices(dir, &packs)?;
+        eprintln!(
+            "同梱する文書を {} 個、{} に書きました",
+            written.len(),
+            dir.display()
+        );
+    }
     Ok(())
 }
 

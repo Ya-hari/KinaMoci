@@ -44,6 +44,30 @@ impl SourcesFile {
     }
 }
 
+/// 出典のライセンスを、パック全体のライセンス(SPDX の式)にまとめる。同じものは 1 つにして、`AND` でつなぐ。
+///
+/// パックには、出典ごとのライセンスがすべて及ぶので、`AND` にする(`OR` を含む式は、かっこで囲む)。
+pub fn combined_license<'a>(licenses: impl IntoIterator<Item = &'a str>) -> String {
+    let mut unique: Vec<&str> = Vec::new();
+    for license in licenses {
+        if !unique.contains(&license) {
+            unique.push(license);
+        }
+    }
+    let wrap = unique.len() > 1;
+    unique
+        .iter()
+        .map(|l| {
+            if wrap && l.contains(" OR ") {
+                format!("({l})")
+            } else {
+                (*l).to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" AND ")
+}
+
 /// 辞書パックの META の JSON を作る。
 ///
 /// `sources` は (出典の ID, 出典, 取得したファイルのある場所) の組。
@@ -80,6 +104,8 @@ pub fn meta_json(
         "name": name,
         "domain": domain,
         "description": description,
+        // パック全体のライセンス(出典のライセンスの `AND`)。一覧を出すときに使う
+        "license": combined_license(sources.iter().map(|(_, source, _)| source.license.as_str())),
         "sources": list,
     });
     Ok(meta.to_string())
@@ -88,6 +114,48 @@ pub fn meta_json(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn licenses_are_combined_with_and_without_duplicates() {
+        assert_eq!(combined_license(["MIT"]), "MIT");
+        assert_eq!(
+            combined_license(["CC-BY-SA-4.0", "MIT", "CC-BY-SA-4.0"]),
+            "CC-BY-SA-4.0 AND MIT"
+        );
+        assert_eq!(
+            combined_license(["Apache-2.0 OR MIT", "BSD-3-Clause"]),
+            "(Apache-2.0 OR MIT) AND BSD-3-Clause"
+        );
+        assert_eq!(combined_license([]), "");
+    }
+
+    #[test]
+    fn every_license_in_sources_toml_is_a_valid_spdx_expression() {
+        // SPDX にないものは `LicenseRef-` で書く決まり。ライセンスの書き間違いを、ここで止める
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sources.toml");
+        let file = SourcesFile::load(&path).unwrap();
+        for (id, source) in &file.sources {
+            let parsed = spdx::Expression::parse(&source.license);
+            assert!(
+                parsed.is_ok(),
+                "[sources.{id}] のライセンス「{}」が SPDX の式として読めません: {:?}",
+                source.license,
+                parsed.err()
+            );
+            assert!(
+                !source.attribution.trim().is_empty(),
+                "[sources.{id}] に attribution がありません"
+            );
+            assert!(
+                source.homepage.starts_with("https://"),
+                "[sources.{id}] の homepage が https:// で始まっていません"
+            );
+            assert!(
+                !source.revision.trim().is_empty(),
+                "[sources.{id}] に revision がありません"
+            );
+        }
+    }
 
     #[test]
     fn repository_sources_toml_is_valid() {
