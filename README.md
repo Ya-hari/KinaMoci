@@ -121,6 +121,8 @@ Wikipedia の文章は CC BY-SA 4.0 なので、作ったもの(`work/corpus/`)�
 - **KinaMoci のコードを組み込んだ(リンクした)アプリやシステムを配る**ときも、そのアプリやシステム全体が、GPL-3.0 以降の対象になり、ソースの公開が必要です
 - **辞書やデータのパック**(辞書パック・n-gram など)には、コードのライセンスは及びません。それぞれの元データのライセンスに従います(下の表)
 
+設定画面は、GUI ライブラリの Slint を GPLv3 版の条件で使うので、設定画面も GPL-3.0-or-later です(Slint のロイヤリティフリー版の、AboutSlint を表示する義務は、ありません)。
+
 リポジトリに入れている自作のテストデータ(`data/eval/sample.tsv`、`data/romaji/`、`data/testdict/` など)も、コードと同じ GPL-3.0-or-later です。ただし、`data/eval/sudachi-sample.tsv`(SudachiDict の語)と、その語を含む `data/eval/baseline/` の評価結果は、元データである SudachiDict(Apache-2.0)のライセンスに従います([data/eval/README.md](data/eval/README.md))。
 
 辞書データには、それぞれの出典のライセンスが適用されます。出典とライセンスは [sources.toml](sources.toml) にまとめてあり、辞書ファイルの META にも同梱が必要な文書ごと入ります。一覧を出力するコマンドは、辞書パックのオンオフと一緒に作ります。
