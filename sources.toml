@@ -57,3 +57,20 @@ notices = []
 # - ここから作るもの(区切り直したコーパス・n-gram・評価セット)は CC BY-SA として扱う。
 #   base とは別のパックにしてライセンスを分け、コーパスと評価セットはリポジトリに入れない
 # - 文を取り出すツールとスクリプト自体は、コードのライセンス(GPL-3.0-or-later)
+
+[sources.zipcode]
+name = "日本郵便 郵便番号データ(KEN_ALL、UTF-8 版)"
+homepage = "https://www.post.japanpost.jp/service/search/zipcode/download/"
+revision = "2026-11-30"  # 取得した日。データは毎月更新される。取得したファイルの sha256 は scripts/fetch/zipcode.sha256
+license = "LicenseRef-JapanPost-ZipCode-NoCopyrightClaim"
+attribution = """
+日本郵便株式会社 郵便番号データ(https://www.post.japanpost.jp/zipcode/)
+日本郵便株式会社は、郵便番号データに限っては著作権を主張せず、自由な配布を認めている。"""
+notices = ["NOTICE.txt"]
+# ライセンスの確認メモ(2026-11-30)
+# - 郵便番号データのダウンロードの説明(readme)の「使用・再配布・移植・改良について」に、
+#   「郵便番号データに限っては日本郵便株式会社は著作権を主張しません。自由に配布していただいて結構です。」とある
+# - 標準のライセンス(SPDX)ではないので LicenseRef-JapanPost-ZipCode-NoCopyrightClaim と書く。
+#   同梱する文書(NOTICE.txt)は、取得するときに、readme からこの文を取り出して作る(scripts/fetch/zipcode.sh)
+# - 取り込むのは、住所の読みと表記(都道府県・市区町村・町域)。事業所の個別番号のデータ(jigyosyo)は使わない
+
