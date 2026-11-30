@@ -5,10 +5,13 @@
 //! kinamoci-eval data/eval work/eval-private --failures   # 自分のテストセットも。1位が違った問題も出す
 //! kinamoci-eval --save work/eval-result.json             # 結果を JSON に書く
 //! kinamoci-eval --compare data/eval/baseline/mozc.json   # 基準と比べる
+//! kinamoci-eval data/eval work/eval-private --coverage   # 語彙の穴(辞書だけで作れる問題・穴がある問題)を測る
+//! kinamoci-eval --oov work/corpus/wiki/aligned/oov-*.tsv  # コーパス全体の、辞書にない語を種類と字種で数える
 //! ```
 //!
 //! テストセットの形式と指標は data/eval/README.md にある。
 
+mod coverage;
 mod metrics;
 mod testset;
 
@@ -87,6 +90,36 @@ struct Cli {
     /// 並べ替える候補の数
     #[arg(long, default_value_t = 50)]
     lm_candidates: usize,
+
+    /// 語彙の穴を測る。正解を辞書の語だけで作れるかを調べて、足りない語の種類を数える(辞書パックを作る前の調査用)
+    #[arg(long)]
+    coverage: bool,
+
+    /// `--coverage` で、よく出る穴を何件出すか(0 なら出さない)。自分のテストセットの文字が入るので、PR には貼らないこと
+    #[arg(long, default_value_t = 30)]
+    coverage_top: usize,
+
+    /// コーパスの全体について、語彙の穴を測る。`kinamoci-corpus realign --oov` が書いた一覧(`oov-NN.tsv`)を渡す。
+    /// 渡すと、テストセットの評価はしない。評価セットには、すべての語が辞書の語の文を選ぶなどの偏りがあるので、
+    /// 辞書パックを選ぶときは、こちらの数字を使う
+    #[arg(long, num_args = 1..)]
+    oov: Vec<PathBuf>,
+
+    /// `--oov` の、コーパス全体の語の数(`realign` のログの「語」の合計)。渡すと、穴の割合を出す
+    #[arg(long)]
+    oov_total_tokens: Option<u64>,
+
+    /// `--oov` で、種類ごとに出す、よく出る語の数
+    #[arg(long, default_value_t = 5)]
+    oov_examples: usize,
+
+    /// `--oov` の結果の件数だけ(語は入らない)を JSON に書く
+    #[arg(long)]
+    oov_save: Option<PathBuf>,
+
+    /// `--coverage` の件数だけ(文字は入らない)を JSON に書く。パックの前後の比べ方に使う
+    #[arg(long)]
+    coverage_save: Option<PathBuf>,
 }
 
 impl Cli {
@@ -172,6 +205,9 @@ impl DataInfo {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
+    if !cli.oov.is_empty() {
+        return run_oov(&cli);
+    }
 
     let mut cases = Vec::new();
     let files = testset::collect_files(&cli.inputs)?;
@@ -270,6 +306,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         print_failures(&results);
     }
 
+    if cli.coverage {
+        run_coverage(&cli, &cases, &results)?;
+    }
+
     let report = Report {
         format: "kinamoci-eval".to_string(),
         version: 0,
@@ -305,6 +345,105 @@ fn main() -> Result<(), Box<dyn Error>> {
         // 最後に改行を付けて書く(Git で差分を見やすくするため)
         std::fs::write(path, serde_json::to_string_pretty(&report)? + "\n")?;
         println!("\n結果を {} に書きました", path.display());
+    }
+    Ok(())
+}
+
+/// コーパス全体の、辞書にない語を測って、表を出す。
+fn run_oov(cli: &Cli) -> Result<(), Box<dyn Error>> {
+    let mut dictionaries = Vec::new();
+    for path in &cli.dictionaries {
+        dictionaries.push(
+            Dictionary::open(path).map_err(|e| format!("{} を開けません: {e}", path.display()))?,
+        );
+    }
+    let mut words = Vec::new();
+    for path in &cli.oov {
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| format!("{} を読めません: {e}", path.display()))?;
+        let (mut list, bad) = coverage::parse_oov(&text);
+        if bad > 0 {
+            eprintln!(
+                "{}: 形の合わない行を {bad} 行、読み飛ばしました",
+                path.display()
+            );
+        }
+        words.append(&mut list);
+    }
+    println!(
+        "{} 個のファイル、{} 行を読みました",
+        cli.oov.len(),
+        words.len()
+    );
+    let index = coverage::Index::new(&dictionaries);
+    let report = coverage::analyze_oov(&index, words, cli.oov_examples);
+    print!("{}", coverage::render_oov(&report, cli.oov_total_tokens));
+    if let Some(path) = &cli.oov_save {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(path, serde_json::to_string_pretty(&report)? + "\n")?;
+        println!("\n件数を {} に書きました", path.display());
+    }
+    Ok(())
+}
+
+/// 語彙の穴を測って、表を出す。
+fn run_coverage(
+    cli: &Cli,
+    cases: &[testset::Case],
+    results: &[CaseResult],
+) -> Result<(), Box<dyn Error>> {
+    // 変換器は辞書を持っていってしまうので、測定用に開き直す(mmap なので軽い)
+    let mut dictionaries = Vec::new();
+    for path in &cli.dictionaries {
+        dictionaries.push(
+            Dictionary::open(path).map_err(|e| format!("{} を開けません: {e}", path.display()))?,
+        );
+    }
+    let index = coverage::Index::new(&dictionaries);
+    let mut summary = coverage::Summary::default();
+    for (case, result) in cases.iter().zip(results) {
+        // 正解が複数あるときは、いちばん穴の少ない(辞書で作れる)ものを使う
+        let analysis = case
+            .expected
+            .iter()
+            .map(|expected| coverage::analyze(&index, &case.reading, expected))
+            .min_by_key(|a| (a.kind, a.gaps.len()))
+            .unwrap_or(coverage::Analysis {
+                kind: coverage::Kind::Hole,
+                gaps: Vec::new(),
+                kana: Vec::new(),
+            });
+        let file = Path::new(&case.file)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| case.file.clone());
+        coverage::add(
+            &mut summary,
+            &index,
+            &file,
+            &analysis,
+            result.rank == Some(1),
+        );
+    }
+    println!();
+    print!("{}", coverage::render(&summary, cli.coverage_top));
+    if let Some(path) = &cli.coverage_save {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(
+            path,
+            serde_json::to_string_pretty(&summary)?
+                + "
+",
+        )?;
+        println!(
+            "
+穴の件数を {} に書きました",
+            path.display()
+        );
     }
     Ok(())
 }
