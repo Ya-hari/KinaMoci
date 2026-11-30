@@ -112,12 +112,20 @@ Wikipedia の文章は CC BY-SA 4.0 なので、作ったもの(`work/corpus/`)�
 
 ## ライセンス
 
-コードは [Mozilla Public License 2.0(MPL-2.0)](LICENSE) です。著作権は ya-hari にあります。
+コードは **GPL-3.0-or-later**(GNU General Public License のバージョン 3、または、それ以降のバージョン)です。全文は [LICENSE](LICENSE) にあります。著作権は ya-hari にあります。
 
-リポジトリに入れている自作のテストデータ(data/eval/sample.tsv、data/romaji/、data/testdict/ など)も、コードと同じ MPL-2.0 です。ただし、data/eval/sudachi-sample.tsv(SudachiDict の語)と、その語を含む data/eval/baseline/ の評価結果は、元データである SudachiDict(Apache-2.0)のライセンスに従います([data/eval/README.md](data/eval/README.md))。
+ざっくりした意味です(正確な条件は、LICENSE の文面で決まります)。
 
-辞書やデータのパック(辞書パック・n-gram など)には、コードのライセンス(MPL-2.0)は及びません。それぞれの元データのライセンスが適用されます。出典とライセンスは [sources.toml](sources.toml) にまとめてあり、辞書ファイルの META にも同梱が必要な文書ごと入ります。一覧を出力するコマンドは、辞書パックのオンオフと一緒に作ります。
+- **自分で使うだけ**なら、改造しても、公開する義務はありません
+- **KinaMoci を、そのまま、または改造して配る**ときは、そのソースを、GPL-3.0 以降の条件で、受け取った人に渡してください
+- **KinaMoci のコードを組み込んだ(リンクした)アプリやシステムを配る**ときも、そのアプリやシステム全体が、GPL-3.0 以降の対象になり、ソースの公開が必要です
+- **辞書やデータのパック**(辞書パック・n-gram など)には、コードのライセンスは及びません。それぞれの元データのライセンスに従います(下の表)
 
+設定画面は、GUI ライブラリの Slint を GPLv3 版の条件で使うので、設定画面も GPL-3.0-or-later です(Slint のロイヤリティフリー版の、AboutSlint を表示する義務は、ありません)。
+
+リポジトリに入れている自作のテストデータ(`data/eval/sample.tsv`、`data/romaji/`、`data/testdict/` など)も、コードと同じ GPL-3.0-or-later です。ただし、`data/eval/sudachi-sample.tsv`(SudachiDict の語)と、その語を含む `data/eval/baseline/` の評価結果は、元データである SudachiDict(Apache-2.0)のライセンスに従います([data/eval/README.md](data/eval/README.md))。
+
+辞書データには、それぞれの出典のライセンスが適用されます。出典とライセンスは [sources.toml](sources.toml) にまとめてあり、辞書ファイルの META にも同梱が必要な文書ごと入ります。一覧を出力するコマンドは、辞書パックのオンオフと一緒に作ります。
 | 出典 | ライセンス | 備考 |
 |---|---|---|
 | Mozc の辞書(`src/data/dictionary_oss`) | BSD-3-Clause、NAIST-2003(IPAdic)、沖縄辞書(パブリックドメイン) | 配布するときは、Mozc の LICENSE と dictionary_oss/README.txt の文面を同梱する |
