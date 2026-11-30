@@ -107,7 +107,7 @@ Wikipedia の文章は CC BY-SA 4.0 なので、作ったもの(`work/corpus/`)�
 | 5 | N-best、対話型 CLI |
 | 6 | 評価ツールと最初のテストセット |
 | 7 | SudachiDict の取り込み |
-| 8 | 辞書パックのオンオフ、ライセンス一覧 |
+| 8 | 辞書パックのオンオフ、ライセンス一覧(一覧は `kinamoci-dictool licenses`、オンオフは別の PR) |
 | 9 | `Session` と差分でのラティス更新 |
 
 ## ライセンス
@@ -125,7 +125,7 @@ Wikipedia の文章は CC BY-SA 4.0 なので、作ったもの(`work/corpus/`)�
 
 リポジトリに入れている自作のテストデータ(`data/eval/sample.tsv`、`data/romaji/`、`data/testdict/` など)も、コードと同じ GPL-3.0-or-later です。ただし、`data/eval/sudachi-sample.tsv`(SudachiDict の語)と、その語を含む `data/eval/baseline/` の評価結果は、元データである SudachiDict(Apache-2.0)のライセンスに従います([data/eval/README.md](data/eval/README.md))。
 
-辞書データには、それぞれの出典のライセンスが適用されます。出典とライセンスは [sources.toml](sources.toml) にまとめてあり、辞書ファイルの META にも同梱が必要な文書ごと入ります。一覧を出力するコマンドは、辞書パックのオンオフと一緒に作ります。
+辞書データには、それぞれの出典のライセンスが適用されます。出典とライセンスは [sources.toml](sources.toml) にまとめてあり、辞書ファイルの META にも同梱が必要な文書ごと入ります。パックごとのライセンスの一覧は、`kinamoci-dictool licenses <ファイル>` で出せます(使い方は [docs/packs.md](docs/packs.md))。
 | 出典 | ライセンス | 備考 |
 |---|---|---|
 | Mozc の辞書(`src/data/dictionary_oss`) | BSD-3-Clause、NAIST-2003(IPAdic)、沖縄辞書(パブリックドメイン) | 配布するときは、Mozc の LICENSE と dictionary_oss/README.txt の文面を同梱する |
