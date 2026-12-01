@@ -104,6 +104,20 @@ enum Command {
         #[arg(long, default_value_t = eval_set::Options::default().count)]
         count: usize,
     },
+    /// 辞書にない語を含む文から、辞書に偏らない評価セットを作る(wiki-open-dev.tsv と wiki-open-test.tsv)
+    MakeEvalOpen {
+        /// realign の出力(gzip)
+        inputs: Vec<PathBuf>,
+        /// 出力するディレクトリ(work/ の下に置くこと)
+        #[arg(long)]
+        out_dir: PathBuf,
+        /// dev と test の、それぞれの文の数(カタカナ・漢字(表記が足りない)・漢字(語が足りない)を 2:2:1 で選ぶ)
+        #[arg(long, default_value_t = 1000)]
+        count: usize,
+        /// 辞書(.kmdic)。`realign` に使ったものと同じにする。何度でも指定できる
+        #[arg(long = "dict", default_values = ["build/base-mozc.kmdic", "build/sudachi.kmdic"])]
+        dictionaries: Vec<PathBuf>,
+    },
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -227,6 +241,35 @@ fn main() -> Result<(), Box<dyn Error>> {
                 "使える文 dev {dev}・test {test} から、それぞれ最大 {count} 文を選び、{} に書きました",
                 out_dir.display()
             );
+        }
+        Command::MakeEvalOpen {
+            inputs,
+            out_dir,
+            count,
+            dictionaries,
+        } => {
+            let mut dicts = Vec::new();
+            for path in &dictionaries {
+                dicts.push(
+                    kinamoci_dict::Dictionary::open(path)
+                        .map_err(|e| format!("{} を開けません: {e}", path.display()))?,
+                );
+            }
+            let options = eval_set::Options {
+                count,
+                ..eval_set::Options::default()
+            };
+            let report = eval_set::make_eval_open(&inputs, &dicts, &out_dir, options)?;
+            let names = ["カタカナ", "漢字(表記が足りない)", "漢字(語が足りない)"];
+            for (split, label) in ["dev", "test"].iter().enumerate() {
+                for (i, name) in names.iter().enumerate() {
+                    println!(
+                        "{label:<4} {name:<20} 使える文 {:>8}、選んだ文 {:>5}",
+                        report.eligible[split][i], report.selected[split][i]
+                    );
+                }
+            }
+            println!("{} に書きました", out_dir.display());
         }
     }
     Ok(())
