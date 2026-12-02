@@ -37,6 +37,8 @@ pub enum Key {
     End,
     PageUp,
     PageDown,
+    /// 上のどれでもない、文字の出ないキー(ファンクションキーなど)
+    Other,
 }
 
 /// 修飾キー(どれも、省略すると `false`)。
@@ -362,6 +364,7 @@ mod tests {
             Key::End,
             Key::PageUp,
             Key::PageDown,
+            Key::Other,
         ] {
             let back: Key = serde_json::from_value(serde_json::to_value(key).unwrap()).unwrap();
             assert_eq!(back, key);

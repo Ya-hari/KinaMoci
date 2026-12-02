@@ -114,6 +114,7 @@ Windows の仮想キーコードには、依存しない形で送る(DLL が、`
 { "kind": "space" }  { "kind": "enter" }  { "kind": "backspace" }  { "kind": "delete" }  { "kind": "escape" }  { "kind": "tab" }
 { "kind": "left" }  { "kind": "right" }  { "kind": "up" }  { "kind": "down" }
 { "kind": "home" }  { "kind": "end" }  { "kind": "page_up" }  { "kind": "page_down" }
+{ "kind": "other" }                   // 上のどれでもない、文字の出ないキー(F1 など)。入力中なら、読みのまま確定して、そのキーは捨てる
 ```
 
 - `modifiers` は、`ctrl`・`alt`・`shift`(どれも、省略すると `false`)。`char` に Shift は反映済みなので、`shift` が意味を持つのは、Shift+Space(前の候補)などだけ

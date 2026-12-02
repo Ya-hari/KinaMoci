@@ -35,6 +35,8 @@ pub enum Key {
     End,
     PageUp,
     PageDown,
+    /// 上のどれでもない、文字の出ないキー(ファンクションキーなど)。入力中なら、読みのまま確定して捨てる
+    Other,
 }
 
 /// 修飾キー。`Char` の Shift は、文字に反映済みなので、`shift` が意味を持つのは、Shift+Space などだけ。

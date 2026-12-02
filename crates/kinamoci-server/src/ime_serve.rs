@@ -51,6 +51,7 @@ fn to_core_key(key: ime::Key) -> session::Key {
         W::End => C::End,
         W::PageUp => C::PageUp,
         W::PageDown => C::PageDown,
+        W::Other => C::Other,
     }
 }
 
