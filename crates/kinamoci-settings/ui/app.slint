@@ -1,0 +1,121 @@
+import { Theme } from "theme.slint";
+import { Ui } from "state.slint";
+import { NavItem } from "components/nav-item.slint";
+import { Button } from "components/button.slint";
+import { SearchField } from "components/search-field.slint";
+import { StatusBar } from "components/status-bar.slint";
+import { CandidatePreview } from "preview/candidate-preview.slint";
+import { HomePage } from "pages/home-page.slint";
+import { AppearancePage } from "pages/appearance-page.slint";
+import { InputPage } from "pages/input-page.slint";
+import { ConversionPage } from "pages/conversion-page.slint";
+import { DictionariesPage } from "pages/dictionaries-page.slint";
+import { LearningPage } from "pages/learning-page.slint";
+import { ShortcutsPage } from "pages/shortcuts-page.slint";
+import { AboutPage } from "pages/about-page.slint";
+
+// Rust 側(src/ui_bridge.rs)が、設定や状態を読み書きするために使う
+export { Ui }
+
+// 全体の組み立てだけ。サイドバーとメインが一体で、右にプレビュー、下にステータスバー。
+export component App inherits Window {
+    title: "KinaMoci の設定";
+    preferred-width: 1152px;
+    preferred-height: 712px;
+    min-width: 900px;
+    min-height: 600px;
+    background: Theme.sidebar;
+    default-font-family: "Yu Gothic UI";
+
+    property <[string]> pages: ["ホーム", "見た目", "入力", "変換", "辞書パック", "学習", "ショートカット", "KinaMoci について"];
+
+    HorizontalLayout {
+        // サイドバー
+        VerticalLayout {
+            width: 210px;
+            padding: 8px;
+            padding-top: 0px;
+            spacing: 1px;
+            Rectangle {
+                height: 48px;
+                Text {
+                    x: 12px;
+                    height: parent.height;
+                    vertical-alignment: center;
+                    text: "KinaMoci";
+                    font-size: 13px;
+                    font-weight: 600;
+                    color: Theme.text;
+                }
+            }
+            for name[i] in root.pages: NavItem {
+                label: name;
+                selected: Ui.page == i;
+                clicked => { Ui.page = i; }
+            }
+            Rectangle { }
+        }
+
+        // メイン
+        VerticalLayout {
+            padding-top: 8px;
+            Rectangle {
+                background: Theme.main;
+                border-top-left-radius: Theme.radius-large;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                VerticalLayout {
+                    // 上の行: ページ名・検索・初期値に戻す
+                    HorizontalLayout {
+                        padding-left: 28px;
+                        padding-right: 20px;
+                        padding-top: 20px;
+                        padding-bottom: 4px;
+                        spacing: 10px;
+                        Text {
+                            height: 30px;
+                            vertical-alignment: center;
+                            text: root.pages[Ui.page];
+                            font-size: 20px;
+                            font-weight: 600;
+                            color: Theme.text;
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        SearchField { }
+                        if Ui.page == 1: Button { text: "初期値に戻す"; clicked => { Ui.reset-appearance(); } }
+                    }
+
+                    // 真ん中: ページとプレビュー
+                    HorizontalLayout {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            padding-left: 28px;
+                            padding-right: 28px;
+                            padding-top: 4px;
+                            if Ui.page == 0: HomePage { }
+                            if Ui.page == 1: AppearancePage { }
+                            if Ui.page == 2: InputPage { }
+                            if Ui.page == 3: ConversionPage { }
+                            if Ui.page == 4: DictionariesPage { }
+                            if Ui.page == 5: LearningPage { }
+                            if Ui.page == 6: ShortcutsPage { }
+                            if Ui.page == 7: AboutPage { }
+                        }
+                        // プレビューは、見た目ページだけ(右に固定)
+                        if Ui.page == 1: VerticalLayout {
+                            width: 320px;
+                            padding-top: 14px;
+                            padding-right: 20px;
+                            padding-bottom: 12px;
+                            CandidatePreview { }
+                        }
+                    }
+
+                    StatusBar { }
+                }
+            }
+        }
+    }
+}

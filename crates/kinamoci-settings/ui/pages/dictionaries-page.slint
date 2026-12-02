@@ -1,0 +1,32 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { GroupHeader } from "../components/group-header.slint";
+import { SettingRow } from "../components/setting-row.slint";
+import { Notice } from "../components/notice.slint";
+import { Switch } from "../components/switch.slint";
+import { Button } from "../components/button.slint";
+
+// 辞書パック。読み込み中の辞書は、サーバーから見える(読み取りだけ)。オン・オフや並べ替えは、まだ使えない。
+export component DictionariesPage inherits VerticalLayout {
+    alignment: start;
+    spacing: 4px;
+
+    Notice { text: "辞書のオン・オフと優先順位は、まだ使えません。読み込み中の辞書は、サーバーから取得して表示します。"; }
+
+    GroupHeader { text: "読み込み中の辞書パック"; }
+    if Ui.dictionaries.length == 0: SettingRow {
+        label: Ui.engine-kind == 0 ? "サーバーが停止中のため、取得できません" : "読み込み中の辞書はありません";
+    }
+    for d in Ui.dictionaries: SettingRow {
+        label: d.name;
+        sub: "id: " + d.id;
+        Switch { enabled: false; checked: true; }
+    }
+
+    GroupHeader { text: "ユーザー辞書"; }
+    SettingRow {
+        label: "単語を登録する";
+        sub: "読みと表記を足して、自分の言葉を変換できるようにする";
+        Button { enabled: false; text: "追加…"; }
+    }
+}

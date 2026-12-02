@@ -1,0 +1,20 @@
+[package]
+name = "kinamoci-settings"
+description = "KinaMoci の設定画面(Slint)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kinamoci-ipc.workspace = true
+# KinaMoci は GPL-3.0-or-later なので、Slint は GPLv3 版として使う。
+# 最新の 1.x を使う(Rust 1.95 以上が要る。ワークスペースの MSRV が 1.95)。
+slint = "1"
+
+[build-dependencies]
+slint-build = "1"
+
+[lints]
+workspace = true

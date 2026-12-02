@@ -1,0 +1,36 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+import { GroupHeader } from "../components/group-header.slint";
+import { SettingRow } from "../components/setting-row.slint";
+import { InfoRow } from "../components/info-row.slint";
+import { Button } from "../components/button.slint";
+
+// ホーム。サーバーの状態(GetStatus)を見せる。
+export component HomePage inherits VerticalLayout {
+    alignment: start;
+
+    GroupHeader { text: "エンジン"; }
+    InfoRow { label: "状態"; value: Ui.engine-text; }
+    if Ui.engine-kind != 0: InfoRow { label: "サーバーの版"; value: Ui.server-version; }
+    if Ui.engine-kind != 0: InfoRow { label: "稼働時間"; value: Ui.uptime; }
+    InfoRow { label: "設定ファイル"; value: Ui.settings-path; }
+    SettingRow {
+        label: "エンジンを再起動";
+        sub: "止めたあと、次のキー入力で起動し直す";
+        Button { text: "再起動"; enabled: Ui.engine-kind != 0; clicked => { Ui.restart-engine(); } }
+    }
+
+    GroupHeader { text: "辞書パック"; }
+    if Ui.dictionaries.length == 0: InfoRow {
+        label: "読み込み中の辞書";
+        value: Ui.engine-kind == 0 ? "サーバーが停止中のため、取得できません" : "ありません";
+        value-color: Theme.text-sub;
+    }
+    for d in Ui.dictionaries: InfoRow { label: d.id; value: d.name; }
+
+    GroupHeader { text: "学習"; }
+    InfoRow { label: "学習した語"; value: Ui.learned-words; }
+
+    if Ui.warnings.length > 0: GroupHeader { text: "設定ファイルの警告"; }
+    for w in Ui.warnings: InfoRow { label: ""; value: w; value-color: Theme.caution; }
+}

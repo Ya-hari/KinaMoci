@@ -1,0 +1,30 @@
+import { Theme } from "../theme.slint";
+import { Ui } from "../state.slint";
+
+// 下の細いステータスバー。エンジンの状態・辞書・保存の結果・版。
+export component StatusBar inherits HorizontalLayout {
+    height: 30px;
+    padding-left: 28px;
+    padding-right: 28px;
+    spacing: 14px;
+
+    property <color> dot: Ui.engine-kind == 3 ? Theme.ok
+        : (Ui.engine-kind == 1 || Ui.engine-kind == 2 ? Theme.caution
+        : (Ui.engine-kind == 4 ? Theme.bad : Theme.idle));
+
+    VerticalLayout {
+        alignment: center;
+        Rectangle { width: 6px; height: 6px; border-radius: 3px; background: root.dot; }
+    }
+    Text { vertical-alignment: center; text: Ui.engine-text; font-size: 12px; color: Theme.text-sub; }
+    if Ui.dictionary-summary != "": Text { vertical-alignment: center; text: "·"; font-size: 12px; color: Theme.text-sub; }
+    if Ui.dictionary-summary != "": Text { vertical-alignment: center; text: "辞書: " + Ui.dictionary-summary; font-size: 12px; color: Theme.text-sub; }
+    Rectangle { horizontal-stretch: 1; }
+    Text {
+        vertical-alignment: center;
+        text: Ui.save-note;
+        font-size: 12px;
+        color: Ui.save-failed ? Theme.bad : Theme.text-sub;
+    }
+    Text { vertical-alignment: center; text: "v" + Ui.app-version; font-size: 12px; color: Theme.text-sub; }
+}

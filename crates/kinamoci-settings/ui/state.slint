@@ -1,0 +1,52 @@
+// 画面の値と、画面から Rust への知らせ。Rust 側(src/ui_bridge.rs)が、読み書きする。
+
+export struct DictionaryRow {
+    name: string,
+    id: string,
+}
+
+export global Ui {
+    // ---- ページ ----
+    in-out property <int> page: 1;
+
+    // ---- 見た目(settings.json に保存する。docs/settings.md) ----
+    in-out property <int> theme: 0;                // 0: ライト、1: ダーク、2: OS に合わせる
+    in-out property <int> accent-index: 0;         // accents の何番目か(-1: ほかの色)
+    in-out property <[color]> accents;             // Rust が設定する(src/model.rs の ACCENTS)
+    in-out property <color> custom-accent: #8A3B3B; // accent-index が -1 のときの色(設定ファイルに、手で書かれた色)
+    in-out property <bool> smooth: true;
+    in-out property <int> corner-radius: 8;        // 0〜16
+    in-out property <int> font-size: 17;           // 12〜22
+    in-out property <int> page-size: 9;            // 5 か 9
+    in-out property <bool> glass: true;
+    in-out property <bool> reading: false;
+
+    // ---- サーバーの状態(GetStatus。Rust が 2 秒ごとに更新する) ----
+    // 0: 停止中、1: エンジン未接続、2: 読み込み中、3: 動作中、4: 失敗、5: 不明
+    in-out property <int> engine-kind: 0;
+    in-out property <string> engine-text: "停止中";
+    in-out property <string> server-version: "";
+    in-out property <string> uptime: "";
+    in-out property <[DictionaryRow]> dictionaries;
+    // ステータスバー用に、辞書の名前を「, 」でつないだもの(なければ空)
+    in-out property <string> dictionary-summary: "";
+    in-out property <string> learned-words: "—";
+    in-out property <string> settings-path: "";
+    in-out property <[string]> warnings;
+    // 保存の結果(ステータスバーの右に出す)
+    in-out property <string> save-note: "";
+    in-out property <bool> save-failed: false;
+
+    // ---- アプリ自身 ----
+    in-out property <string> app-version: "";
+    in-out property <string> license: "";
+    in-out property <string> settings-dir: "";
+    in-out property <string> log-dir: "";
+
+    // 見た目の値が変わった(Rust が、設定ファイルに書いて、ReloadSettings を送る)
+    callback appearance-changed();
+    // 見た目を初期値に戻す
+    callback reset-appearance();
+    // エンジンを再起動(Shutdown)
+    callback restart-engine();
+}

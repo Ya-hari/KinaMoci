@@ -1,0 +1,18 @@
+import { Theme } from "../theme.slint";
+
+// 設定の検索欄。検索は、まだ使えない(無効表示)。
+export component SearchField inherits Rectangle {
+    width: 240px;
+    height: 30px;
+    border-radius: Theme.radius-medium;
+    background: Theme.field;
+    opacity: 0.6;
+    Text {
+        x: 10px;
+        height: parent.height;
+        vertical-alignment: center;
+        text: "設定を検索(準備中)";
+        font-size: 13px;
+        color: Theme.text-hint;
+    }
+}

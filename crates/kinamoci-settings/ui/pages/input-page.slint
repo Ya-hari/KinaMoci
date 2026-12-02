@@ -1,0 +1,44 @@
+import { Ui } from "../state.slint";
+import { GroupHeader } from "../components/group-header.slint";
+import { SettingRow } from "../components/setting-row.slint";
+import { Notice } from "../components/notice.slint";
+import { Switch } from "../components/switch.slint";
+import { Segmented } from "../components/segmented.slint";
+
+// 入力。対応する機能ができるまで、無効表示(settings.json にも書かない)。
+export component InputPage inherits VerticalLayout {
+    alignment: start;
+    spacing: 4px;
+
+    Notice { }
+
+    GroupHeader { text: "入力モード"; }
+    SettingRow {
+        label: "起動時の入力モード";
+        Segmented { enabled: false; options: ["ひらがな", "英数"]; current: 0; }
+    }
+    SettingRow {
+        label: "入力方式";
+        sub: "「ka」で「か」、「kya」で「きゃ」のように入力する";
+        Segmented { enabled: false; options: ["ローマ字", "かな入力"]; current: 0; }
+    }
+
+    GroupHeader { text: "文字の扱い"; }
+    SettingRow {
+        label: "スペース";
+        Segmented { enabled: false; options: ["全角", "半角"]; current: 0; }
+    }
+    SettingRow {
+        label: "句読点";
+        Segmented { enabled: false; options: ["、。", "，．", "、．", "，。"]; current: 0; }
+    }
+    SettingRow {
+        label: "括弧と記号";
+        Segmented { enabled: false; options: ["全角", "半角"]; current: 0; }
+    }
+    SettingRow {
+        label: "「n」を単独で入れたとき「ん」にする";
+        sub: "「nn」と打たなくても、次の文字で「ん」になる";
+        Switch { enabled: false; checked: true; }
+    }
+}

@@ -1,0 +1,27 @@
+import { Ui } from "../state.slint";
+import { GroupHeader } from "../components/group-header.slint";
+import { SettingRow } from "../components/setting-row.slint";
+import { Notice } from "../components/notice.slint";
+import { KeyChip } from "../components/key-chip.slint";
+import { Button } from "../components/button.slint";
+
+// ショートカット。割り当ての変更は、まだ使えない(無効表示)。
+export component ShortcutsPage inherits VerticalLayout {
+    alignment: start;
+    spacing: 4px;
+
+    Notice { text: "この機能はまだ使えません。キーの割り当ては、一般的な IME にならった案で、実際の割り当ては、機能ができたときに決めます。"; }
+
+    GroupHeader { text: "入力"; }
+    SettingRow { label: "日本語入力のオン・オフ"; HorizontalLayout { spacing: 4px; KeyChip { text: "半角/全角"; } } }
+    SettingRow { label: "変換・次の候補"; HorizontalLayout { spacing: 4px; KeyChip { text: "Space"; } } }
+    SettingRow { label: "確定"; HorizontalLayout { spacing: 4px; KeyChip { text: "Enter"; } } }
+    SettingRow { label: "取り消し"; HorizontalLayout { spacing: 4px; KeyChip { text: "Esc"; } } }
+
+    GroupHeader { text: "文字の変換"; }
+    SettingRow { label: "ひらがなにする"; HorizontalLayout { spacing: 4px; KeyChip { text: "F6"; } } }
+    SettingRow { label: "カタカナにする"; HorizontalLayout { spacing: 4px; KeyChip { text: "F7"; } } }
+    SettingRow { label: "半角カタカナにする"; HorizontalLayout { spacing: 4px; KeyChip { text: "F8"; } } }
+    SettingRow { label: "全角英数にする"; HorizontalLayout { spacing: 4px; KeyChip { text: "F9"; } } }
+    SettingRow { label: "半角英数にする"; HorizontalLayout { spacing: 4px; KeyChip { text: "F10"; } } }
+}
