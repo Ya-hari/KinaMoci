@@ -13,6 +13,8 @@ use crate::rerank::Reranked;
 
 /// 言語モデル探索で部分経路を展開する最大回数。
 pub const DEFAULT_MAX_EXPANSIONS: usize = 20_000;
+/// 1つの読み位置から先へ保持する部分経路数。
+const BEAM_WIDTH: usize = 512;
 
 /// ラティス探索の候補と、探索上限に達したかどうか。
 #[derive(Debug, Default)]
@@ -90,66 +92,86 @@ impl Converter {
         let mut hit_limit = false;
 
         'positions: for position in 0..=lattice.len() {
-            let mut current: Vec<_> = std::mem::take(&mut states[position]).into_iter().collect();
+            let mut current: Vec<_> = std::mem::take(&mut states[position])
+                .into_iter()
+                .flat_map(|(key, partials)| partials.into_iter().map(move |p| (key, p)))
+                .collect();
             current.sort_by(|a, b| {
-                let a_score = a.1.first().map_or(f64::INFINITY, |p| p.score);
-                let b_score = b.1.first().map_or(f64::INFINITY, |p| p.score);
-                a_score.total_cmp(&b_score).then_with(|| a.0.cmp(&b.0))
+                a.1.score
+                    .total_cmp(&b.1.score)
+                    .then_with(|| a.0.cmp(&b.0))
+                    .then_with(|| a.1.text.cmp(&b.1.text))
             });
-            for ((node_id, _), partials) in current {
+            current.truncate(BEAM_WIDTH);
+            for ((node_id, _), partial) in current {
                 let node = lattice.node(node_id);
-                for partial in partials {
-                    if expansions >= max_expansions {
-                        hit_limit = true;
-                        break 'positions;
-                    }
-                    expansions += 1;
+                if expansions >= max_expansions {
+                    hit_limit = true;
+                    break 'positions;
+                }
+                expansions += 1;
 
-                    if node.end == lattice.len() {
-                        let lm_log10 =
-                            partial.lm_log10 + word_log10(model, partial.u, partial.v, EOS);
-                        let conversion = collect_path(
-                            &lattice,
-                            &partial.path,
-                            partial.conversion_cost + self.eos_cost(node),
-                        );
-                        let result = Reranked {
-                            score: conversion.cost as f64 + weight * -lm_log10 * 1000.0,
-                            conversion,
-                            lm_log10,
-                        };
-                        let text = result.conversion.text();
-                        if completed
-                            .get(&text)
-                            .is_none_or(|old| result.score < old.score)
-                        {
-                            completed.insert(text, result);
-                        }
-                        continue;
+                if node.end == lattice.len() {
+                    let lm_log10 = partial.lm_log10 + word_log10(model, partial.u, partial.v, EOS);
+                    let conversion = collect_path(
+                        &lattice,
+                        &partial.path,
+                        partial.conversion_cost + self.eos_cost(node),
+                    );
+                    let result = Reranked {
+                        score: conversion.cost as f64 + weight * -lm_log10 * 1000.0,
+                        conversion,
+                        lm_log10,
+                    };
+                    let text = result.conversion.text();
+                    if completed
+                        .get(&text)
+                        .is_none_or(|old| result.score < old.score)
+                    {
+                        completed.insert(text, result);
                     }
+                    continue;
+                }
 
-                    for &next_id in lattice.starts_at(node.end) {
-                        let next = lattice.node(next_id);
-                        let word_id = node_word_id(model, &lattice, next_id);
-                        let step_log10 = word_log10(model, partial.u, partial.v, word_id);
-                        let conversion_cost = partial.conversion_cost
-                            + self.transition_cost(node, next)
-                            + next.total_cost();
-                        let lm_log10 = partial.lm_log10 + step_log10;
-                        let score = conversion_cost as f64 + weight * -lm_log10 * 1000.0;
-                        let mut path = partial.path.clone();
-                        path.push(next_id);
-                        let candidate = Partial {
-                            path,
-                            text: format!("{}{}", partial.text, next.surface),
-                            u: partial.v,
-                            v: word_id,
-                            conversion_cost,
-                            lm_log10,
-                            score,
-                        };
-                        insert_partial(&mut states[next.end], (next_id, partial.v), candidate, n);
-                    }
+                for &next_id in lattice.starts_at(node.end) {
+                    let next = lattice.node(next_id);
+                    let word_id = node_word_id(model, &lattice, next_id);
+                    let step_log10 = word_log10(model, partial.u, partial.v, word_id);
+                    let conversion_cost = partial.conversion_cost
+                        + self.transition_cost(node, next)
+                        + next.total_cost();
+                    let lm_log10 = partial.lm_log10 + step_log10;
+                    let score = conversion_cost as f64 + weight * -lm_log10 * 1000.0;
+                    let mut path = partial.path.clone();
+                    path.push(next_id);
+                    let candidate = Partial {
+                        path,
+                        text: format!("{}{}", partial.text, next.surface),
+                        u: partial.v,
+                        v: word_id,
+                        conversion_cost,
+                        lm_log10,
+                        score,
+                    };
+                    insert_partial(&mut states[next.end], (next_id, partial.v), candidate, n);
+                }
+            }
+        }
+
+        if completed.len() < n {
+            let fallback = self.nbest(reading, n.max(50));
+            let rerank = crate::rerank::Rerank {
+                model,
+                weight,
+                candidates: fallback.len(),
+            };
+            for result in rerank.apply(fallback) {
+                let text = result.conversion.text();
+                if completed
+                    .get(&text)
+                    .is_none_or(|old| result.score < old.score)
+                {
+                    completed.insert(text, result);
                 }
             }
         }
