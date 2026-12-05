@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/banner-dark.svg">
+  <img alt="KinaMoci — Rust で一から書いている日本語入力" src="assets/brand/banner-light.svg">
+</picture>
+
 # KinaMoci
 
 KinaMoci-IME(きなもち)は、Rust で一から書いている日本語入力(IME)です。変換エンジンも自作で、Mozc のフォークではありません。
