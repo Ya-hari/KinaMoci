@@ -11,6 +11,7 @@
 //! まとめて動かすときは `scripts/corpus/wiki.sh` を使う。重い処理なので、Linux の VM で動かす想定。
 //! **Wikipedia から作ったものは CC BY-SA になる。出力は `work/` に置き、リポジトリには入れない。**
 
+mod connection_count;
 mod eval_set;
 mod extract;
 mod ngram_count;
@@ -92,6 +93,18 @@ enum Command {
         /// 同時に動かす数
         #[arg(long, default_value_t = ngram_count::Options::default().threads)]
         threads: usize,
+    },
+    /// 学習用 aligned レコードから品詞間の連接表(.kmcon)を作る
+    CountConnections {
+        /// realign の出力(gzip)。held レコードは自動で除外
+        #[arg(required = true)]
+        inputs: Vec<PathBuf>,
+        /// 既存の品詞体系を持つ連接表(.kmcon)
+        #[arg(long, default_value = "build/mozc.kmcon")]
+        base_connection: PathBuf,
+        /// 出力する連接表(.kmcon)
+        #[arg(short, long)]
+        output: PathBuf,
     },
     /// 取り置いた記事の文から、評価用のテストセットを作る
     MakeEval {
@@ -226,6 +239,19 @@ fn main() -> Result<(), Box<dyn Error>> {
             println!("割引(2-gram)      {:?}", r.bigram_discounts);
             println!("割引(1-gram)      {:?}", r.unigram_discounts);
             println!("残した数(語彙・2-gram・3-gram の文脈・3-gram) {:?}", r.kept);
+        }
+        Command::CountConnections {
+            inputs,
+            base_connection,
+            output,
+        } => {
+            let base = Connection::open(&base_connection)
+                .map_err(|e| format!("{} を開けません: {e}", base_connection.display()))?;
+            let report = connection_count::count_connections(&inputs, &base, &output)?;
+            println!("学習レコード       {}", report.records);
+            println!("連接の総数         {}", report.transitions);
+            println!("連接の種類         {}", report.distinct_transitions);
+            println!("出力               {}", output.display());
         }
         Command::MakeEval {
             inputs,

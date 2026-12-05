@@ -19,6 +19,16 @@ CirrusSearch のダンプ(json.gz、約 12GB)
                       └ kinamoci-corpus make-eval … 取り置いた記事の文から、評価セット(2000 文)を作る
 ```
 
+連接コストの試作は、取り置き文を除いた `train` レコードだけから作れます。
+
+```sh
+kinamoci-corpus count-connections work/corpus/wiki/aligned/aligned-*.tsv.gz \
+  --base-connection build/mozc.kmcon \
+  -o work/corpus/wiki/connection.kmcon
+```
+
+これは `P(次の左ID | 前の右ID)` の負の自然対数をコストにした試作です。平滑化係数は 0.1、倍率は 1000、上限は 12000 です。コーパス由来の表はライセンスを分けて `work/` に置きます。実際の採用前に、既存表との比較と `kinamoci-eval` で重み・評価値の確認が必要です。
+
 ```sh
 scripts/fetch/wiki.sh                       # ダンプを work/sources/wiki に取得
 scripts/corpus/wiki.sh work/sources/wiki/jawiki-20251229-cirrussearch-content.json.gz
