@@ -72,6 +72,14 @@ struct EngineArgs {
     /// 並べ替える候補の数
     #[arg(long, default_value_t = 50)]
     lm_candidates: usize,
+
+    /// N-best の後からでなく、3-gram をラティス探索に組み込む
+    #[arg(long, requires = "lm")]
+    lm_search: bool,
+
+    /// ラティス上で展開する部分経路の上限
+    #[arg(long, default_value_t = kinamoci_core::lm_search::DEFAULT_MAX_EXPANSIONS)]
+    lm_search_max_expansions: usize,
 }
 
 /// 変換器と、(渡されたときは)言語モデル。
@@ -80,6 +88,8 @@ struct Engine {
     model: Option<NgramModel>,
     weight: f64,
     candidates: usize,
+    lm_search: bool,
+    lm_search_max_expansions: usize,
 }
 
 impl Engine {
@@ -87,6 +97,21 @@ impl Engine {
     fn candidates(&self, reading: &str, n: usize) -> Vec<Conversion> {
         match &self.model {
             Some(model) => {
+                if self.lm_search {
+                    return self
+                        .converter
+                        .nbest_lm_search(
+                            reading,
+                            n,
+                            model,
+                            self.weight,
+                            self.lm_search_max_expansions,
+                        )
+                        .candidates
+                        .into_iter()
+                        .map(|r| r.conversion)
+                        .collect();
+                }
                 let rerank = Rerank {
                     model,
                     weight: self.weight,
@@ -366,6 +391,8 @@ fn open_engine(args: &EngineArgs) -> Result<Engine, Box<dyn Error>> {
         model,
         weight: args.lm_weight,
         candidates: args.lm_candidates,
+        lm_search: args.lm_search,
+        lm_search_max_expansions: args.lm_search_max_expansions,
     })
 }
 

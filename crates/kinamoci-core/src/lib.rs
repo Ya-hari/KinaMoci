@@ -27,6 +27,7 @@
 pub mod align;
 pub mod converter;
 pub mod lattice;
+pub mod lm_search;
 pub mod nbest;
 pub mod penalty;
 pub mod rerank;

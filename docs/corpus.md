@@ -134,6 +134,9 @@ kinamoci-corpus count-ngrams work/corpus/wiki/aligned/aligned-*.tsv.gz -o work/l
 # 評価(重みはカンマで区切って複数渡せる。最後の重みだけ表の形で出るので、最後をもう一度渡すと全部が同じ形の行で出る)
 kinamoci-eval --dict build/base-mozc.kmdic --dict build/sudachi.kmdic work/corpus/wiki/eval/wiki-dev.tsv --lm work/lm/wiki.kmlm --lm-weight 0.5,1,2,5,5
 
+# 既存の N-best 並べ替えではなく、言語モデルをラティス探索に組み込む試作
+kinamoci-eval --dict build/base-mozc.kmdic --dict build/sudachi.kmdic work/corpus/wiki/eval/wiki-dev.tsv --lm work/lm/wiki.kmlm --lm-search --lm-weight 0.5,1,2
+
 # 変換(対話モードも同じ)
 kinamoci convert --lm work/lm/wiki.kmlm --dict build/base-mozc.kmdic --dict build/sudachi.kmdic kyouhaiitenkidesune
 ```

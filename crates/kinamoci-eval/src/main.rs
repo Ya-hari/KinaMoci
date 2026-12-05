@@ -91,6 +91,14 @@ struct Cli {
     #[arg(long, default_value_t = 50)]
     lm_candidates: usize,
 
+    /// N-best の後からでなく、3-gram をラティス探索に組み込む
+    #[arg(long, requires = "lm")]
+    lm_search: bool,
+
+    /// ラティス上で展開する部分経路の上限
+    #[arg(long, default_value_t = kinamoci_core::lm_search::DEFAULT_MAX_EXPANSIONS)]
+    lm_search_max_expansions: usize,
+
     /// 語彙の穴を測る。正解を辞書の語だけで作れるかを調べて、足りない語の種類を数える(辞書パックを作る前の調査用)
     #[arg(long)]
     coverage: bool,
@@ -170,6 +178,10 @@ struct LmInfo {
     path: String,
     weight: f64,
     candidates: usize,
+    #[serde(default)]
+    search: bool,
+    #[serde(default)]
+    max_expansions: usize,
 }
 
 /// 辞書か連接表の情報(META から)。
@@ -252,14 +264,19 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let (last_weight, other_weights) = weights.split_last().expect("重みが1つもありません");
     for &weight in other_weights {
-        let results = evaluate(
+        let (results, search_limit_hits) = evaluate(
             &converter,
             &cases,
             cli.nbest,
             model.as_ref(),
             weight,
             cli.lm_candidates,
+            cli.lm_search,
+            cli.lm_search_max_expansions,
         );
+        if cli.lm_search {
+            println!("探索上限に達した問題: {search_limit_hits}/{}", cases.len());
+        }
         let (summary, _) = summarize(&results);
         println!(
             "言語モデルの重み {:>5}: 1位 {}、{}位以内 {}、文字単位 {}",
@@ -273,25 +290,39 @@ fn main() -> Result<(), Box<dyn Error>> {
     let weight = *last_weight;
     if let Some(w) = weight {
         println!(
-            "言語モデル: {}(重み {w}、候補 {} 件を並べ替え)",
-            cli.lm
-                .as_ref()
-                .map(|p| p.display().to_string())
-                .unwrap_or_default(),
-            cli.lm_candidates
+            "{}",
+            if cli.lm_search {
+                format!(
+                    "言語モデル: {}(重み {w}、ラティス探索、最大 {} 展開)",
+                    cli.lm.as_ref().unwrap().display(),
+                    cli.lm_search_max_expansions
+                )
+            } else {
+                format!(
+                    "言語モデル: {}(重み {w}、候補 {} 件を並べ替え)",
+                    cli.lm.as_ref().unwrap().display(),
+                    cli.lm_candidates
+                )
+            }
         );
     }
 
     let start = std::time::Instant::now();
-    let results = evaluate(
+    let (results, search_limit_hits) = evaluate(
         &converter,
         &cases,
         cli.nbest,
         model.as_ref(),
         weight,
         cli.lm_candidates,
+        cli.lm_search,
+        cli.lm_search_max_expansions,
     );
     let elapsed = start.elapsed();
+
+    if cli.lm_search {
+        println!("探索上限に達した問題: {search_limit_hits}/{}", cases.len());
+    }
 
     let (summary, tags) = summarize(&results);
     println!();
@@ -319,6 +350,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             path: testset::display_path(path),
             weight,
             candidates: cli.lm_candidates,
+            search: cli.lm_search,
+            max_expansions: cli.lm_search_max_expansions,
         }),
         penalties: BTreeMap::from([
             ("symbol".to_string(), p.symbol),
@@ -449,6 +482,7 @@ fn run_coverage(
 }
 
 /// テストセットを変換して採点する。`model` を渡すと、N-best をそれで並べ替える。
+/// テストセットを採点する。言語モデルは N-best の並べ替えかラティス探索で使える。
 fn evaluate(
     converter: &Converter,
     cases: &[testset::Case],
@@ -456,16 +490,34 @@ fn evaluate(
     model: Option<&NgramModel>,
     weight: Option<f64>,
     candidates: usize,
-) -> Vec<CaseResult> {
+    lm_search: bool,
+    lm_search_max_expansions: usize,
+) -> (Vec<CaseResult>, usize) {
     let rerank = model.zip(weight).map(|(model, weight)| Rerank {
         model,
         weight,
         candidates,
     });
-    cases
+    let mut search_limit_hits = 0;
+    let results = cases
         .iter()
         .map(|case| {
             let texts: Vec<String> = match &rerank {
+                Some(r) if lm_search => {
+                    let search = converter.nbest_lm_search(
+                        &case.reading,
+                        nbest,
+                        r.model,
+                        r.weight,
+                        lm_search_max_expansions,
+                    );
+                    search_limit_hits += usize::from(search.hit_limit);
+                    search
+                        .candidates
+                        .iter()
+                        .map(|c| c.conversion.text())
+                        .collect()
+                }
                 Some(r) => converter
                     .nbest_reranked(&case.reading, nbest, r)
                     .iter()
@@ -479,7 +531,8 @@ fn evaluate(
             };
             CaseResult::score(case, &texts)
         })
-        .collect()
+        .collect();
+    (results, search_limit_hits)
 }
 
 fn percent(ratio: f64) -> String {
