@@ -6,6 +6,7 @@
 //! kinamoci-eval --save work/eval-result.json             # 結果を JSON に書く
 //! kinamoci-eval --compare data/eval/baseline/mozc.json   # 基準と比べる
 //! kinamoci-eval data/eval work/eval-private --coverage   # 語彙の穴(辞書だけで作れる問題・穴がある問題)を測る
+//! kinamoci-eval work/eval-private --lm work/lm/wiki.kmlm --lm-search --timing   # 入力ごとの変換時間(1 スレッド。文字は出さない)
 //! kinamoci-eval --oov work/corpus/wiki/aligned/oov-*.tsv  # コーパス全体の、辞書にない語を種類と字種で数える
 //! ```
 //!
@@ -14,6 +15,7 @@
 mod coverage;
 mod metrics;
 mod testset;
+mod timing;
 
 use std::collections::{BTreeMap, HashMap};
 use std::error::Error;
@@ -108,6 +110,19 @@ struct Cli {
     /// 各読み位置から残す部分経路数
     #[arg(long, default_value_t = kinamoci_core::lm_search::DEFAULT_BEAM_WIDTH)]
     lm_search_beam_width: usize,
+
+    /// 入力ごとの変換時間を測る(1 スレッド。暖機の 1 周を除いて `--timing-runs` 周)。正解率の表は出さない。
+    /// 読みや候補の文字は出さない(自分のテストセットでも、中身が残らないように)
+    #[arg(long)]
+    timing: bool,
+
+    /// `--timing` で測る周の数(暖機の 1 周は、このほかに行う)
+    #[arg(long, default_value_t = 5)]
+    timing_runs: usize,
+
+    /// `--timing` で、遅い順に出す件数
+    #[arg(long, default_value_t = 10)]
+    timing_slowest: usize,
 
     /// 語彙の穴を測る。正解を辞書の語だけで作れるかを調べて、足りない語の種類を数える(辞書パックを作る前の調査用)
     #[arg(long)]
@@ -244,6 +259,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         cases.extend(loaded);
     }
 
+    let load_start = std::time::Instant::now();
     let mut dictionaries = Vec::new();
     let mut data = Vec::new();
     for path in &cli.dictionaries {
@@ -263,12 +279,26 @@ fn main() -> Result<(), Box<dyn Error>> {
         p.symbol, p.mixed_script, p.prefix_at_end
     );
 
+    let dictionary_load = load_start.elapsed();
+    let model_start = std::time::Instant::now();
     let model = match &cli.lm {
         Some(path) => Some(
             NgramModel::open(path).map_err(|e| format!("{} を開けません: {e}", path.display()))?,
         ),
         None => None,
     };
+    if cli.timing {
+        println!(
+            "読み込み: 辞書と連接表 {:.0} ms、言語モデル {}",
+            dictionary_load.as_secs_f64() * 1000.0,
+            match &model {
+                Some(_) => format!("{:.0} ms", model_start.elapsed().as_secs_f64() * 1000.0),
+                None => "なし".to_string(),
+            }
+        );
+        run_timing(&cli, &converter, model.as_ref(), &cases);
+        return Ok(());
+    }
     // 重みを複数渡されたら、最後以外は表だけを出す(dev で重みを比べるため)
     let weights: Vec<Option<f64>> = match &model {
         Some(_) => cli.lm_weight.iter().copied().map(Some).collect(),
@@ -441,6 +471,58 @@ fn run_oov(cli: &Cli) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// 入力ごとの変換時間を測って、表を出す。
+fn run_timing(
+    cli: &Cli,
+    converter: &Converter,
+    model: Option<&NgramModel>,
+    cases: &[testset::Case],
+) {
+    let weight = cli.lm_weight.last().copied().unwrap_or(1.0);
+    let method = match model {
+        Some(model) => {
+            let rerank = Rerank {
+                model,
+                weight,
+                candidates: cli.lm_candidates,
+            };
+            if cli.lm_search {
+                println!(
+                    "方法: ラティス探索(重み {weight}、ビーム幅 {}、展開の上限 {})",
+                    cli.lm_search_beam_width, cli.lm_search_max_expansions
+                );
+                timing::Method::LmSearch {
+                    rerank,
+                    max_expansions: cli.lm_search_max_expansions,
+                    beam_width: cli.lm_search_beam_width,
+                }
+            } else {
+                println!(
+                    "方法: N-best の並べ替え(重み {weight}、候補 {} 件)",
+                    cli.lm_candidates
+                );
+                timing::Method::Rerank(rerank)
+            }
+        }
+        None => {
+            println!("方法: 言語モデルなしの N-best");
+            timing::Method::Plain
+        }
+    };
+    let measured = timing::measure(converter, &method, cases, cli.nbest, cli.timing_runs.max(1));
+    print!("{}", timing::render(&measured, cli.timing_slowest));
+    match timing::peak_memory_mib() {
+        Some(mib) => println!(
+            "
+メモリの最大使用量(VmHWM): {mib:.0} MiB"
+        ),
+        None => println!(
+            "
+メモリの最大使用量: この OS では取れません"
+        ),
+    }
+}
+
 /// 語彙の穴を測って、表を出す。
 fn run_coverage(
     cli: &Cli,
@@ -503,6 +585,8 @@ fn run_coverage(
 
 /// テストセットを変換して採点する。`model` を渡すと、N-best をそれで並べ替える。
 /// テストセットを採点する。言語モデルは N-best の並べ替えかラティス探索で使える。
+// 引数をまとめる整理は、測定とは別の変更にする(CI の clippy を通すための指定)
+#[allow(clippy::too_many_arguments)]
 fn evaluate(
     converter: &Converter,
     cases: &[testset::Case],
