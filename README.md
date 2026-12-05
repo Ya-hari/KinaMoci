@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/banner-dark.svg">
-  <img alt="KinaMoci — Rust で一から書いている日本語入力" src="assets/brand/banner-light.svg">
+  <img alt="KinaMoci — きなこもち？いや KinaMoci" src="assets/brand/banner-light.svg">
 </picture>
 
 # KinaMoci
