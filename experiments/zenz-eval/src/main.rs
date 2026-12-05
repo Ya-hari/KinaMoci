@@ -634,7 +634,10 @@ fn selftest(common: &Common) -> Result<(), Box<dyn Error>> {
     let mut max_diff = [0.0_f64; 3];
     let mut count = 0;
     let mut order_changes = 0;
-    for case in load_cases(common)?.iter().take(20) {
+    // 使い回しのあり・なしで、Zenz だけで並べ替えたときの 1 位が正解の問題数
+    let mut correct = [0usize; 2];
+    let cases = load_cases(common)?;
+    for case in &cases {
         let candidates = texts(&engine.converter.nbest(&case.reading, 20));
         let shared = zenz.score(&case.reading, &candidates)?;
         let mut naive = Vec::new();
@@ -651,10 +654,21 @@ fn selftest(common: &Common) -> Result<(), Box<dyn Error>> {
         let best = |v: &[f64]| (0..v.len()).max_by(|&a, &b| v[a].total_cmp(&v[b]));
         let shared: Vec<f64> = shared.iter().map(|s| s.unwrap_or(f64::MIN)).collect();
         order_changes += usize::from(best(&shared) != best(&naive));
+        for (slot, values) in [&shared, &naive].into_iter().enumerate() {
+            correct[slot] += usize::from(
+                best(values).is_some_and(|i| case.expected.contains(&candidates[i])),
+            );
+        }
     }
     println!(
         "候補 {count} 件: 使い回さない計算との点の差の最大: まとめた列 0 {:.5}、まとめたほかの列 {:.5}、1 件ずつ {:.5}。1 位が変わった問題 {order_changes}",
         max_diff[0], max_diff[1], max_diff[2]
+    );
+    println!(
+        "Zenz だけで並べ替えた 1 位が正解: 使い回しあり {}、なし {}({} 問)",
+        correct[0],
+        correct[1],
+        cases.len()
     );
     Ok(())
 }
