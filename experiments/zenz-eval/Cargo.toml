@@ -1,0 +1,23 @@
+# Zenz(ニューラル言語モデル)で変換候補を並べ替える実験。
+# llama.cpp のビルド(cmake と libclang)が要るので、リポジトリの workspace には入れない(CI を重くしないため)。
+[workspace]
+
+[package]
+name = "zenz-eval"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-or-later"
+publish = false
+
+[dependencies]
+clap = { version = "4.5", features = ["derive"] }
+kinamoci-core = { path = "../../crates/kinamoci-core" }
+kinamoci-dict = { path = "../../crates/kinamoci-dict" }
+# 既定の機能(openmp・common)は使わない
+llama-cpp-2 = { version = "=0.1.161", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+debug = false
