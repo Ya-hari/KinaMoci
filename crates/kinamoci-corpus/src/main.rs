@@ -105,6 +105,9 @@ enum Command {
         /// 出力する連接表(.kmcon)
         #[arg(short, long)]
         output: PathBuf,
+        /// コーパスによる補正の強さ(コスト単位/nat)。0 なら Mozc の表をそのまま使う
+        #[arg(long, default_value_t = 100.0)]
+        scale: f64,
     },
     /// 取り置いた記事の文から、評価用のテストセットを作る
     MakeEval {
@@ -244,10 +247,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             inputs,
             base_connection,
             output,
+            scale,
         } => {
             let base = Connection::open(&base_connection)
                 .map_err(|e| format!("{} を開けません: {e}", base_connection.display()))?;
-            let report = connection_count::count_connections(&inputs, &base, &output)?;
+            let report = connection_count::count_connections(&inputs, &base, &output, scale)?;
             println!("学習レコード       {}", report.records);
             println!("連接の総数         {}", report.transitions);
             println!("連接の種類         {}", report.distinct_transitions);

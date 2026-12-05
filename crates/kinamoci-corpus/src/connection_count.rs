@@ -10,9 +10,8 @@ use kinamoci_dict::{Connection, ConnectionBuilder};
 
 use crate::record::Record;
 
-const SCALE: f64 = 1000.0;
 const ALPHA: f64 = 0.1;
-const MAX_COST: i16 = 12_000;
+const RARE_COUNT: f64 = 100.0;
 
 #[derive(Debug, Default)]
 pub struct Report {
@@ -34,7 +33,11 @@ pub fn count_connections(
     inputs: &[impl AsRef<Path>],
     base: &Connection,
     output: &Path,
+    scale: f64,
 ) -> Result<Report, Box<dyn std::error::Error>> {
+    if !scale.is_finite() || scale < 0.0 {
+        return Err("--scale は 0 以上の有限値を指定してください".into());
+    }
     if inputs.is_empty() {
         return Err(
             "入力ファイルがありません。realign 済みの aligned-*.tsv.gz を指定してください".into(),
@@ -104,22 +107,54 @@ pub fn count_connections(
             .map(|id| base.pos_name(id as u16).unwrap_or("").to_string())
             .collect(),
     );
-    builder.set_meta_json(format!(
-        r#"{{"format":"kinamoci-meta","version":0,"name":"corpus-connection","domain":"connection","description":"コーパスから推定した品詞連接コスト"}}"#
-    ));
+    builder.set_meta_json(
+        serde_json::json!({
+            "format": "kinamoci-meta",
+            "version": 0,
+            "name": "corpus-connection",
+            "domain": "connection",
+            "description": "Mozc の連接コストを基準に、コーパス頻度で観測済みの連接を補正",
+            "scale": scale,
+            "alpha": ALPHA,
+            "rare_count": RARE_COUNT,
+        })
+        .to_string(),
+    );
 
     for right in 0..size {
         let row_total = total.row_totals[right] as f64;
+        let observed: Vec<(usize, f64)> = (0..size)
+            .filter_map(|left| {
+                total
+                    .transitions
+                    .get(&(right as u16, left as u16))
+                    .map(|&count| (left, count as f64))
+            })
+            .collect();
+        let smoothing_total = row_total + ALPHA * observed.len() as f64;
+        let entropy = if row_total > 0.0 {
+            observed
+                .iter()
+                .map(|(_, count)| {
+                    let probability = (count + ALPHA) / smoothing_total;
+                    count / row_total * -probability.ln()
+                })
+                .sum::<f64>()
+        } else {
+            0.0
+        };
+        let mut corrections = HashMap::with_capacity(observed.len());
+        for (left, count) in observed {
+            let probability = (count + ALPHA) / smoothing_total;
+            let centered_surprisal = -probability.ln() - entropy;
+            let confidence = count / (count + RARE_COUNT);
+            corrections.insert(left, (scale * centered_surprisal * confidence).round());
+        }
         for left in 0..size {
-            let count = total
-                .transitions
-                .get(&(right as u16, left as u16))
-                .copied()
-                .unwrap_or(0) as f64;
-            let probability = (count + ALPHA) / (row_total + ALPHA * size as f64);
-            let cost = (-probability.ln() * SCALE)
-                .round()
-                .clamp(0.0, f64::from(MAX_COST)) as i16;
+            let base_cost = i32::from(base.cost(right as u16, left as u16));
+            let correction = corrections.get(&left).copied().unwrap_or(0.0) as i32;
+            let cost =
+                (base_cost + correction).clamp(i32::from(i16::MIN), i32::from(i16::MAX)) as i16;
             builder.set(right, left, cost)?;
         }
     }

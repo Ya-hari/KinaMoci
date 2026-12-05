@@ -27,7 +27,7 @@ kinamoci-corpus count-connections work/corpus/wiki/aligned/aligned-*.tsv.gz \
   -o work/corpus/wiki/connection.kmcon
 ```
 
-これは `P(次の左ID | 前の右ID)` の負の自然対数をコストにした試作です。平滑化係数は 0.1、倍率は 1000、上限は 12000 です。コーパス由来の表はライセンスを分けて `work/` に置きます。実際の採用前に、既存表との比較と `kinamoci-eval` で重み・評価値の確認が必要です。
+これは既存の Mozc 連接コストを基準に、コーパスで観測した組だけを頻度で補正します。未観測の組と、観測回数の少ない組は Mozc の値を保ちます。補正の強さは `--scale`(既定 100)で調整し、`kinamoci-eval` で評価して決めます。コーパス由来の表はライセンスを分けて `work/` に置きます。
 
 ```sh
 scripts/fetch/wiki.sh                       # ダンプを work/sources/wiki に取得
