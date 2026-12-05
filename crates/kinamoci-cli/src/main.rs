@@ -80,6 +80,10 @@ struct EngineArgs {
     /// ラティス上で展開する部分経路の上限
     #[arg(long, default_value_t = kinamoci_core::lm_search::DEFAULT_MAX_EXPANSIONS)]
     lm_search_max_expansions: usize,
+
+    /// 各読み位置から残す部分経路数
+    #[arg(long, default_value_t = kinamoci_core::lm_search::DEFAULT_BEAM_WIDTH)]
+    lm_search_beam_width: usize,
 }
 
 /// 変換器と、(渡されたときは)言語モデル。
@@ -90,6 +94,7 @@ struct Engine {
     candidates: usize,
     lm_search: bool,
     lm_search_max_expansions: usize,
+    lm_search_beam_width: usize,
 }
 
 impl Engine {
@@ -106,6 +111,7 @@ impl Engine {
                             model,
                             self.weight,
                             self.lm_search_max_expansions,
+                            self.lm_search_beam_width,
                         )
                         .candidates
                         .into_iter()
@@ -393,6 +399,7 @@ fn open_engine(args: &EngineArgs) -> Result<Engine, Box<dyn Error>> {
         candidates: args.lm_candidates,
         lm_search: args.lm_search,
         lm_search_max_expansions: args.lm_search_max_expansions,
+        lm_search_beam_width: args.lm_search_beam_width,
     })
 }
 

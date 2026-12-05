@@ -14,7 +14,7 @@ use crate::rerank::Reranked;
 /// 言語モデル探索で部分経路を展開する最大回数。
 pub const DEFAULT_MAX_EXPANSIONS: usize = 20_000;
 /// 1つの読み位置から先へ保持する部分経路数。
-const BEAM_WIDTH: usize = 512;
+pub const DEFAULT_BEAM_WIDTH: usize = 128;
 
 /// ラティス探索の候補と、探索上限に達したかどうか。
 #[derive(Debug, Default)]
@@ -47,6 +47,7 @@ impl Converter {
         model: &NgramModel,
         weight: f64,
         max_expansions: usize,
+        beam_width: usize,
     ) -> LmSearchResult {
         if n == 0 || !weight.is_finite() || weight < 0.0 {
             return LmSearchResult::default();
@@ -102,7 +103,7 @@ impl Converter {
                     .then_with(|| a.0.cmp(&b.0))
                     .then_with(|| a.1.text.cmp(&b.1.text))
             });
-            current.truncate(BEAM_WIDTH);
+            current.truncate(beam_width);
             for ((node_id, _), partial) in current {
                 let node = lattice.node(node_id);
                 if expansions >= max_expansions {

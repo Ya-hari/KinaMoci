@@ -137,7 +137,9 @@ kinamoci-eval --dict build/base-mozc.kmdic --dict build/sudachi.kmdic work/corpu
 # 既存の N-best 並べ替えではなく、言語モデルをラティス探索に組み込む試作
 kinamoci-eval --dict build/base-mozc.kmdic --dict build/sudachi.kmdic work/corpus/wiki/eval/wiki-dev.tsv --lm work/lm/wiki.kmlm --lm-search --lm-weight 0.5,1,2
 
-`--lm-search` は既定で部分経路を最大 20000 回展開し、各読み位置では上位 512 経路を保持します。上限に達した問題数が結果に表示されます。探索で10件に満たない場合は、従来の N-best 再並べ替え候補で補います。この設定は試作中で、評価結果を見て調整します。
+`--lm-search` は既定で部分経路を最大 20000 回展開し、各読み位置では上位 128 経路を保持します。`--lm-search-beam-width` で調整できます。上限に達した問題数が結果に表示されます。探索で10件に満たない場合は、従来の N-best 再並べ替え候補で補います。この設定は試作中で、評価結果を見て調整します。
+
+評価セットは独立した問題ごとに並列処理します。既定では利用可能な論理コア数を使い、`--eval-threads 1` のように数を指定できます。これは評価全体を速くする設定で、1問の変換時間は変わりません。
 
 # 変換(対話モードも同じ)
 kinamoci convert --lm work/lm/wiki.kmlm --dict build/base-mozc.kmdic --dict build/sudachi.kmdic kyouhaiitenkidesune

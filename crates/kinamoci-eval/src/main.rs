@@ -18,6 +18,8 @@ mod testset;
 use std::collections::{BTreeMap, HashMap};
 use std::error::Error;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use clap::Parser;
 use kinamoci_core::Converter;
@@ -36,6 +38,10 @@ struct Cli {
     /// テストセット(.tsv)か、それを置いたディレクトリ
     #[arg(default_value = "data/eval")]
     inputs: Vec<PathBuf>,
+
+    /// 評価を並列に行うスレッド数(既定は利用可能な論理コア数)
+    #[arg(long)]
+    eval_threads: Option<usize>,
 
     /// 辞書(.kmdic)。何度でも指定できる
     #[arg(long = "dict", default_value = "build/base-mozc.kmdic")]
@@ -98,6 +104,10 @@ struct Cli {
     /// ラティス上で展開する部分経路の上限
     #[arg(long, default_value_t = kinamoci_core::lm_search::DEFAULT_MAX_EXPANSIONS)]
     lm_search_max_expansions: usize,
+
+    /// 各読み位置から残す部分経路数
+    #[arg(long, default_value_t = kinamoci_core::lm_search::DEFAULT_BEAM_WIDTH)]
+    lm_search_beam_width: usize,
 
     /// 語彙の穴を測る。正解を辞書の語だけで作れるかを調べて、足りない語の種類を数える(辞書パックを作る前の調査用)
     #[arg(long)]
@@ -182,6 +192,8 @@ struct LmInfo {
     search: bool,
     #[serde(default)]
     max_expansions: usize,
+    #[serde(default)]
+    beam_width: usize,
 }
 
 /// 辞書か連接表の情報(META から)。
@@ -263,6 +275,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         None => vec![None],
     };
     let (last_weight, other_weights) = weights.split_last().expect("重みが1つもありません");
+    let eval_threads = cli.eval_threads.unwrap_or_else(default_eval_threads).max(1);
+    println!("評価スレッド数: {eval_threads}");
     for &weight in other_weights {
         let (results, search_limit_hits) = evaluate(
             &converter,
@@ -273,6 +287,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             cli.lm_candidates,
             cli.lm_search,
             cli.lm_search_max_expansions,
+            cli.lm_search_beam_width,
+            eval_threads,
         );
         if cli.lm_search {
             println!("探索上限に達した問題: {search_limit_hits}/{}", cases.len());
@@ -293,9 +309,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             "{}",
             if cli.lm_search {
                 format!(
-                    "言語モデル: {}(重み {w}、ラティス探索、最大 {} 展開)",
+                    "言語モデル: {}(重み {w}、ラティス探索、最大 {} 展開、位置ごとに {} 経路)",
                     cli.lm.as_ref().unwrap().display(),
-                    cli.lm_search_max_expansions
+                    cli.lm_search_max_expansions,
+                    cli.lm_search_beam_width
                 )
             } else {
                 format!(
@@ -317,6 +334,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         cli.lm_candidates,
         cli.lm_search,
         cli.lm_search_max_expansions,
+        cli.lm_search_beam_width,
+        eval_threads,
     );
     let elapsed = start.elapsed();
 
@@ -352,6 +371,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             candidates: cli.lm_candidates,
             search: cli.lm_search,
             max_expansions: cli.lm_search_max_expansions,
+            beam_width: cli.lm_search_beam_width,
         }),
         penalties: BTreeMap::from([
             ("symbol".to_string(), p.symbol),
@@ -492,47 +512,80 @@ fn evaluate(
     candidates: usize,
     lm_search: bool,
     lm_search_max_expansions: usize,
+    lm_search_beam_width: usize,
+    threads: usize,
 ) -> (Vec<CaseResult>, usize) {
     let rerank = model.zip(weight).map(|(model, weight)| Rerank {
         model,
         weight,
         candidates,
     });
-    let mut search_limit_hits = 0;
-    let results = cases
-        .iter()
-        .map(|case| {
-            let texts: Vec<String> = match &rerank {
-                Some(r) if lm_search => {
-                    let search = converter.nbest_lm_search(
-                        &case.reading,
-                        nbest,
-                        r.model,
-                        r.weight,
-                        lm_search_max_expansions,
-                    );
-                    search_limit_hits += usize::from(search.hit_limit);
-                    search
-                        .candidates
-                        .iter()
-                        .map(|c| c.conversion.text())
-                        .collect()
+    let next_case = AtomicUsize::new(0);
+    let search_limit_hits = AtomicUsize::new(0);
+    let results = Mutex::new(
+        (0..cases.len())
+            .map(|_| None)
+            .collect::<Vec<Option<CaseResult>>>(),
+    );
+    let workers = threads.max(1).min(cases.len().max(1));
+
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| {
+                loop {
+                    let index = next_case.fetch_add(1, Ordering::Relaxed);
+                    let Some(case) = cases.get(index) else {
+                        break;
+                    };
+                    let texts: Vec<String> = match &rerank {
+                        Some(r) if lm_search => {
+                            let search = converter.nbest_lm_search(
+                                &case.reading,
+                                nbest,
+                                r.model,
+                                r.weight,
+                                lm_search_max_expansions,
+                                lm_search_beam_width,
+                            );
+                            search_limit_hits
+                                .fetch_add(usize::from(search.hit_limit), Ordering::Relaxed);
+                            search
+                                .candidates
+                                .iter()
+                                .map(|c| c.conversion.text())
+                                .collect()
+                        }
+                        Some(r) => converter
+                            .nbest_reranked(&case.reading, nbest, r)
+                            .iter()
+                            .map(|c| c.conversion.text())
+                            .collect(),
+                        None => converter
+                            .nbest(&case.reading, nbest)
+                            .iter()
+                            .map(|c| c.text())
+                            .collect(),
+                    };
+                    results.lock().expect("評価結果のロックに失敗")[index] =
+                        Some(CaseResult::score(case, &texts));
                 }
-                Some(r) => converter
-                    .nbest_reranked(&case.reading, nbest, r)
-                    .iter()
-                    .map(|c| c.conversion.text())
-                    .collect(),
-                None => converter
-                    .nbest(&case.reading, nbest)
-                    .iter()
-                    .map(|c| c.text())
-                    .collect(),
-            };
-            CaseResult::score(case, &texts)
-        })
+            });
+        }
+    });
+
+    let results = results
+        .into_inner()
+        .expect("評価結果のロックに失敗")
+        .into_iter()
+        .map(|result| result.expect("評価結果がありません"))
         .collect();
-    (results, search_limit_hits)
+    (results, search_limit_hits.load(Ordering::Relaxed))
+}
+
+fn default_eval_threads() -> usize {
+    std::thread::available_parallelism()
+        .map(usize::from)
+        .unwrap_or(1)
 }
 
 fn percent(ratio: f64) -> String {
