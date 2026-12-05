@@ -630,16 +630,21 @@ fn selftest(common: &Common) -> Result<(), Box<dyn Error>> {
     let backend = LlamaBackend::init()?;
     let model = zenz::load_model(&backend, common.zenz.as_ref().ok_or("--zenz が要ります")?)?;
     let mut zenz = Zenz::new(&backend, &model, common.threads)?;
-    let mut max_diff = 0.0_f64;
+    // 使い回さない計算との差の最大: [候補をまとめた(列 0)、まとめた(コピーした列)、1 件ずつ]
+    let mut max_diff = [0.0_f64; 3];
     let mut count = 0;
     let mut order_changes = 0;
     for case in load_cases(common)?.iter().take(20) {
         let candidates = texts(&engine.converter.nbest(&case.reading, 20));
         let shared = zenz.score(&case.reading, &candidates)?;
         let mut naive = Vec::new();
-        for (candidate, shared) in candidates.iter().zip(&shared) {
+        for (i, (candidate, shared)) in candidates.iter().zip(&shared).enumerate() {
             let value = zenz.score_naive(&case.reading, candidate)?;
-            max_diff = max_diff.max((value - shared.unwrap_or(f64::INFINITY)).abs());
+            let single = zenz.score(&case.reading, std::slice::from_ref(candidate))?[0];
+            let diff = |v: Option<f64>| (value - v.unwrap_or(f64::INFINITY)).abs();
+            let slot = usize::from(i > 0);
+            max_diff[slot] = max_diff[slot].max(diff(*shared));
+            max_diff[2] = max_diff[2].max(diff(single));
             naive.push(value);
             count += 1;
         }
@@ -647,7 +652,10 @@ fn selftest(common: &Common) -> Result<(), Box<dyn Error>> {
         let shared: Vec<f64> = shared.iter().map(|s| s.unwrap_or(f64::MIN)).collect();
         order_changes += usize::from(best(&shared) != best(&naive));
     }
-    println!("候補 {count} 件: 使い回しの有無の、点の差の最大 {max_diff:.5}、1 位が変わった問題 {order_changes}");
+    println!(
+        "候補 {count} 件: 使い回さない計算との点の差の最大: まとめた列 0 {:.5}、まとめたほかの列 {:.5}、1 件ずつ {:.5}。1 位が変わった問題 {order_changes}",
+        max_diff[0], max_diff[1], max_diff[2]
+    );
     Ok(())
 }
 
