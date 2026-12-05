@@ -22,6 +22,12 @@ pub struct LmSearchResult {
     pub candidates: Vec<Reranked>,
     pub expansions: usize,
     pub hit_limit: bool,
+    /// 測定用: ビーム幅を超えて、部分経路を切り捨てた読み位置の数
+    pub beam_cut_positions: usize,
+    /// 測定用: ビーム幅で切り捨てた部分経路の数(のべ)
+    pub beam_dropped: usize,
+    /// 測定用: 探索だけでは候補が `n` 件に足りず、N-best の並べ替えで補ったか
+    pub used_fallback: bool,
 }
 
 #[derive(Clone)]
@@ -64,7 +70,7 @@ impl Converter {
                     lm_log10,
                 }],
                 expansions: 0,
-                hit_limit: false,
+                ..LmSearchResult::default()
             };
         }
 
@@ -91,6 +97,8 @@ impl Converter {
         let mut completed = HashMap::<String, Reranked>::new();
         let mut expansions = 0;
         let mut hit_limit = false;
+        let mut beam_cut_positions = 0;
+        let mut beam_dropped = 0;
 
         'positions: for position in 0..=lattice.len() {
             let mut current: Vec<_> = std::mem::take(&mut states[position])
@@ -103,6 +111,10 @@ impl Converter {
                     .then_with(|| a.0.cmp(&b.0))
                     .then_with(|| a.1.text.cmp(&b.1.text))
             });
+            if current.len() > beam_width {
+                beam_cut_positions += 1;
+                beam_dropped += current.len() - beam_width;
+            }
             current.truncate(beam_width);
             for ((node_id, _), partial) in current {
                 let node = lattice.node(node_id);
@@ -159,7 +171,8 @@ impl Converter {
             }
         }
 
-        if completed.len() < n {
+        let used_fallback = completed.len() < n;
+        if used_fallback {
             let fallback = self.nbest(reading, n.max(50));
             let rerank = crate::rerank::Rerank {
                 model,
@@ -184,6 +197,9 @@ impl Converter {
             candidates,
             expansions,
             hit_limit,
+            beam_cut_positions,
+            beam_dropped,
+            used_fallback,
         }
     }
 }
