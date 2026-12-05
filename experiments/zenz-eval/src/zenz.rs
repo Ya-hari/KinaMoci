@@ -7,6 +7,8 @@
 //! <読み(カタカナ)><出力></s>
 //! ```
 //!
+//! - 終わりのトークンは、文字列の `</s>` から引く(番号 3)。**GGUF の `eos_token_id`(2)は使わない**。
+//!   2 は `<s>` で、元の設定(`config.json`)の誤り(元の Python のトークナイザでも `</s>` は 3)
 //! - 空白は全角の空白にし、改行は取り除く
 //! - トークン化は `add_special = true`・`parse_special = false`(このモデルは BOS を付けない設定)
 //! - モデルの前処理名 `gpt2-small-japanese-char` は upstream の llama.cpp にないので、`gpt-2` に上書きする
@@ -65,6 +67,8 @@ pub fn load_model(backend: &LlamaBackend, path: &Path) -> Result<LlamaModel, Box
 pub struct Zenz<'m> {
     model: &'m LlamaModel,
     context: LlamaContext<'m>,
+    /// 出力の終わり(`</s>`)
+    end: LlamaToken,
 }
 
 fn log_softmax(logits: &[f32], id: usize) -> f64 {
@@ -99,7 +103,15 @@ impl<'m> Zenz<'m> {
             .with_n_threads(threads)
             .with_n_threads_batch(threads);
         let context = model.new_context(backend, params)?;
-        Ok(Zenz { model, context })
+        let end = match model.vocab().tokenize(b"</s>", false, true)[..] {
+            [token] => token,
+            _ => return Err("このモデルの語彙に、1 つのトークンの </s> がありません".into()),
+        };
+        Ok(Zenz {
+            model,
+            context,
+            end,
+        })
     }
 
     fn prompt(&self, reading: &str) -> Vec<LlamaToken> {
@@ -113,7 +125,7 @@ impl<'m> Zenz<'m> {
             .model
             .vocab()
             .tokenize(preprocess(text).as_bytes(), false, false);
-        tokens.push(self.model.vocab().eos());
+        tokens.push(self.end);
         tokens
     }
 
@@ -227,12 +239,11 @@ impl<'m> Zenz<'m> {
         }
         let limit = (reading.chars().count() * 2 + 10).min(MAX_POSITIONS - prompt.len());
         let mut logits = self.decode_prompt(&prompt)?;
-        let eos = self.model.vocab().eos();
         let mut bytes = Vec::new();
         let mut batch = LlamaBatch::new(CONTEXT_CELLS, MAX_CANDIDATES as i32);
         for step in 0..limit {
             let token = LlamaToken::new(argmax(&logits) as i32);
-            if token == eos {
+            if token == self.end {
                 // 全角の空白は、入力の空白に戻す
                 return Ok(Some(
                     String::from_utf8_lossy(&bytes).replace('\u{3000}', " "),

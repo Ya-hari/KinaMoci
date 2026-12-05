@@ -40,6 +40,7 @@ AzooKeyKanaKanjiConverter(Zenzai)の `ZenzPromptBuilder.swift`・`ZenzContext.sw
 - 空白は全角の空白にし、改行は取り除く
 - トークン化は `add_special = true`・`parse_special = false`(このモデルは BOS を付けない)
 - 左文脈は使わない(評価セットに文脈がないため)
+- **終わりのトークンは `</s>`(番号 3)を、文字列から引く。** GGUF の `eos_token_id` は 2(`<s>`)で、元の `config.json` の誤り。これを使うと、生成が終わらず、採点の末尾も違うトークンになる
 
 **前処理の名前の上書き:** モデルの `tokenizer.ggml.pre = gpt2-small-japanese-char` は、upstream の llama.cpp にありません(読み込みに失敗します)。azooKey 版の llama.cpp では、この名前は GPT-2 と同じ分割の正規表現を使うので、読み込み時に `gpt-2` に上書きします。元の Python のトークナイザ(transformers 4.46.3 の `GPT2TokenizerFast`)と、公開の文 32 件(658 トークン)で、トークン番号がすべて一致することを確かめました。
 

@@ -636,8 +636,14 @@ fn selftest(common: &Common) -> Result<(), Box<dyn Error>> {
     let mut order_changes = 0;
     // 使い回しのあり・なしで、Zenz だけで並べ替えたときの 1 位が正解の問題数
     let mut correct = [0usize; 2];
+    // 生成が終わりまで出た問題と、正解の問題
+    let mut generated = [0usize; 2];
     let cases = load_cases(common)?;
     for case in &cases {
+        if let Some(text) = zenz.greedy(&case.reading)? {
+            generated[0] += 1;
+            generated[1] += usize::from(case.expected.contains(&text));
+        }
         let candidates = texts(&engine.converter.nbest(&case.reading, 20));
         let shared = zenz.score(&case.reading, &candidates)?;
         let mut naive = Vec::new();
@@ -668,6 +674,12 @@ fn selftest(common: &Common) -> Result<(), Box<dyn Error>> {
         "Zenz だけで並べ替えた 1 位が正解: 使い回しあり {}、なし {}({} 問)",
         correct[0],
         correct[1],
+        cases.len()
+    );
+    println!(
+        "生成: 終わりまで {}、正解 {}({} 問)",
+        generated[0],
+        generated[1],
         cases.len()
     );
     Ok(())
