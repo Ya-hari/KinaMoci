@@ -48,3 +48,21 @@ kinamoci-dictool licenses build/english.kmdic   # CC0-1.0 と NOTICE.txt が出�
 - 設定 `conversion.english_detect`(既定はオン)がオフなら、変換に使わない(辞書がないときと同じ)
 - 英単語の語は、打ち間違いの吸収で「怪しい語」にしない。打ち間違いを直した語として、英単語は作らない(英語の打ち間違いは、0.5 では直さない)
 - 動きと測った数は [ime.md](ime.md) の「日本語と英語の自動の見分け」
+
+## カタカナ語の英語のつづりの表
+
+Space で変換したときの候補に、英語のつづり(`コントリビューター` → `contributor`)を出すための表。辞書パックではなく、`data/candidates/loanwords.tsv` としてリポジトリに置き、プログラムに埋め込む。
+
+| 元のデータ | ライセンス | 使うもの |
+|---|---|---|
+| 自作の一覧 `data/english/loanwords.txt` | MIT OR Apache-2.0 | ほかの 2 つにない語。つづりは、いちばん先に出す |
+| Sudachi の同義語辞書 `synonyms.txt` | Apache-2.0 | 同じ語彙素の、カタカナと英字の表記の組 |
+| EJDict-hand | CC0 | 意味の欄が、見出しと音の近いカタカナ語のもの |
+
+略語(`AP` など)は入れない。英語が `-er`・`-or`・`-y` などで終わる語は、語尾の「ー」がある形とない形の両方を入れる。
+
+```sh
+scripts/fetch/sudachi.sh                     # synonyms.txt も取得する
+scripts/fetch/ejdict.sh
+kinamoci-dictool import-loanwords            # data/candidates/loanwords.tsv を作り直す
+```

@@ -1,21 +1,24 @@
 //! Space で変換したときの、候補の一覧に足す候補(1 位と、今までの候補の並びは変えない)。
 //!
-//! 今までの候補(変換の N-best → ひらがな → カタカナ)のあとに、次の順で足す。
+//! 1 位がカタカナ語なら、英語のつづりを 1 位のすぐあとに入れる(`アクセスポイント` → `access point`。[`loanwords`])。
+//!
+//! ほかは、今までの候補(変換の N-best → ひらがな → カタカナ)のあとに、次の順で足す。
 //!
 //! 1. 読みがぴったり合う記号と絵文字の、はじめの [`FRONT`] 個(後ろに埋もれないように、前に出す)
 //! 2. 辞書の同じ読みの語: 文節の頭の語と同じ読みの、辞書のほかの語(後ろの助詞などは、そのまま付ける)
-//! 3. 文字の形: 半角カタカナと、打ったローマ字の英数字([`letter_forms`])
+//! 3. 文字の形: 半角カタカナと、打ったローマ字の英数字([`letter_forms`])。その前に、1 位がカタカナ語でないときの英語のつづり
 //! 4. 単漢字と、1 位の字を旧字体・異体字にしたもの
 //! 5. 記号・絵文字の残りと、顔文字
 //!
-//! 1・4・5 は、変換器に表を付けたときだけ([`candidate_data`](crate::candidate_data))。
+//! 英語のつづりと 1・4・5 は、変換器に表を付けたときだけ([`candidate_data`](crate::candidate_data))。
 //! 打っている途中(ライブ変換・予測)では使わない。打鍵の時間は変わらない。
 
 use std::collections::HashSet;
 
 use kinamoci_dict::kana;
 
-use crate::{Converter, alnum, romaji_word};
+use crate::candidate_data::Table;
+use crate::{Converter, Segment, alnum, romaji_word};
 
 /// 辞書の同じ読みの語を、多くても何個足すか(一覧が長くなりすぎないように)。
 pub const MAX_DICTIONARY_WORDS: usize = 60;
@@ -29,10 +32,25 @@ const FRONT_EMOJI: usize = 4;
 /// 前に出さなかった記号と絵文字を、それぞれ多くても何個足すか(`きごう`・`はた` などは、とても多い)。
 pub const MAX_REST: usize = 100;
 
-/// `list`(今までの候補)の後ろに、足す候補を付ける。`list` にすでにあるものは、足さない。
+/// `list`(今までの候補)に、足す候補を付ける。先頭と、今までの候補の並びは変えない。`list` にすでにあるものは、足さない。
 ///
-/// 足した中の、記号・絵文字・顔文字(学習で覚えないもの。1 回選んだだけで、次から 1 位に出さないため)を返す。
+/// 足した中の、記号・絵文字・顔文字・英語のつづり(学習で覚えないもの。1 回選んだだけで、次から 1 位に出さないため)を返す。
 pub fn append(converter: &Converter, reading: &str, list: &mut Vec<String>) -> HashSet<String> {
+    let segments = converter.convert(reading).segments;
+    let data = converter.candidate_data();
+    let first = list.first().cloned().unwrap_or_default();
+    let mut marks = HashSet::new();
+
+    let mut english = data.map_or_else(Vec::new, |d| loanwords(d.loanwords, &segments));
+    english.retain(|e| !list.contains(&e.text));
+    marks.extend(english.iter().map(|e| e.text.clone()));
+    // 1 位がその語のカタカナのときだけ、1 位のすぐあとに出す(`がん` → `癌` のときの `gun` は、じゃまになる)
+    let (front, english): (Vec<_>, Vec<_>) = english.into_iter().partition(|e| e.katakana == first);
+    list.splice(
+        list.len().min(1)..list.len().min(1),
+        front.into_iter().map(|e| e.text),
+    );
+
     let mut seen: HashSet<String> = list.iter().cloned().collect();
     // 新しく足したら `true`
     let mut push = |list: &mut Vec<String>, text: String| {
@@ -42,9 +60,6 @@ pub fn append(converter: &Converter, reading: &str, list: &mut Vec<String>) -> H
         }
         new
     };
-    let mut marks = HashSet::new();
-    let data = converter.candidate_data();
-    let first = list.first().cloned().unwrap_or_default();
 
     let symbols: Vec<&str> = data.map_or_else(Vec::new, |d| d.symbols.get(reading).collect());
     let emoji: Vec<&str> = data.map_or_else(Vec::new, |d| d.emoji.get(reading).collect());
@@ -58,8 +73,11 @@ pub fn append(converter: &Converter, reading: &str, list: &mut Vec<String>) -> H
         }
     }
 
-    for word in dictionary_words(converter, reading) {
+    for word in same_reading_words(converter, &segments) {
         push(list, word);
+    }
+    for word in english {
+        push(list, word.text);
     }
     if let Some(half) = halfwidth_katakana(reading) {
         push(list, half);
@@ -93,6 +111,41 @@ pub fn append(converter: &Converter, reading: &str, list: &mut Vec<String>) -> H
         }
     }
     marks
+}
+
+/// 英語のつづりの候補。
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Loanword {
+    /// 英語のつづり(後ろの助詞などは、そのまま付ける)
+    text: String,
+    /// 同じ語の、カタカナの表記
+    katakana: String,
+}
+
+/// 文節の頭の語(いくつかの語の並びでもよい。`アクセス` + `ポイント`)の、英語のつづり。いちばん長く表にある読みだけを使う。
+///
+/// 後ろに残る語は、かなのままのもの(助詞など)だけ。1 語ずつの英語をつなげて作ることはしない(違うつづりになりやすい)。
+fn loanwords(table: Table, segments: &[Segment]) -> Vec<Loanword> {
+    for n in (1..=segments.len()).rev() {
+        let (word, rest) = segments.split_at(n);
+        if rest.iter().any(|s| s.surface != s.reading) {
+            break;
+        }
+        let reading: String = word.iter().map(|s| s.reading.as_str()).collect();
+        let tail: String = rest.iter().map(|s| s.surface.as_str()).collect();
+        let katakana = kana::hiragana_to_katakana(&reading) + &tail;
+        let found: Vec<Loanword> = table
+            .get(&reading)
+            .map(|spelling| Loanword {
+                text: format!("{spelling}{tail}"),
+                katakana: katakana.clone(),
+            })
+            .collect();
+        if !found.is_empty() {
+            return found;
+        }
+    }
+    Vec::new()
 }
 
 /// 打ったローマ字の英数字の形: `neko`・`Neko`・`NEKO`・`ｎｅｋｏ`・`ＮＥＫＯ`。英字がなければ空。
@@ -139,7 +192,11 @@ fn variant_forms<'a>(text: &str, variants: impl Fn(&str) -> Vec<&'a str>) -> Vec
 /// 後ろに語が続くときは、頭の語と右の品詞が同じ語だけにする(後ろとのつながりが、同じになる)。
 /// 文節が 1 語だけなら、品詞は問わない(人名・地名なども出る)。英単語の辞書と、無効にした辞書は引かない。
 pub fn dictionary_words(converter: &Converter, reading: &str) -> Vec<String> {
-    let segments = converter.convert(reading).segments;
+    same_reading_words(converter, &converter.convert(reading).segments)
+}
+
+/// [`dictionary_words`] の、変換した語の並び `segments` から探す部分。
+fn same_reading_words(converter: &Converter, segments: &[Segment]) -> Vec<String> {
     let Some(head) = segments.first() else {
         return Vec::new();
     };
@@ -317,6 +374,61 @@ mod tests {
         assert!(!marks.contains("ﾔｼﾞﾙｼ"));
         let unique: HashSet<&String> = list.iter().collect();
         assert_eq!(unique.len(), list.len());
+    }
+
+    /// 1 位が `first` のときの、候補の一覧と、覚えない候補。
+    fn appended(
+        converter: &Converter,
+        reading: &str,
+        first: &str,
+    ) -> (Vec<String>, HashSet<String>) {
+        let mut list = vec![first.to_string(), reading.to_string()];
+        let marks = append(converter, reading, &mut list);
+        assert_eq!(list[0], first);
+        (list, marks)
+    }
+
+    #[test]
+    fn english_spellings_come_second_after_a_katakana_word() {
+        let converter = mini_with(&[
+            ("あくせす", 1, 1, 100, "アクセス"),
+            ("ぽいんと", 1, 1, 100, "ポイント"),
+            ("こんとりびゅーたー", 1, 1, 100, "コントリビューター"),
+        ]);
+        // 表を付けなければ、出ない
+        let (list, _) = appended(&converter, "あくせす", "アクセス");
+        assert!(!list.contains(&"access".to_string()));
+
+        converter.use_candidate_data();
+        for (reading, first, english) in [
+            ("こんとりびゅーたー", "コントリビューター", "contributor"),
+            // 辞書では 2 語でも、表の 1 語として引く
+            ("あくせすぽいんと", "アクセスポイント", "access point"),
+            // 助詞は、そのまま付ける
+            ("あくせすぽいんとが", "アクセスポイントが", "access pointが"),
+        ] {
+            let (list, marks) = appended(&converter, reading, first);
+            assert_eq!(list[1], english, "{list:?}");
+            assert_eq!(list[2], reading, "今までの候補は、そのまま続く");
+            assert!(marks.contains(english) && !marks.contains(first));
+        }
+    }
+
+    #[test]
+    fn english_spellings_stay_low_when_the_first_is_not_katakana() {
+        let converter = mini_with(&[("がん", 1, 1, 100, "癌")]);
+        converter.use_candidate_data();
+        let (list, marks) = appended(&converter, "がん", "癌");
+        assert!(
+            list.iter().position(|c| c == "gun").unwrap() > 1,
+            "{list:?}"
+        );
+        assert!(marks.contains("gun"));
+        // すでにある候補は、動かさず、覚えられるまま
+        let mut list = vec!["ガン".to_string(), "癌".into(), "gun".into()];
+        let marks = append(&converter, "がん", &mut list);
+        assert_eq!(list[..3], ["ガン", "癌", "gun"]);
+        assert!(!marks.contains("gun"));
     }
 
     #[test]

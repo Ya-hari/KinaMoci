@@ -42,6 +42,9 @@ notices = ["LICENSE-2.0.txt", "LEGAL"]
 #   日本郵便の郵便番号データ・日本全国駅名一覧などへの謝辞と参照の URL がある
 # - Apache-2.0 の条件どおり、LICENSE-2.0.txt と LEGAL(NOTICE に当たる)を辞書パックの META に入れて同梱する
 # - 取り込むのは名詞だけで、表記・読み・品詞を使い、コストは Mozc に合わせて決め直す(改変にあたる)
+# - 同義語辞書(synonyms.txt、notices_revision の版)は、カタカナ語の英語のつづりの表(data/candidates/loanwords.tsv)に使う
+#   (2026-12-26)。docs/synonyms.md に「Sudachi 辞書と同じライセンスで提供されます」とある(Apache-2.0)。
+#   この表は、辞書パックではなく、プログラムに埋め込む。表示は THIRD-PARTY-NOTICES.md
 
 [sources.wikipedia-ja]
 name = "Wikipedia 日本語版(CirrusSearch のダンプ、content)"
@@ -86,6 +89,7 @@ notices = ["NOTICE.txt"]
 # - リポジトリの LICENSE は CC0 1.0 Universal(GitHub の判定も cc0-1.0)。README に「パブリックドメイン(著作権なし)の英和辞書データ」とある
 # - CC0 は表示の義務がないが、出典として NOTICE.txt を、パックの META に入れる
 # - 使うのは見出しの英単語だけ(意味の文は、活用形を作るために品詞の印 《名》《他》 などを見るだけで、辞書には入れない)。小文字の英字だけの語(3 字以上)を、日本語と英語の自動の見分けに使う
+# - 意味の文の中のカタカナ語は、カタカナ語の英語のつづりの表(data/candidates/loanwords.tsv)にも使う(2026-12-26)
 # - 見出しの綴りと、いまのローマ字の表で作る読み(英字が全角で残る形)を、辞書のパックにする(kinamoci-dictool import-ejdict)
 
 [sources.kinamoci-terms]

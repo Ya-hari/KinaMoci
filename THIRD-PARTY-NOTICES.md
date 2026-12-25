@@ -78,10 +78,21 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## カタカナ語の英語のつづりの表
+
+- 対象: [data/candidates/loanwords.tsv](data/candidates/loanwords.tsv)。カタカナ語の読みから、英語のつづりを引く表です。次のデータから、対応する組だけを取り出し、読みで引ける形に作り直しています(`kinamoci-dictool import-loanwords`)
+  - SudachiDict の同義語辞書(`src/main/text/synonyms.txt`)
+    - 入手先: <https://github.com/WorksApplications/SudachiDict>(830bf9e1313f6f75235ba87ee041e144dbcad8c1)
+    - 著作権表示: Copyright (c) 2017-2023 Works Applications Co., Ltd.
+    - ライセンス: Apache-2.0([LICENSE-APACHE](LICENSE-APACHE) と同じ文)
+  - EJDict-hand(<https://github.com/kujirahand/EJDict>)。CC0 1.0 Universal(パブリックドメイン)
+  - KinaMoci の作者が書いた一覧([data/english/loanwords.txt](data/english/loanwords.txt))。コードと同じライセンス
+- 実行ファイルに組み込まれます(`kinamoci-core` を含むもの)
+
 ## Mozc のローマ字表と、記号・絵文字・顔文字・単漢字・異体字の表
 
 - 対象: [data/romaji/default.tsv](data/romaji/default.tsv)。Mozc の `src/data/preedit/romanji-hiragana.tsv` をもとに、形式と並びを変え、項目を足し引きしています
-- 対象: [data/candidates/](data/candidates/) の表。Mozc の `src/data/symbol/symbol.tsv`・`src/data/emoji/emoji_data.tsv`・`src/data/emoticon/emoticon.tsv`・`src/data/single_kanji/single_kanji.tsv`・`src/data/single_kanji/variant_rule.txt` から、読みで引ける形に作り直し、一部を除いています(`kinamoci-dictool import-candidates`)
+- 対象: [data/candidates/](data/candidates/) の、`loanwords.tsv` を除く表。Mozc の `src/data/symbol/symbol.tsv`・`src/data/emoji/emoji_data.tsv`・`src/data/emoticon/emoticon.tsv`・`src/data/single_kanji/single_kanji.tsv`・`src/data/single_kanji/variant_rule.txt` から、読みで引ける形に作り直し、一部を除いています(`kinamoci-dictool import-candidates`)
 - 実行ファイルに組み込まれます(`kinamoci-core` を含むもの)
 - 入手先: <https://github.com/google/mozc>
 - ライセンス: BSD-3-Clause

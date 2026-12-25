@@ -21,6 +21,7 @@
 mod candidates;
 mod ejdict;
 mod licenses;
+mod loanwords;
 mod model;
 mod mozc;
 mod pack;
@@ -92,6 +93,21 @@ enum Command {
         /// 出力するディレクトリ
         #[arg(long, default_value = "data/candidates")]
         out_dir: PathBuf,
+    },
+    /// SudachiDict の同義語辞書・EJDict-hand・自作の一覧から、カタカナ語の英語のつづりの表(data/candidates/loanwords.tsv)を作る
+    ImportLoanwords {
+        /// scripts/fetch/sudachi.sh で取得した場所
+        #[arg(long, default_value = "work/sources/sudachi")]
+        sudachi: PathBuf,
+        /// scripts/fetch/ejdict.sh で取得した場所
+        #[arg(long, default_value = "work/sources/ejdict")]
+        ejdict: PathBuf,
+        /// 自作の一覧
+        #[arg(long, default_value = "data/english/loanwords.txt")]
+        terms: PathBuf,
+        /// 出力する TSV
+        #[arg(short, long, default_value = "data/candidates/loanwords.tsv")]
+        output: PathBuf,
     },
     /// SudachiDict の名詞から、基本の辞書にない語の辞書パック(sudachi.kmdic)を作る
     ImportSudachi {
@@ -249,6 +265,19 @@ fn main() -> Result<(), Box<dyn Error>> {
             for (name, keys, items) in candidates::import(&source, &out_dir)? {
                 println!("{name}: 見出し {keys}、候補 {items}");
             }
+            Ok(())
+        }
+        Command::ImportLoanwords {
+            sudachi,
+            ejdict,
+            terms,
+            output,
+        } => {
+            let r = loanwords::import(&sudachi, &ejdict, &terms, &output)?;
+            println!(
+                "見出し: 自作 {}、Sudachi {}、EJDict {}、語尾の「ー」 {}({} バイト)",
+                r.terms, r.sudachi, r.ejdict, r.long_marks, r.bytes
+            );
             Ok(())
         }
         Command::ImportEjdict {
