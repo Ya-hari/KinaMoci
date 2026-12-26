@@ -6,7 +6,8 @@ export default defineConfig({
     name: 'kinamoci-web',
     compatibilityDate: '2026-12-01',
     entrypoint,
-    domains: ['kinamoci.skyia.jp'],
+    // kinamoci.app が正式。kinamoci.skyia.jp は、kinamoci.app へ転送するのと、古いほうから送った人の取り消しのために残す
+    domains: ['kinamoci.app', 'kinamoci.skyia.jp'],
     workersDev: false,
     previewUrls: false,
     assets: {

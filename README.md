@@ -7,7 +7,7 @@
 
 KinaMoci-IME(きなもち)は、Windows と Linux(fcitx5・実験的)の日本語入力(IME)です。「急いで打っても、ちゃんとした文になる」を目指しています。Rust で一から書いていて、変換エンジンも自作です(Mozc のフォークではありません)。無料で、ソースはすべて公開しています。
 
-公式サイト: <https://kinamoci.skyia.jp>
+公式サイト: <https://kinamoci.app>
 
 ## English
 
@@ -77,7 +77,7 @@ zip 版、ハッシュの確かめ方、更新と解除の詳しいことは [do
 
 0.6.0 から(先行版を含む)は、新しい版を確かめるために、設定画面のプログラムが GitHub のリリース一覧を読みます。送るものはありません。インストールのときと設定画面で、止められます。
 
-詳しくは [PRIVACY.md](PRIVACY.md)(公式サイトの[プライバシーポリシー](https://kinamoci.skyia.jp/privacy)と同じもの)にあります。
+詳しくは [PRIVACY.md](PRIVACY.md)(公式サイトの[プライバシーポリシー](https://kinamoci.app/privacy)と同じもの)にあります。
 
 ## いまの段階
 
