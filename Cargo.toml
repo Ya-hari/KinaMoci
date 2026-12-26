@@ -22,6 +22,15 @@ kinamoci-dict = { path = "crates/kinamoci-dict" }
 kinamoci-core = { path = "crates/kinamoci-core" }
 kinamoci-ipc = { path = "crates/kinamoci-ipc" }
 
+# 開発用のビルド(debug とテスト)のデバッグ情報を減らして、target を小さくする。
+# 自分のコードは、エラーのときに行番号が出る分だけ。依存のクレートは、なし(配布するもの = release には関係しない)。
+# デバッガーで変数の中身を見たいときは、一時的に `--config profile.dev.debug=true` を付ける。
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"
 # unsafe ブロックには必ず「なぜ安全か」の SAFETY コメントを付ける方針(clippy 側で検査)
