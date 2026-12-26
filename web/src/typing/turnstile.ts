@@ -1,7 +1,7 @@
 /** Turnstile(Cloudflare の、ロボットでないかの確認)。結果のページを開いたときに読み込む */
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
 
-/** 公開してよい鍵(kinamoci.skyia.jp だけで使える)。手元では、いつも通るテスト用の鍵に替える */
+/** 公開してよい鍵(kinamoci.app と kinamoci.skyia.jp だけで使える)。手元では、いつも通るテスト用の鍵に替える */
 const SITE_KEY: string = import.meta.env['VITE_TURNSTILE_SITE_KEY'] ?? '0x4AAAAAAG3C9q6PgIvpkoV3'
 
 interface Turnstile {

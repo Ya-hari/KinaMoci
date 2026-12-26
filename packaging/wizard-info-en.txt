@@ -5,7 +5,7 @@ Setup stops without changing anything if Microsoft IME is not in the Japanese la
 
 ■ Privacy
 What you type and say never leaves your PC. KinaMoci connects to GitHub only to check for updates and download models.
-Privacy policy (in Japanese): https://kinamoci.skyia.jp/privacy
+Privacy policy (in Japanese): https://kinamoci.app/privacy
 
 ■ Windows asks for administrator permission
 Choose Yes. The files are not signed yet, so Windows may also show a warning.

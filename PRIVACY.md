@@ -4,9 +4,9 @@
 
 制定日: 2026 年 12 月 19 日
 
-改定日: 2026 年 12 月 26 日
+改定日: 2026 年 12 月 27 日
 
-このポリシーは、KinaMoci(IME 本体と設定画面のプログラム)と公式サイト(https://kinamoci.skyia.jp)で、情報をどう扱うかを説明します。運営者は、やーはり(個人)です。
+このポリシーは、KinaMoci(IME 本体と設定画面のプログラム)と公式サイト(https://kinamoci.app)で、情報をどう扱うかを説明します。運営者は、やーはり(個人)です。
 
 ## 1. IME 本体
 
@@ -54,7 +54,7 @@ KinaMoci の打ち間違いの直し方を良くし、性能を測るために�
 
 Cloudflare(米国)のデータベースに保存します。データは日本の外に置かれることがあります。最長 3 年で消します(公開した分は残ります)。
 
-公開する前なら、送ったときと同じブラウザから https://kinamoci.skyia.jp/typing/withdraw で取り消せます。そのために、番号をブラウザ(localStorage)に残します。Cookie は使いません。
+公開する前なら、送ったときと同じブラウザから https://kinamoci.app/typing/withdraw で取り消せます。サイトの移転前に送った記録は、https://kinamoci.skyia.jp/typing/withdraw から取り消せます。そのために、番号をブラウザ(localStorage)に残します。Cookie は使いません。
 
 ## 5. ほかの人や会社に渡すこと
 

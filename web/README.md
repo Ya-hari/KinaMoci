@@ -1,6 +1,6 @@
 # KinaMoci の公式サイト
 
-<https://kinamoci.skyia.jp> のソースです。React と Vite で作り、Cloudflare Workers(静的アセット)で配ります。
+<https://kinamoci.app> のソースです。React と Vite で作り、Cloudflare Workers(静的アセット)で配ります。
 
 ## 手元で動かす
 
