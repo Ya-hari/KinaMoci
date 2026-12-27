@@ -92,6 +92,7 @@ systemd を使わない環境では、`kinamoci-server` をバックグラウン
 | 設定ファイル | `$XDG_CONFIG_HOME/kinamoci/settings.json` (既定: `~/.config/kinamoci/settings.json`) |
 | ユーザー辞書 | `$XDG_CONFIG_HOME/kinamoci/user-dictionary.tsv` |
 | 学習データ | `$XDG_DATA_HOME/kinamoci/learning/learning.tsv` (既定: `~/.local/share/kinamoci/...`) |
+| 取り込んだ辞書 | `$XDG_DATA_HOME/kinamoci/dictionaries/` |
 | 打ち間違いの記録 | `$XDG_DATA_HOME/kinamoci/typo-log/typo-log.tsv` |
 | ログ | `$XDG_STATE_HOME/kinamoci/log/server.log` (既定: `~/.local/state/kinamoci/log/server.log`) |
 | 通信用ソケット | `$XDG_RUNTIME_DIR/kinamoci/{control,ime}.sock` (未設定時は `${TMPDIR:-/tmp}/kinamoci-<uid>/`) |

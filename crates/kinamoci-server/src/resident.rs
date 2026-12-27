@@ -5,11 +5,20 @@
 //! `VirtualLock` で固定すると、追い出されない。管理者の権限は要らない。固定する量はファイルの大きさの合計
 //! (配る辞書と言語モデルで約 250 MB)。
 
+use std::sync::Arc;
+
 use kinamoci_core::Converter;
+use kinamoci_dict::Dictionary;
 
 /// `converter` の mmap しているファイルを固定する。結果はログに書く。失敗しても、変換はそのまま使える。
 pub fn keep(converter: &Converter) {
-    let regions = converter.mapped_regions();
+    keep_with(converter, &[]);
+}
+
+/// `converter` のファイルと、これから付ける辞書 `more` を固定する(固定できる量は合計で決まるので、いつも全部を渡す)。
+pub fn keep_with(converter: &Converter, more: &[Arc<Dictionary>]) {
+    let mut regions = converter.mapped_regions();
+    regions.extend(more.iter().filter_map(|d| d.mapped_bytes()));
     if regions.is_empty() {
         return;
     }

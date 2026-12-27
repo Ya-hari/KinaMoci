@@ -435,9 +435,9 @@ impl UserWordsPage {
 }
 
 #[cfg(windows)]
-type Client = kinamoci_ipc::client::ControlClient<kinamoci_ipc::pipe_stream::PipeStream>;
+pub type Client = kinamoci_ipc::client::ControlClient<kinamoci_ipc::pipe_stream::PipeStream>;
 #[cfg(not(windows))]
-type Client = kinamoci_ipc::client::ControlClient<std::io::Cursor<Vec<u8>>>;
+pub type Client = kinamoci_ipc::client::ControlClient<std::io::Cursor<Vec<u8>>>;
 
 fn read_plan(path: &Path, existing: &[UserWordInfo]) -> Result<Plan, &'static str> {
     const UNREADABLE: &str = "このファイルは開けませんでした";

@@ -14,9 +14,10 @@ use serde_json::Value;
 use crate::framing::{FrameError, read_message, write_message};
 use crate::protocol::{
     AddUserWordsParams, AddUserWordsResult, EffectiveSettings, ErrorBody, HelloParams, HelloResult,
-    PROTOCOL_VERSION, ReloadResult, RemoveUserWordsParams, RemoveUserWordsResult, Request,
-    RequestMessage, ResponseMessage, Status, UpdateUserWordParams, UserWordInfo, UserWordKey,
-    UserWordList,
+    ImportDictionaryParams, ImportDictionaryResult, PROTOCOL_VERSION, ReloadResult,
+    RemoveImportedDictionaryParams, RemoveUserWordsParams, RemoveUserWordsResult, Request,
+    RequestMessage, ResponseMessage, SetImportedDictionaryParams, Status, UpdateUserWordParams,
+    UserWordInfo, UserWordKey, UserWordList,
 };
 use crate::settings::{Loaded, Settings};
 
@@ -257,6 +258,35 @@ impl<T: Read + Write> ControlClient<T> {
         let result: RemoveUserWordsResult =
             self.call_typed(&Request::RemoveUserWords(RemoveUserWordsParams { words }))?;
         Ok(result.removed)
+    }
+
+    /// ファイル `path`(絶対パス)から、辞書を取り込み始めさせる。進み具合は `get_status` の `imported`。
+    pub fn import_dictionary(&mut self, path: &str, name: &str) -> Result<String, ClientError> {
+        let result: ImportDictionaryResult =
+            self.call_typed(&Request::ImportDictionary(ImportDictionaryParams {
+                path: path.to_string(),
+                name: name.to_string(),
+            }))?;
+        Ok(result.id)
+    }
+
+    /// 取り込んだ辞書をオン・オフする。
+    pub fn set_imported_dictionary(&mut self, id: &str, enabled: bool) -> Result<(), ClientError> {
+        self.call(&Request::SetImportedDictionary(
+            SetImportedDictionaryParams {
+                id: id.to_string(),
+                enabled,
+            },
+        ))
+        .map(|_| ())
+    }
+
+    /// 取り込んだ辞書を消す。
+    pub fn remove_imported_dictionary(&mut self, id: &str) -> Result<(), ClientError> {
+        self.call(&Request::RemoveImportedDictionary(
+            RemoveImportedDictionaryParams { id: id.to_string() },
+        ))
+        .map(|_| ())
     }
 
     /// サーバーを終了させる。

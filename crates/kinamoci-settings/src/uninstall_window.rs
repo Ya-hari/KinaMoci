@@ -171,7 +171,7 @@ struct UninstallView {
     flags: Arc<Flags>,
     /// 始める前だけ、ある
     pending: Option<Pending>,
-    /// 学習の記録・打ち間違いの記録・ユーザー辞書・ダウンロードしたモデルも消す(既定はオフ)
+    /// 学習の記録・打ち間違いの記録・ユーザー辞書・取り込んだ辞書・ダウンロードしたモデルも消す(既定はオフ)
     remove_data: bool,
     scroll: ScrollHandle,
 }
@@ -284,7 +284,7 @@ impl UninstallView {
                     .text_size(px(12.))
                     .text_color(theme::text_sub())
                     .child(text(
-                        "消すもの: 学習の記録、打ち間違いの記録、ユーザー辞書、ダウンロードしたモデル。元に戻せません。設定は残ります。",
+                        "消すもの: 学習の記録、打ち間違いの記録、ユーザー辞書、取り込んだ辞書、ダウンロードしたモデル。元に戻せません。設定は残ります。",
                         "This deletes the learning data, typo log, user dictionary and downloaded models. They cannot be restored. Your settings are kept.",
                     )),
             )

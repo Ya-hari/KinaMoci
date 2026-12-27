@@ -9,6 +9,8 @@ publish.workspace = true
 
 [dependencies]
 kinamoci-dict.workspace = true
+# 古い ATOK などの、Shift_JIS の書き出しを読む(src/userdict/import.rs)
+encoding_rs = "0.8"
 
 [features]
 # テスト用のミニ辞書の変換器(testutil::mini)を、ほかのクレートのテストにも公開する

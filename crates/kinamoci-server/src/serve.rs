@@ -27,6 +27,16 @@ pub(crate) fn reply(response: ResponseMessage) -> Outcome {
     }
 }
 
+/// できなければ、理由(画面にそのまま出せる文)を付けた `invalid_request`。
+fn result_of(id: u64, result: Result<serde_json::Value, String>) -> ResponseMessage {
+    match result {
+        Ok(value) => ResponseMessage::ok(id, value),
+        Err(message) => {
+            ResponseMessage::err(id, ErrorBody::new(ErrorCode::InvalidRequest, message))
+        }
+    }
+}
+
 fn dispatch(state: &ServerState, hello_done: &mut bool, message: &RequestMessage) -> Outcome {
     let id = message.id;
     let request = match Request::from_message(message) {
@@ -143,6 +153,24 @@ fn dispatch(state: &ServerState, hello_done: &mut bool, message: &RequestMessage
                 serde_json::to_value(RemoveUserWordsResult { removed }).expect("JSON にできる"),
             ))
         }
+        Request::ImportDictionary(params) => reply(result_of(
+            id,
+            state
+                .import_dictionary(&params.path, &params.name)
+                .map(|id| json!({ "id": id })),
+        )),
+        Request::SetImportedDictionary(params) => reply(result_of(
+            id,
+            state
+                .set_imported_dictionary(&params.id, params.enabled)
+                .map(|()| json!({})),
+        )),
+        Request::RemoveImportedDictionary(params) => reply(result_of(
+            id,
+            state
+                .remove_imported_dictionary(&params.id)
+                .map(|()| json!({})),
+        )),
         Request::Shutdown => {
             log!("shutdown requested");
             state.request_shutdown();
@@ -451,6 +479,53 @@ mod tests {
             state.settings().appearance.theme,
             kinamoci_ipc::settings::Theme::Dark
         );
+    }
+
+    /// 取り込みは、応答のあとに続き、状態に出る。できないことは、画面に出せる理由を付けて断る。
+    #[test]
+    fn a_dictionary_is_imported_over_the_pipe() {
+        let root =
+            std::env::temp_dir().join(format!("kinamoci-serve-import-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let state = ServerState::new("0", None);
+        let source = root.join("a.txt").display().to_string();
+        let call = |method: &str, params: Value| {
+            let message = json!({ "id": 2, "method": method, "params": params }).to_string();
+            run(&state, frames(&[HELLO, &message])).remove(1)
+        };
+        // 置き場所が決まる前と、知らない ID は、断る
+        let import = json!({ "path": source, "name": "用語集" });
+        let refused = call("ImportDictionary", import.clone());
+        assert_eq!(refused["error"]["code"], "invalid_request");
+        let refused = call("RemoveImportedDictionary", json!({ "id": "../x" }));
+        assert_eq!(refused["error"]["code"], "invalid_request");
+
+        state
+            .imported()
+            .configure(root.join("dictionaries"), root.clone(), None);
+        // ファイルがないので、取り込みは失敗して、その理由が状態に出る
+        let id = call("ImportDictionary", import)["result"]["id"].clone();
+        let listed = (0..200)
+            .find_map(|_| {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                let status = call("GetStatus", json!({}));
+                let item = status["result"]["imported"][0].clone();
+                (item["state"] == "failed").then_some(item)
+            })
+            .expect("取り込みが終わらない");
+        assert_eq!((&listed["id"], &listed["name"]), (&id, &json!("用語集")));
+        assert!(listed["message"].as_str().is_some_and(|m| !m.is_empty()));
+        let on = json!({ "id": id, "enabled": true });
+        assert_eq!(
+            call("SetImportedDictionary", on)["error"]["code"],
+            "invalid_request"
+        );
+        assert!(call("RemoveImportedDictionary", json!({ "id": id }))["error"].is_null());
+        assert_eq!(
+            call("GetStatus", json!({}))["result"]["imported"],
+            json!([])
+        );
+        std::fs::remove_dir_all(root).unwrap();
     }
 
     /// クライアントの部品(`kinamoci-ipc`)と、サーバーの部品を、メモリの上でつなぐ(本番の流れの確認)。

@@ -2,6 +2,7 @@
 //!
 //! - Microsoft IME: 辞書ツールの「テキストファイルで出力」。UTF-16、`!` で始まる行は飛ばす。「読み・表記・品詞」のタブ区切り
 //! - Google 日本語入力(Mozc): 辞書ツールの「エクスポート」。「読み・表記・品詞・メモ」のタブ区切り
+//! - ATOK: 先頭の行が `!!ATOK_TANGO_TEXT_HEADER_1` の「読み・単語・品詞」のタブ区切りと、古い版(`!ATOK12` など)のカンマ区切り
 //! - KinaMoci: [`UserDictionary::to_text`] の形
 
 use kinamoci_dict::kana::katakana_to_hiragana;
@@ -15,12 +16,14 @@ pub struct ImportResult {
     pub words: Vec<UserWord>,
     /// 読めなかった行・読みをひらがなにできなかった行の数
     pub skipped: usize,
+    /// 活用する語(ATOK の動詞と形容詞)なので、取り込まなかった数。語幹だけを名詞にすると、おかしな表記になるため
+    pub conjugated: usize,
     /// 品詞が KinaMoci にないので、名詞にした数
     pub pos_defaulted: usize,
 }
 
 /// バイト列を文字列にする。BOM つきの UTF-16(LE/BE)と、UTF-8(BOM はあってもなくても)を読む。
-/// BOM がなくて UTF-8 でもなければ、UTF-16 LE とみなす。読めなければ `None`。
+/// BOM がなくて UTF-8 でもなければ、0 のバイトがあれば UTF-16 LE、なければ Shift_JIS とみなす。読めなければ `None`。
 pub fn decode_text(bytes: &[u8]) -> Option<String> {
     let utf16 = |bytes: &[u8], le: bool| -> Option<String> {
         if !bytes.len().is_multiple_of(2) {
@@ -46,7 +49,10 @@ pub fn decode_text(bytes: &[u8]) -> Option<String> {
         [0xef, 0xbb, 0xbf, rest @ ..] => String::from_utf8(rest.to_vec()).ok(),
         _ => match String::from_utf8(bytes.to_vec()) {
             Ok(text) => Some(text),
-            Err(_) => utf16(bytes, true),
+            Err(_) if bytes.contains(&0) => utf16(bytes, true),
+            Err(_) => encoding_rs::SHIFT_JIS
+                .decode_without_bom_handling_and_without_replacement(bytes)
+                .map(|text| text.into_owned()),
         },
     }
 }
@@ -54,10 +60,14 @@ pub fn decode_text(bytes: &[u8]) -> Option<String> {
 /// 他の IME の品詞の名前を、KinaMoci の品詞にする。`true` は、当てはまるものがなくて名詞にしたとき。
 fn map_pos(name: &str) -> (Pos, bool) {
     let pos = match name.trim() {
-        "名詞" | "固有名詞" | "普通名詞" | "一般名詞" => Pos::Noun,
-        "人名" | "姓" | "名" | "姓名" => Pos::Person,
-        "地名" | "地域" => Pos::Place,
-        "組織" => Pos::Org,
+        "名詞" | "固有名詞" | "普通名詞" | "一般名詞" | "固有一般" | "固有商品" => {
+            Pos::Noun
+        }
+        "人名" | "姓" | "名" | "姓名" | "固有人名" | "固有人姓" | "固有人他" => {
+            Pos::Person
+        }
+        "地名" | "地域" | "固有地名" => Pos::Place,
+        "組織" | "固有組織" => Pos::Org,
         "短縮よみ" | "短縮読み" => Pos::Short,
         "顔文字" => Pos::Emoticon,
         "そのほか" | "その他" => Pos::Other,
@@ -79,7 +89,7 @@ fn tab_separated(text: &str, comment: Option<char>, day: u32) -> ImportResult {
             result.skipped += 1;
             continue;
         }
-        let reading = katakana_to_hiragana(f[0].trim());
+        let reading = to_hiragana(f[0].trim());
         let surface = f[1].trim();
         if !valid_reading(&reading) || surface.is_empty() || surface.chars().any(char::is_control) {
             result.skipped += 1;
@@ -108,13 +118,149 @@ pub fn from_mozc(text: &str, day: u32) -> ImportResult {
     tab_separated(text, Some('#'), day)
 }
 
+/// 半角カタカナ(濁点・半濁点は次の字)とカタカナを、ひらがなにする。
+fn to_hiragana(text: &str) -> String {
+    const FULL: &str = "ヲァィゥェォャュョッーアイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワン";
+    if !text.chars().any(|c| ('\u{ff66}'..='\u{ff9f}').contains(&c)) {
+        return katakana_to_hiragana(text);
+    }
+    let mut out = String::new();
+    for c in text.chars() {
+        // 濁音と半濁音は、清音のすぐ後ろの文字番号にある(ハ・バ・パ)
+        let mark = match c {
+            'ﾞ' => 1,
+            'ﾟ' => 2,
+            _ => 0,
+        };
+        let voiced = out.chars().last().and_then(|last| match (last, mark) {
+            ('ウ', 1) => Some('ヴ'),
+            ('カ'..='ト', 1) | ('ハ'..='ホ', 1 | 2) => char::from_u32(last as u32 + mark),
+            _ => None,
+        });
+        if let Some(voiced) = voiced {
+            out.pop();
+            out.push(voiced);
+            continue;
+        }
+        let full = (c as u32)
+            .checked_sub(0xff66)
+            .and_then(|i| FULL.chars().nth(i as usize));
+        out.push(full.unwrap_or(c));
+    }
+    katakana_to_hiragana(&out)
+}
+
+/// ATOK の書き出しか(先頭の行が `!!ATOK_TANGO_TEXT_HEADER_1` か、古い版の `!ATOK12` など)。
+fn is_atok(text: &str) -> bool {
+    let first = text.trim_start_matches('\u{feff}').lines().next();
+    first.is_some_and(|line| {
+        let name = line.trim_start_matches(['!', '！']);
+        name.len() < line.len()
+            && name
+                .get(..4)
+                .is_some_and(|head| head.eq_ignore_ascii_case("ATOK"))
+    })
+}
+
+/// 古い ATOK の、カンマ(か読点)区切りの 1 行を分ける。引用符で囲んだところの区切りは、文字として読む。
+fn split_commas(line: &str) -> Vec<String> {
+    let mut fields = vec![String::new()];
+    let mut quote = None;
+    for c in line.chars() {
+        let field = fields.last_mut().expect("1 つ以上ある");
+        match (quote, c) {
+            (Some(q), _) if c == q => quote = None,
+            (None, '"' | '\'') if field.is_empty() => quote = Some(c),
+            (None, ',' | '，' | '、') => fields.push(String::new()),
+            _ => field.push(c),
+        }
+    }
+    fields
+}
+
+/// ATOK の品詞(古い版は番号でも書ける)。活用する語(動詞と形容詞)は `None`。
+fn atok_pos(name: &str) -> Option<(Pos, bool)> {
+    // 自動登録などの印が、後ろに付くことがある
+    let name = name.trim().trim_end_matches(['*', '$']);
+    Some(match name {
+        "4" => (Pos::Person, false),
+        "5" => (Pos::Place, false),
+        "6" => (Pos::Org, false),
+        "1" | "8" => (Pos::Noun, false),
+        // 23〜37 は、動詞と形容詞
+        _ if name.parse().is_ok_and(|n: u32| (23..=37).contains(&n)) => return None,
+        // 「形容動詞」「形動」は、語幹(「静か」)がそのまま使える
+        "形容動詞" => (Pos::Noun, true),
+        _ if ["五段", "一段", "変動詞", "動詞", "形容詞"]
+            .iter()
+            .any(|kind| name.contains(kind)) =>
+        {
+            return None;
+        }
+        _ => map_pos(name),
+    })
+}
+
+/// ATOK のテキストの書き出し(`!` で始まる行は飛ばす)。
+pub fn from_atok(text: &str, day: u32) -> ImportResult {
+    let mut result = ImportResult::default();
+    for line in text.trim_start_matches('\u{feff}').lines() {
+        if line.trim().is_empty() || line.starts_with(['!', '！']) {
+            continue;
+        }
+        let fields: Vec<String> = if line.contains('\t') {
+            line.split('\t').map(str::to_string).collect()
+        } else {
+            split_commas(line)
+        };
+        let reading = to_hiragana(fields[0].trim());
+        let surface = fields.get(1).map_or("", |s| s.trim());
+        if !valid_reading(&reading) || !super::valid_surface(surface) {
+            result.skipped += 1;
+            continue;
+        }
+        let Some((pos, defaulted)) = fields
+            .get(2)
+            .map_or(Some((Pos::Noun, false)), |p| atok_pos(p))
+        else {
+            result.conjugated += 1;
+            continue;
+        };
+        result.pos_defaulted += usize::from(defaulted);
+        result.words.push(UserWord {
+            reading,
+            surface: surface.to_string(),
+            pos,
+            memo: String::new(),
+            day,
+        });
+    }
+    result
+}
+
+/// 書き出しのファイル(KinaMoci・ATOK・Microsoft IME・Mozc)を読む。形式は、中身で見分ける。文字として読めなければ `None`。
+pub fn read_export(bytes: &[u8], day: u32) -> Option<ImportResult> {
+    let text = decode_text(bytes)?;
+    if let Ok(result) = from_kinamoci(&text) {
+        return Some(result);
+    }
+    Some(if is_atok(&text) {
+        from_atok(&text, day)
+    } else if text.trim_start_matches('\u{feff}').starts_with('!') {
+        // Microsoft IME の書き出しは、`!` で始まる説明の行がある
+        from_microsoft_ime(&text, day)
+    } else {
+        from_mozc(&text, day)
+    })
+}
+
 /// KinaMoci の形。
 pub fn from_kinamoci(text: &str) -> Result<ImportResult, UnknownFormat> {
     let (dictionary, skipped) = UserDictionary::from_text(text)?;
     Ok(ImportResult {
         words: dictionary.words().to_vec(),
         skipped,
-        pos_defaulted: 0,
+        ..ImportResult::default()
     })
 }
 
@@ -178,6 +324,44 @@ mod tests {
         let r = from_mozc("きなもち\tKinaMoci\t固有名詞\tアプリ名\n#comment\n", 1);
         assert_eq!(r.words.len(), 1);
         assert_eq!((r.words[0].memo.as_str(), r.skipped), ("アプリ名", 0));
+    }
+
+    #[test]
+    fn atok_export_is_read_and_conjugated_words_are_left_out() {
+        let text = "!!ATOK_TANGO_TEXT_HEADER_1\r\n\
+                    きなもち\tKinaMoci\t固有一般*\r\n\
+                    やまだ\t山田\t固有人姓\r\n\
+                    ｶﾞｯｺｳﾊﾟﾝ\t学校パン\t名詞\r\n\
+                    はし\t走\tラ行五段\r\n\
+                    うつくし\t美し\t形容詞\r\n\
+                    しずか\t静か\t形容動詞\r\n\
+                    だめ\r\n";
+        let r = read_export(&utf16le(text), 7).unwrap();
+        let found: Vec<_> = r
+            .words
+            .iter()
+            .map(|w| (w.reading.as_str(), w.surface.as_str(), w.pos))
+            .collect();
+        assert_eq!(
+            found,
+            [
+                ("きなもち", "KinaMoci", Pos::Noun),
+                ("やまだ", "山田", Pos::Person),
+                ("がっこうぱん", "学校パン", Pos::Noun),
+                ("しずか", "静か", Pos::Noun),
+            ]
+        );
+        assert_eq!((r.skipped, r.conjugated, r.pos_defaulted), (1, 2, 1));
+    }
+
+    #[test]
+    fn old_atok_files_use_commas_quotes_and_numbers() {
+        let text = "!ATOK12\n!説明\nとうきょう,東京,5\nあいさつ,\"はい、どうも\",1\nかく,書,23\n";
+        let (sjis, _, _) = encoding_rs::SHIFT_JIS.encode(text);
+        let r = read_export(&sjis, 0).unwrap();
+        assert_eq!(r.words[0].pos, Pos::Place);
+        assert_eq!(r.words[1].surface, "はい、どうも");
+        assert_eq!((r.words.len(), r.conjugated), (2, 1));
     }
 
     #[test]

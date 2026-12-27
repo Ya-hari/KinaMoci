@@ -167,7 +167,7 @@ function Stop-KinaMociServer([string]$ctl, [int]$waitMs = 5000) {
 }
 
 # 登録されている DLL の隣にある、サーバー・ctl の場所(なければ $null)。
-# 学習の記録・打ち間違いの記録(typo-log)・ユーザー辞書・ダウンロードしたモデル(音声入力と zenz)を消す(解除で、利用者が選んだときだけ呼ぶ)。
+# 学習の記録・打ち間違いの記録(typo-log)・ユーザー辞書・取り込んだ辞書・ダウンロードしたモデル(音声入力と zenz)を消す(解除で、利用者が選んだときだけ呼ぶ)。
 # いまの利用者の分の、決まった名前のファイルとフォルダだけ。
 # 設定とログは残す。消せなかったファイルを返す
 function Remove-UserData {
@@ -179,6 +179,8 @@ function Remove-UserData {
     }
     if ($env:LOCALAPPDATA) {
         $files += Join-Path $env:LOCALAPPDATA 'KinaMoci\update-state.json'
+        # ファイルから取り込んだ辞書(サーバーの imported_store.rs)
+        $files += Join-Path $env:LOCALAPPDATA 'KinaMoci\dictionaries'
         # ダウンロードした setup.exe(版ごとのフォルダ)
         $files += Join-Path $env:LOCALAPPDATA 'KinaMoci\updates'
         # モデル。.part はダウンロードの途中、.old は入れ替えの途中(kinamoci-update の model.rs)

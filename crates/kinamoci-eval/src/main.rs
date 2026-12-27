@@ -74,6 +74,14 @@ struct Cli {
     #[arg(long = "pack-off", value_name = "ID")]
     packs_off: Vec<String>,
 
+    /// 利用者が取り込む辞書(ほかの IME のテキストの書き出し)を、アプリと同じように取り込んで使う。何度でも指定できる
+    #[arg(long = "import", value_name = "FILE")]
+    imports: Vec<PathBuf>,
+
+    /// `--import` の語のコスト(4 文字以上の読みの語の値, 1 文字短いごとに足す値)
+    #[arg(long, value_delimiter = ',', value_name = "BASE,SHORT")]
+    import_cost: Option<Vec<i16>>,
+
     /// 連接表(.kmcon)
     #[arg(long, default_value = "build/mozc.kmcon")]
     connection: PathBuf,
@@ -414,6 +422,35 @@ impl DataInfo {
     }
 }
 
+/// `--import` のファイルを取り込む。数と時間だけを出す。
+fn import_dictionaries(cli: &Cli, converter: &Converter) -> Result<(), Box<dyn Error>> {
+    use kinamoci_core::{imported, userdict};
+    let cost = match cli.import_cost.as_deref() {
+        Some(&[base, short]) => imported::Cost { base, short },
+        _ => imported::Cost::default(),
+    };
+    let mut dictionaries = Vec::new();
+    for path in &cli.imports {
+        let started = std::time::Instant::now();
+        let read = userdict::read_export(&std::fs::read(path)?, 0)
+            .ok_or_else(|| format!("{} は、文字として読めません", path.display()))?;
+        let (bytes, count) =
+            imported::build(&read.words, converter.connection(), "{}".into(), cost)?;
+        println!(
+            "取り込んだ辞書: {count} 語({} KB、{:.1} 秒。読めない行 {}、活用する語 {})",
+            bytes.len() / 1000,
+            started.elapsed().as_secs_f64(),
+            read.skipped,
+            read.conjugated
+        );
+        dictionaries.push(std::sync::Arc::new(Dictionary::from_bytes(bytes)?));
+    }
+    if !converter.set_imported(dictionaries) {
+        return Err("取り込んだ辞書の品詞体系が、連接表と違います".into());
+    }
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
     if let (Some(log), Some(out)) = (&cli.export_typo_log, &cli.typo_out) {
@@ -464,6 +501,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             return Err(format!("オンオフできない辞書パックです: {id}").into());
         }
     }
+    import_dictionaries(&cli, &converter)?;
     let p = converter.penalties();
     println!(
         "ペナルティ: 記号 {}、ひらがなとカタカナの混ざり {}、文の終わりの接頭詞 {}",

@@ -17,6 +17,7 @@ use kinamoci_ipc::settings::{self, InitialMode, Punctuation, Settings, SpaceWidt
 use serde_json::json;
 
 use crate::controls::{self, Click};
+use crate::imported_section::ImportedSection;
 use crate::model::{self, AppearanceView};
 use crate::open::{self, Page};
 use crate::theme;
@@ -117,6 +118,8 @@ struct SettingsView {
     voice_available: bool,
     /// zenz の補正の欄。補正のプログラムが入っていない版では、`None`
     zenz: Option<Entity<ZenzSection>>,
+    /// 「辞書パック」のページの、取り込んだ辞書の欄
+    imported: Entity<ImportedSection>,
     /// 色の一式に反映した、(ダークか、アクセントの色)
     applied: Option<(bool, String)>,
 }
@@ -179,6 +182,7 @@ impl SettingsView {
         Self {
             page,
             zenz,
+            imported: cx.new(|_| ImportedSection::new()),
             user_words,
             update,
             voice,
@@ -206,6 +210,8 @@ impl SettingsView {
                 if let Some(zenz) = &self.zenz {
                     zenz.update(cx, |z, cx| z.set_server(status.zenz, cx));
                 }
+                self.imported
+                    .update(cx, |s, cx| s.set_list(status.imported.clone(), cx));
                 self.status = status;
             }
             Event::Saved(outcome) => {
@@ -316,6 +322,7 @@ impl SettingsView {
                                 if let Some(zenz) = &view.zenz {
                                     zenz.update(cx, |z, _| z.leave());
                                 }
+                                view.imported.update(cx, |s, _| s.leave());
                                 view.page = page;
                                 view.confirm_clear = false;
                                 if page == Page::Voice {
@@ -845,6 +852,7 @@ impl SettingsView {
             "オンオフは、次に打つキーから効きます。許諾の全文は、それぞれの辞書のファイルに入っています。",
             theme::text_sub(),
         ));
+        rows.push(self.imported.clone().into_any_element());
         rows
     }
 

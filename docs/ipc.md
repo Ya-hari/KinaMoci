@@ -63,7 +63,10 @@ result: {
     "loaded_at": "2026-11-30T09:12:34Z",
     "warnings": [ { "key": "appearance.accent", "message": "…" } ]   // 捨てた項目。なければ空の配列
   },
-  "zenz": "off"                              // 少し遅れて出る補正の状態(下の注)。省略されたら(古いサーバー)、使えない
+  "zenz": "off",                             // 少し遅れて出る補正の状態(下の注)。省略されたら(古いサーバー)、使えない
+  "imported": [                              // 取り込んだ辞書(取り込んだ順)。省略されたら(古いサーバー)、取り込めない
+    { "id": "d1798300000000", "name": "用語集", "enabled": true, "words": 12000, "state": "ready", "message": "" }
+  ]
 }
 ```
 
@@ -113,6 +116,21 @@ RemoveUserWords  params: { "words": [ { "reading": …, "surface": … }, … ] 
 - 読みは、ひらがなと長音符だけ。表記は、制御文字を含まない。合わない語は `rejected`(取り込みの前に、設定画面が `kinamoci_core::userdict` の取り込みの関数で、件数を見せられる)
 - 同じ読みと表記を足すと、品詞とメモを直して、いちばん新しい扱いにする(`updated`)。同じ読みに何語かあれば、新しいものが上
 - 上限は 100,000 語
+
+### 取り込んだ辞書(`ImportDictionary`・`SetImportedDictionary`・`RemoveImportedDictionary`)
+
+利用者が選んだファイルを、ユーザー辞書とは別の、ひとまとまりの辞書として持つ([imported-dictionaries.md](imported-dictionaries.md))。一覧は `GetStatus` の `imported`。
+
+```text
+ImportDictionary          params: { "path": "C:\\…\\用語集.txt", "name": "用語集" }   result: { "id": "d1798300000000" }
+SetImportedDictionary     params: { "id": "d1798300000000", "enabled": false }        result: {}
+RemoveImportedDictionary  params: { "id": "d1798300000000" }                          result: {}
+  state: "building"(取り込んでいる途中) | "ready" | "failed"(理由は message)
+```
+
+- `path` は絶対パス。サーバーが読む(1 通の上限より大きいファイルも、扱えるように)。読むのは、同じ利用者の権限
+- `ImportDictionary` は、応答を返してから、続きを裏でする。終わると `state` が `ready` になり、次のキーから変換に効く
+- できないときは `invalid_request`。`message` は、画面にそのまま出せる文
 
 ### `Shutdown`
 

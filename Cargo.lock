@@ -4056,6 +4056,7 @@ dependencies = [
 name = "kinamoci-core"
 version = "1.0.0"
 dependencies = [
+ "encoding_rs",
  "kinamoci-dict",
 ]
 

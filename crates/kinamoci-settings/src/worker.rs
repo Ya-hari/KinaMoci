@@ -11,7 +11,9 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use kinamoci_ipc::client::{ClientError, ControlClient};
-use kinamoci_ipc::protocol::{DictionaryInfo, EngineState, Status, ZenzState};
+use kinamoci_ipc::protocol::{
+    DictionaryInfo, EngineState, ImportedDictionaryInfo, Status, ZenzState,
+};
 use kinamoci_ipc::settings::{self, Settings, Voice, Warning};
 use kinamoci_update::Channel;
 use serde_json::Value;
@@ -68,6 +70,8 @@ pub struct StatusView {
     pub learned_words: String,
     /// zenz の補正の状態(止まっている・古いサーバーなら `None`)
     pub zenz: Option<ZenzState>,
+    /// 取り込んだ辞書(止まっている・古いサーバーなら `None`)
+    pub imported: Option<Vec<ImportedDictionaryInfo>>,
     pub settings_path: String,
     pub warnings: Vec<String>,
 }
@@ -93,6 +97,7 @@ impl StatusView {
             dictionaries: Vec::new(),
             learned_words: "—".into(),
             zenz: None,
+            imported: None,
             settings_path: settings_path.into(),
             warnings: Vec::new(),
         }
@@ -116,6 +121,7 @@ impl StatusView {
                 .learned_words
                 .map_or_else(|| "—".to_string(), |n| n.to_string()),
             zenz: status.zenz,
+            imported: status.imported.clone(),
             settings_path: status.settings.path.clone(),
             warnings: format_warnings(&status.settings.warnings),
         }
@@ -769,6 +775,7 @@ mod tests {
                     message: "色が読めません".into(),
                 }],
             },
+            imported: None,
             zenz: None,
         };
         let view = StatusView::from_status(&status);

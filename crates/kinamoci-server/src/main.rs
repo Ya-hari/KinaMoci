@@ -174,6 +174,20 @@ fn main() {
             .cloned()
     };
 
+    // 取り込んだ辞書を作るだけの起動(`imported_store` から)。サーバーとしては動かず、失敗の理由を標準エラーに書く
+    let raw: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    if raw.first().is_some_and(|a| a == "--build-dictionary") {
+        let result = kinamoci_server::imported_store::Job::from_args(&raw[1..])
+            .ok_or_else(|| "引数が正しくありません".to_string())
+            .and_then(|job| job.run());
+        if let Err(message) = result {
+            use std::io::Write as _;
+            let _ = writeln!(std::io::stderr(), "{message}");
+            std::process::exit(1);
+        }
+        return;
+    }
+
     log::init(log::default_path());
     // 落ちたら、場所だけを記録する(中身には、打った文字が入ることがあるので、書かない)。
     // 接続ごとのスレッドが落ちると、DLL からは「応答の前に、接続が閉じられました」としか見えない
@@ -267,6 +281,14 @@ fn main() {
         state
             .voice()
             .configure(kinamoci_server::voice::launch(exe, &model));
+    }
+    if let Some(dir) = value_of("--dictionaries")
+        .map(std::path::PathBuf::from)
+        .or_else(kinamoci_server::imported_store::default_dir)
+    {
+        state
+            .imported()
+            .configure(dir, data_dir.clone(), std::env::current_exe().ok());
     }
     state.start_engine_loading(data_dir);
     if let Some(path) = value_of("--user-dictionary")

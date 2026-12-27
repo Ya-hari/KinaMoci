@@ -430,6 +430,7 @@ fn print_segments(converter: &Converter, conversion: &Conversion) {
         let origin = match s.origin {
             Origin::Dictionary { dictionary, .. } => format!("辞書{}", dictionary + 1),
             Origin::Unknown => "未知語".to_string(),
+            Origin::Imported => "取り込んだ辞書".to_string(),
             Origin::User => "ユーザー辞書".to_string(),
             Origin::Typed => "打ったキー".to_string(),
         };
