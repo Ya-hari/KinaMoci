@@ -176,13 +176,36 @@ mod tests {
         let now = v("0.5.1");
         assert_eq!(pick(&list(), &now, Channel::Stable).unwrap().tag, "v0.5.2");
         assert_eq!(
-            pick(&list(), &now, Channel::Beta).unwrap().tag,
+            pick(&list(), &now, Channel::Rc).unwrap().tag,
             "v0.6.0-beta.1"
         );
         assert_eq!(
             pick(&list(), &now, Channel::Alpha).unwrap().tag,
             "v0.6.0-beta.1"
         );
+    }
+
+    #[test]
+    fn rc_は_rc_と_alpha_の人に知らせる() {
+        let mut l = list();
+        l.push(full("v0.6.0-rc.2", true));
+        l.push(full("v0.6.0-rc.10", true));
+        l.push(full("v0.7.0-alpha.1", true));
+        let now = v("0.5.1");
+        let tag = |now: &Version, channel| pick(&l, now, channel).map(|c| c.tag);
+        assert_eq!(tag(&now, Channel::Stable).unwrap(), "v0.5.2");
+        assert_eq!(tag(&now, Channel::Rc).unwrap(), "v0.6.0-rc.10");
+        assert_eq!(tag(&now, Channel::Alpha).unwrap(), "v0.7.0-alpha.1");
+        // alpha・rc を入れている人に、次の rc と正式な版を知らせる
+        assert_eq!(
+            tag(&v("0.6.0-alpha.2"), Channel::Rc).unwrap(),
+            "v0.6.0-rc.10"
+        );
+        assert_eq!(tag(&v("0.6.0-rc.10"), Channel::Rc), None);
+        l.push(full("v0.6.0", false));
+        for channel in [Channel::Stable, Channel::Rc] {
+            assert_eq!(pick(&l, &v("0.6.0-rc.10"), channel).unwrap().tag, "v0.6.0");
+        }
     }
 
     #[test]

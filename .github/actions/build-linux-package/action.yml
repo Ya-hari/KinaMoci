@@ -1,7 +1,7 @@
 name: Linux 版を作る
 description: サーバー・辞書ツール・fcitx5 アドオンをビルドして、辞書を作り、.tar.zst と .tar.zst.sha256 を dist/ に作る(Ubuntu のランナー用。リリースには何もしない)
 
-# release.yml(正式な版)と prerelease.yml(Alpha・Beta)が使う。同じ手順で作るため、ここにまとめている。
+# release.yml(正式な版)と prerelease.yml(Alpha・RC)が使う。同じ手順で作るため、ここにまとめている。
 # 再利用のワークフロー(workflow_call)にしない理由は、Windows 版の build-package と同じ(来歴の証明の作り手の名前が変わるため)。
 # 先行版では、呼ぶ前に scripts/release/set-version.sh で版を書き換えておく(Cargo と fcitx5 アドオンの版がそろう)
 inputs:

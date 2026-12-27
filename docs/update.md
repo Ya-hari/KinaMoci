@@ -11,7 +11,26 @@
 - 新しい版があれば、Windows の通知で 1 回だけ知らせる。打っている最中には出さない。「あとで」を押したら、次の版まで知らせない
 - 入れるのは、持ち主が設定画面で押したときだけ。ダウンロードした setup.exe は、ハッシュと来歴の証明で本物かを確かめてから動かす
 - 通知のボタンは `kinamoci:` のリンク。受け付けるのは「開く」(`kinamoci:open?v=<版>`)と「あとで」(`kinamoci:later?v=<版>`)だけ
-- 通道は Stable(既定)・Beta・Alpha。Beta と Alpha は、手で動かすワークフロー(`prerelease.yml`)から、GitHub の「先行リリース」として出す。release-please は Stable だけ
+- 通道は Stable(既定)・RC・Alpha(2026-12-27 に、Beta をやめて RC にした)。RC と Alpha は、手で動かすワークフロー(`prerelease.yml`)から、GitHub の「先行リリース」として出す。release-please は Stable だけ
+
+## 版の段階(持ち主の決定、2026-12-27)
+
+alpha → rc → 正式版の 3 段階。作り方は [release.md](release.md) の「先行版」。
+
+| 段階 | 出してよい基準 |
+|---|---|
+| alpha | 作りかけでもよい。CI が通り、入れて、打てて、元に戻せること |
+| rc | 完成のつもりの版。機能はもう足さない。重い不具合が 0 件で、`my.tsv` の 1 位の正解率が、前の正式版より下がっていないこと |
+| 正式版 | rc を 3 日間ふだん使いして、重い不具合が出なかったら出す。中身は rc と同じ。重い不具合を直したら、次の rc を出して、3 日を数え直す |
+
+- **rc を必ず通すとき:** 変換の仕組み、設定や学習の保存のしかた、更新の仕組み、インストーラーのどれかを変えたとき。修正だけ、小さい機能だけの版は、先行版なしで出してよい
+- **重い不具合:**
+  - 文字が打てない。アプリが落ちる、固まる
+  - 学習・ユーザー辞書・設定が消える
+  - 入れる・更新・消すのに失敗する。ほかの IME が使えなくなる
+  - 入力した内容が外に出る
+  - 1 打鍵が 30 ms を超えるなど、はっきり遅い
+- **1.0.0 までの制限:** 1.0.0 までの版は rc を知らないので、どの通道でも rc を知らせない(エラーにはならず、読み飛ばす)。正式版は今までどおり知らせる。rc を試すには、リリースのページから手で入れる。rc の通知が届くのは、RC の通道が入った版(1.1.0 の予定)を入れたあと
 
 ## 部品: `crates/kinamoci-update`
 
@@ -23,10 +42,10 @@
 | `download_and_verify` | `<置き場所>\<版>\` に setup.exe をダウンロードし、`SHA256SUMS.txt` のハッシュと、証明の束(`KinaMoci-<版>.sigstore.json`)で確かめる。通らなければ消す。setup.exe は動かさない |
 | `State` | `update-state.json` に、確かめた時刻・見つけた版・知らせた版・「あとで」の版を書く。1 日 1 回、同じ版は 1 回 |
 | `parse_link` | `kinamoci:` のリンクを読む。決まりの外のものは何もしない |
-| `current_version` | 今の版(Cargo の版)。先行版のビルドでは、`scripts/release/set-version.sh` が `0.6.0-beta.1` などに替える |
+| `current_version` | 今の版(Cargo の版)。先行版のビルドでは、`scripts/release/set-version.sh` が `1.1.0-rc.1` などに替える |
 
-- **版の順:** semver の順(`0.6.0-alpha.3` < `0.6.0-beta.1` < `0.6.0`)。先行版の印は `alpha.N` と `beta.N` だけを認める
-- **通道:** Stable は正式な版だけ、Beta は正式と Beta、Alpha は全部
+- **版の順:** semver の順(`1.1.0-alpha.3` < `1.1.0-rc.1` < `1.1.0`)。先行版の印は `alpha.N` と `rc.N` だけを認める(前に使っていた `beta.N` も読めるが、もう作らない。rc と同じ扱い)
+- **通道:** Stable は正式な版だけ、RC は正式と rc、Alpha は全部。設定ファイルに書く文字は、RC も `beta` のまま(Beta を選んでいた人はそのまま RC になり、1.0.0 に戻しても読める)
 - **添付:** URL が `https://github.com/Ya-hari/KinaMoci-ime/releases/download/<タグ>/<名前>` のものだけを使う。先行版の印と、GitHub の「先行リリース」の印が食い違うリリースは使わない
 - **つなぎ方:** WinHTTP(Windows のプロキシの設定に従う。TLS 1.2・1.3)。読んでよい相手は `api.github.com` と `github.com` だけ(添付のファイルは、GitHub の中で別の場所に転送される)
 - **本物かの確かめ:** `sigstore-verify`(Apache-2.0)。鍵の一覧(sigstore の trusted root)は部品に入っているものを使い、ネットから取り直さない。作り手は、このリポジトリの `release.yml` か `prerelease.yml` で、`refs/heads/main` から動いたものだけ
@@ -66,7 +85,7 @@
 ## 設定画面の「更新」のページ(`src/update_page.rs`)
 
 - **更新を確かめる**: `UpdateCheck` を読み書きする。オフのときは、自分からはつながない。「確かめる」と「ダウンロードして入れる」は、押したときだけつなぐので、オフでも使える
-- **知らせる版**: Stable・Beta・Alpha。`settings.json` の `update.channel` に書く([settings.md](settings.md))。変えただけでは、つながない
+- **知らせる版**: Stable・RC・Alpha。`settings.json` の `update.channel` に書く(RC は `beta`。[settings.md](settings.md))。変えただけでは、つながない
 - **今すぐ確かめる**: 1 日 1 回の決まりに関係なく確かめ、確かめた時刻も書く
 - **設定画面を開いたとき**: 確かめる設定で、前の確かめから 1 日たっていれば確かめる。サインインのときの確かめと、合わせて 1 日 1 回。Windows の通知は出さない
 - **見つけた版は `update-state.json` に残す。** 同じ日に開き直しても、つながずに案内を出せる。もう入れた版と、今の通道で知らせない版は出さない

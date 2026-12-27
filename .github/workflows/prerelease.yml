@@ -1,6 +1,6 @@
 name: Prerelease
 
-# 先行版(Alpha・Beta)を作る。手で動かしたときだけ。正式な版は release.yml。
+# 先行版(Alpha・RC)を作る。手で動かしたときだけ。正式な版は release.yml。
 # 「公開する」に印を付けると、タグと、GitHub の「先行リリース」を作る(公開なので、1 回ごとに持ち主が決める)。
 # 印を付けなければ、作るだけ(実行の画面に残る)。説明は docs/release.md の「先行版」。
 #
@@ -11,7 +11,7 @@ on:
       channel:
         description: 通道
         type: choice
-        options: [alpha, beta]
+        options: [alpha, rc]
         default: alpha
       base:
         description: 次の正式な版(0.6.0 など)。空なら、開いているリリース PR の版
@@ -67,12 +67,12 @@ jobs:
           version=$(git tag --list | scripts/release/next-prerelease.sh "$CHANNEL" "$BASE")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "::notice::$version を作ります"
-      # beta の説明文は、正式な版と同じ作り方(build-notes.sh)で、releases/generate-notes を使う。この API は書き込みの権限が要り、
+      # rc の説明文は、正式な版と同じ作り方(build-notes.sh)で、releases/generate-notes を使う。この API は書き込みの権限が要り、
       # この仕事の GITHUB_TOKEN(読むだけ)では 403 になる。そこで、説明文の下書き(release-notes.yml)と同じ GitHub App のトークンを使う。
       # 権限は、説明文を作るのに要るものだけに絞る。トークンを渡すのは、次の「説明文を作る」の手順だけ。alpha では使わない
-      - name: GitHub App のトークンを作る(beta の説明文のため)
+      - name: GitHub App のトークンを作る(rc の説明文のため)
         id: app
-        if: ${{ env.APP_ID != '' && inputs.channel == 'beta' }}
+        if: ${{ env.APP_ID != '' && inputs.channel == 'rc' }}
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ secrets.KINAMOCI_APP_ID }}

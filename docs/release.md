@@ -44,24 +44,24 @@ Windows 版のビルドは、main で作った Rust のキャッシュを読み�
 - **紹介文のコメント**: 1 行目に `<!-- kinamoci-notes:intro -->`、その下に紹介文。`release-notes.yml` が、持ち主(OWNER)のコメントのうち、この印で始まる最後のものを、下書きの見出しのすぐ下に入れる。コメントを直したときも作り直す。release-please はコメントを書き換えないので、`main` への push でも消えない。紹介文は、基本は持ち主が書く(セッションが書くのは、持ち主が「はい」を付けて頼んだときだけ)
 - リリース PR の本文の印の間を、手で直さない(消えるため)
 
-## 先行版(Alpha・Beta)
+## 先行版(Alpha・RC)
 
-正式な版の前に試すための版。Actions の「**Prerelease**」([prerelease.yml](../.github/workflows/prerelease.yml))を、手で動かしたときだけできる。正式な版(release-please)とは別で、CHANGELOG や `Cargo.toml` は変えない。
+正式な版の前に試すための版。どの段階で何を出すかの基準は、[update.md](update.md) の「版の段階」。Actions の「**Prerelease**」([prerelease.yml](../.github/workflows/prerelease.yml))を、手で動かしたときだけできる。正式な版(release-please)とは別で、CHANGELOG や `Cargo.toml` は変えない。
 
 | 入力 | 意味 |
 |---|---|
-| 通道 | `alpha` か `beta` |
+| 通道 | `alpha` か `rc` |
 | 次の正式な版 | `0.6.0` など。空なら、開いているリリース PR の版 |
 | 公開する | 印を付けると、タグ `v0.6.0-alpha.1` と GitHub の「先行リリース」を作る。付けなければ、作るだけ(実行の画面に 7 日残る) |
 
 - **「公開する」は、リリースの公開とタグの作成なので、1 回ごとに持ち主が決める**(CLAUDE.md)。セッションが動かしてよいのは、印を付けない「作るだけ」
 - 公開できるのは `main` からだけ。来歴の証明が、`main` から作ったものだけを認めるため
-- **版の名前**: 末尾の数は、同じ種類のいちばん大きい数 + 1(`scripts/release/next-prerelease.sh`)。もう出した正式な版以下の先行版と、beta を出したあとの alpha は作らない(更新の確かめで、古い版として扱われるため)
+- **版の名前**: 末尾の数は、同じ種類のいちばん大きい数 + 1(`scripts/release/next-prerelease.sh`)。もう出した正式な版以下の先行版と、同じ版の rc を出したあとの alpha は作らない(更新の確かめで、古い版として扱われるため)
 - **ビルドの中の版**: ビルドの直前に、その場の `Cargo.toml`・`Cargo.lock`・`frontends/fcitx5/CMakeLists.txt` の版を書き換える(`scripts/release/set-version.sh`。コミットしない)。実行ファイルのプロパティの文字の版・設定画面・「アプリと機能」に `0.6.0-alpha.1` と出る。数字の版は `0.6.0`。fcitx5 アドオンがサーバーに伝える版も `0.6.0-alpha.1` になる(アドオンの設定ファイルの `Version` は、数字の版の `0.6.0`)
 - **作り方**は正式な版と同じ手順(Windows 版は [build-package](../.github/actions/build-package/action.yml)、Linux 版は [build-linux-package](../.github/actions/build-linux-package/action.yml))。ハッシュ・来歴の証明・証明の束も同じように付ける(1 つの束が、zip・setup.exe・.tar.zst を含む)。公開したあとで取り直して確かめる
 - **添付するもの**: Windows 版の zip・`setup.exe`・`SHA256SUMS.txt`・証明の束と、Linux 版の `.tar.zst`・`.tar.zst.sha256`
-- **説明文**(`scripts/release/prerelease-notes.sh`): beta は、前の正式な版からの「リリースに載せる一文」。alpha は、前のタグからのコミットの題。どちらも先頭に「先行版です」の注意が入る
-  - beta の説明文は、書き込みの権限が要る API(`releases/generate-notes`)を使うので、説明文の下書きと同じ GitHub App「KinaMoci」のトークンで作る(権限は contents の書き込みと pull-requests の読み取りだけに絞る)。App の鍵がないと、beta は作れない(alpha は作れる)
+- **説明文**(`scripts/release/prerelease-notes.sh`): rc は、前の正式な版からの「リリースに載せる一文」で、先頭に「正式版の候補(RC)です」の注意が入る。alpha は、前のタグからのコミットの題で、先頭に「先行版(Alpha)です」の注意が入る
+  - rc の説明文は、書き込みの権限が要る API(`releases/generate-notes`)を使うので、説明文の下書きと同じ GitHub App「KinaMoci」のトークンで作る(権限は contents の書き込みと pull-requests の読み取りだけに絞る)。App の鍵がないと、rc は作れない(alpha は作れる)
 - GitHub の「最新のリリース」は正式な版のまま。release-please は、`.release-please-manifest.json` の版と同じタグだけを見るので、先行版のタグがあっても次の版は変わらない
 - 正式な版に戻すときは、正式な版の `setup.exe` を上書きで入れる
 

@@ -80,7 +80,7 @@ impl From<std::io::Error> for UpdateError {
     }
 }
 
-/// 今の版。先行版のビルドでは、`scripts/release/set-version.sh` が Cargo の版を `0.6.0-beta.1` などに替える
+/// 今の版。先行版のビルドでは、`scripts/release/set-version.sh` が Cargo の版を `1.1.0-rc.1` などに替える
 pub fn current_version() -> Version {
     Version::parse(env!("CARGO_PKG_VERSION")).expect("Cargo の版は semver")
 }

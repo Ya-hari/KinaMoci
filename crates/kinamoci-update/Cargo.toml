@@ -8,7 +8,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-# 版の比べ方(0.6.0-alpha.1 < 0.6.0-beta.1 < 0.6.0)
+# 版の比べ方(0.6.0-alpha.1 < 0.6.0-rc.1 < 0.6.0)
 semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

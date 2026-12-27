@@ -232,7 +232,7 @@ impl UpdatePage {
         let mut items = Vec::new();
         for (label, channel) in [
             ("Stable", Channel::Stable),
-            ("Beta", Channel::Beta),
+            ("RC", Channel::Rc),
             ("Alpha", Channel::Alpha),
         ] {
             let on = Self::tap(cx, idle, move |page, cx| page.choose(channel, cx));
@@ -240,7 +240,7 @@ impl UpdatePage {
         }
         let current = match self.channel {
             Channel::Stable => 0,
-            Channel::Beta => 1,
+            Channel::Rc => 1,
             Channel::Alpha => 2,
         };
         let status = match &self.message {
@@ -402,8 +402,12 @@ fn load_state() -> State {
 fn channel_text(channel: Channel) -> &'static str {
     match channel {
         Channel::Stable => "正式な版だけを知らせる",
-        Channel::Beta => "正式な版と、その前に出す試しの版(Beta)を知らせる",
-        Channel::Alpha => "作りかけの版(Alpha)も知らせる。うまく動かないことがあります",
+        Channel::Rc => {
+            "正式な版と、その候補(RC)を知らせる。候補は、機能がそろい、最後の確かめをしている版です"
+        }
+        Channel::Alpha => {
+            "正式な版と候補(RC)に加えて、作りかけの版(Alpha)も知らせる。うまく動かないことがあります"
+        }
     }
 }
 
