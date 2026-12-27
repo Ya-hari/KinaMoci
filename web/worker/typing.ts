@@ -87,7 +87,7 @@ export function networkOf(ip: string): string {
   return groups.slice(0, 4).map((group) => parseInt(group, 16).toString(16)).join(':')
 }
 
-/** 日ごとに変わる秘密を作り、それでハッシュにする。IP アドレスそのものは、どこにも残さない */
+/** 日ごとに変わる秘密を作り、それでハッシュにする。IP アドレスそのものは、D1 には残さない(アクセスの記録には、別に最長 7 日残る) */
 export async function hashIp(ip: string, secret: string, now: number): Promise<string> {
   const daily = await hmac(new TextEncoder().encode(secret), new Date(now).toISOString().slice(0, 10))
   return Array.from(new Uint8Array(await hmac(daily, networkOf(ip))), (byte) => byte.toString(16).padStart(2, '0')).join('')
