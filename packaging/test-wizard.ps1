@@ -45,7 +45,7 @@ try {
         }
     }
     # 正式な版と、先行版(数字の欄に「-alpha.1」を入れられない)の、どちらの名前でも作れること
-    foreach ($version in '0.0.1-alpha.1', '0.0.0') {
+    foreach ($version in '0.0.1-alpha.1', '1.1.0-rc.1', '0.0.0') {
         & $Iscc /Q "/DAppVersion=$version" "/DPackageDir=$pkg" "/O$WorkDir" (Join-Path $PSScriptRoot 'kinamoci.iss')
         if ($LASTEXITCODE -ne 0) { throw "$version のコンパイルに失敗しました(終了コード $LASTEXITCODE)" }
         $setup = Join-Path $WorkDir "KinaMoci-$version-setup.exe"

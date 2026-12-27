@@ -169,11 +169,11 @@ mod tests {
     fn 見つけた版は_入れたあとと通道の外では出さない() {
         let mut s = State::default();
         s.mark_checked(1, Some(Candidate::for_test("0.6.0-beta.1")));
-        assert!(s.known(&v("0.5.2"), Channel::Beta).is_some());
+        assert!(s.known(&v("0.5.2"), Channel::Rc).is_some());
         assert!(s.known(&v("0.5.2"), Channel::Stable).is_none());
-        assert!(s.known(&v("0.6.0-beta.1"), Channel::Beta).is_none());
-        assert!(s.known(&v("0.6.0"), Channel::Beta).is_none());
+        assert!(s.known(&v("0.6.0-beta.1"), Channel::Rc).is_none());
+        assert!(s.known(&v("0.6.0"), Channel::Rc).is_none());
         s.mark_checked(2, None);
-        assert!(s.known(&v("0.5.2"), Channel::Beta).is_none());
+        assert!(s.known(&v("0.5.2"), Channel::Rc).is_none());
     }
 }

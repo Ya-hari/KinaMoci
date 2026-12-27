@@ -137,7 +137,7 @@
 
 | キー | 型・値 | 既定値 |
 |---|---|---|
-| `update.channel` | `"stable"` / `"beta"` / `"alpha"`。どの版まで、更新を知らせるか([update.md](update.md)) | `"stable"` |
+| `update.channel` | `"stable"` / `"beta"` / `"alpha"`。どの版まで、更新を知らせるか。`"beta"` は、画面では「RC」([update.md](update.md)) | `"stable"` |
 
 - 設定画面の「更新」のページで変えられる。使うのは設定画面だけで、サーバーは読まない。知らない値は `"stable"` とみなす
 - ほかの設定の保存(`apply_to`)は、`update` を書き換えない

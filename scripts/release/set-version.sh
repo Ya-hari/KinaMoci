@@ -7,7 +7,7 @@
 # 正式な版は、release-please が書き換える(release-please-config.json の extra-files)。
 set -euo pipefail
 version=${1:?使い方: set-version.sh <版>}
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta)\.[0-9]+)?$ ]] || { echo "::error::版の形が違います: $version" >&2; exit 1; }
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|rc)\.[0-9]+)?$ ]] || { echo "::error::版の形が違います: $version" >&2; exit 1; }
 
 for dir in . crates/kinamoci-zenz; do
     # Cargo.toml: 最初の version = "…"([workspace.package] か [package])

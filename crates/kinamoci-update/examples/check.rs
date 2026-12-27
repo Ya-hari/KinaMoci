@@ -1,6 +1,7 @@
 //! 手で試す: GitHub のリリースの一覧を読み、知らせる版を選び、ダウンロードして確かめる。
 //!
 //! cargo run -p kinamoci-update --example check -- [今の版] [stable|beta|alpha] [ダウンロード先]
+//! 通道は、設定に書く文字で指定する(beta は RC)。
 //! ダウンロード先を省くと、選ぶところまで。setup.exe は動かさない。
 use kinamoci_update::{Channel, Version, check, current_version, download_and_verify};
 

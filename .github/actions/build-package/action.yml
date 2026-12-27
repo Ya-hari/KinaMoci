@@ -1,7 +1,7 @@
 name: 配るものを作る
 description: ビルドして、辞書を作り、zip・setup.exe・Eigen のソース・SHA256SUMS.txt を dist/ に作る(Windows のランナー用。リリースには何もしない)
 
-# release.yml(正式な版)と prerelease.yml(Alpha・Beta)が使う。同じ手順で作るため、ここにまとめている。
+# release.yml(正式な版)と prerelease.yml(Alpha・RC)が使う。同じ手順で作るため、ここにまとめている。
 # 再利用のワークフロー(workflow_call)にはしない。来歴の証明の作り手の名前が、呼んだ側ではなく、そのワークフローになるため
 # (kinamoci-update の ALLOWED_SIGNERS は、release.yml と prerelease.yml だけを認める)。
 #

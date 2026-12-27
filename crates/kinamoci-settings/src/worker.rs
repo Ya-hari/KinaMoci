@@ -586,10 +586,10 @@ mod tests {
         let (tx, rx) = mpsc::channel();
         // まだファイルがなくても書ける。待っている保存も、一緒に書く
         tx.send(Command::Save(settings.clone())).unwrap();
-        tx.send(Command::SaveChannel(Channel::Beta)).unwrap();
+        tx.send(Command::SaveChannel(Channel::Rc)).unwrap();
         tx.send(Command::Quit).unwrap();
         stopped_worker(path.clone()).run(rx, |_| {});
-        assert_eq!(channel_in(&path), Some(Channel::Beta));
+        assert_eq!(channel_in(&path), Some(Channel::Rc));
         let saved = settings::load(&path).settings;
         assert_eq!(saved.appearance.candidate_window.font_size, 20);
 
@@ -601,7 +601,7 @@ mod tests {
         tx.send(Command::Save(settings)).unwrap();
         tx.send(Command::Quit).unwrap();
         stopped_worker(path.clone()).run(rx, |_| {});
-        assert_eq!(channel_in(&path), Some(Channel::Beta));
+        assert_eq!(channel_in(&path), Some(Channel::Rc));
 
         // 知らせる版だけを変えても、ほかの設定は変わらない
         let (tx, rx) = mpsc::channel();
