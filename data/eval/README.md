@@ -70,6 +70,14 @@ v1(5列目が `note`)のファイルは、先頭に `# reading	expected	tags	lef
 | `homonym` `loanword` `youon` `long` | 日本語だけの文: 同音の語・カタカナ語・拗音・長い文 |
 | `like-english` | 日本語だけの文: ローマ字が英単語と同じ綴りになる語がある(`だめ` は `dame`、`まけ` は `make`) |
 
+[tatoeba/](tatoeba/) には、[Tatoeba](https://tatoeba.org/) の文があります。**ライセンスは CC BY 2.0 FR** で、コードとは別です([THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md))。各行の `note` は「文の ID 作者」です。`english/` と同じで、`data/eval` を渡しても読みません。
+
+- `english.tsv`(5000 文): 英語だけの文。`reading` は打つ文そのまま(空白と大文字を含む)なので、`--english-only` でだけ使います。ふつうの評価では、意味のある数字になりません
+- `japanese.tsv`(10000 文): 日本語だけの文。読みは、Tatoeba のふりがなのうち、**人が見直した印のあるもの**だけから作りました。それでも、**読みの誤りは混ざっています**(もとは機械が付けた読みで、見直しの漏れがある。「私」が「わたし」か「わたくし」かのような、どちらでもよいものもある)。正解の書き方も、書いた人の 1 通りだけです。割合そのものより、変更の前後の差を見てください
+- **偏り:** 書いた人が偏っています。英語は 5000 文のうち 1842 文が 1 人(CK)のもので、Tom か Mary の出る文が 1281 文。日本語は、6746 文が 2 人のもので、トムなどの出る文が 1111 文。教科書のような文が多く、チャットの文とは違います
+- 作り直すとき: `python3 scripts/corpus/tatoeba.py`。もとのファイルは毎週置き換わるので、`scripts/corpus/tatoeba.sha256` と合わなくなったら、同じセットは作り直せません(リポジトリの TSV を正とする)
+- タグ: `words-5-8`(英語の語の数)、`chars-11-20`(日本語の字の数)、`apostrophe` `digit` `katakana`
+
 [sudachi-sample.tsv](sudachi-sample.tsv) は、SudachiDict にあって Mozc の辞書にない名詞から無作為に選んだ 100 語です(タグ `sudachi`)。SudachiDict の取り込みの効果を測るためのもので、語は SudachiDict(Apache-2.0)から取っています。
 
 Wikipedia の文から作る評価セット(2000 文、タグ `wiki`)は CC BY-SA なので、リポジトリには入れず `work/corpus/wiki/eval/wiki.tsv` に作ります(作り方は [docs/corpus.md](../docs/corpus.md))。結果の数字だけを PR などに書きます。
@@ -103,10 +111,14 @@ cargo run --release -p kinamoci-eval -- --save work/eval-result.json            
 ```sh
 # 打って、Enter で確定した文字列を比べる。偽の英語の数も出る。`--single-n` は「ん」を n 1 つで打つ(kakuninplease)
 kinamoci-eval data/eval/english <辞書> --lm lm.kmlm --lm-weight 0.5 --english-check --single-n --miss-kinds
+# 英語だけの文が、英語のまま出るか
+kinamoci-eval data/eval/tatoeba/english.tsv <辞書> --lm lm.kmlm --lm-weight 0.5 --english-only
 # Zenz の補正の前と後(Space で変換したあと)。kinamoci-zenz は crates/kinamoci-zenz でビルドする。モデルの隣に .meta.json が要る
 kinamoci-eval work/eval-private/my.tsv <辞書> --lm lm.kmlm --lm-weight 0.5 --zenz kinamoci-zenz --zenz-model zenz.gguf --miss-kinds
 ```
 
+- `--english-only` は、英語だけの文を、空白(入力中は「変換」のキー)や大文字も含めて打ち、英語のまま出るかを、文ごと・語ごとに数えます。空白は確定した文字列に残らないので、数えません。`--english-only-lowercase` を足すと、全部小文字にして打ちます
+- 文の多いセットは、`--eval-threads 8` で速くなります(`--english-check` の 1 打鍵の時間は、並べると当てにならない)
 - `--zenz` に `--live-matrix every`(1 打鍵ごとに手が止まる)か `each`(止まる所を 1 か所ずつ、全部試す。遅いので少ない問題で)を足すと、ライブ変換と Zenz のオン・オフの 4 通りで、確定した文字列を比べます
 - `<辞書>` は、製品と同じ `--dict base-mozc.kmdic --dict sudachi.kmdic --dict zipcode.kmdic --dict english.kmdic --connection mozc.kmcon`
 - `--miss-kinds` は、1 位が外れた文を、いちばん近い正解との文字の違いから、種類ごとに数えます。意味は見ない目安です。数だけを出すので、自分のテストセットでも使えます

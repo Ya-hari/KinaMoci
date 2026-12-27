@@ -11,6 +11,7 @@
 //! kinamoci-eval work/eval-private --lm work/lm/L4.kmlm --lm-weight 0.5 --learn   # 学習の効果と害(数字だけを出す)
 //! kinamoci-eval data/eval/english --dict ... --lm lm.kmlm --lm-weight 0.5 --english-check --single-n --miss-kinds   # 英語まじりと偽の英語
 //! kinamoci-eval work/eval-private --dict ... --lm lm.kmlm --lm-weight 0.5 --zenz kinamoci-zenz --zenz-model zenz.gguf --miss-kinds   # Zenz の補正の前後
+//! kinamoci-eval data/eval/tatoeba/english.tsv --english-only --dict ...   # 英語だけの文が、英語のまま出るか
 //! kinamoci-eval --export-typo-log typo-log.tsv --typo-out work/eval-private/typos/from-log.tsv   # 打ち間違いの記録から、テストセットの材料を書き出す
 //! ```
 //!
@@ -18,6 +19,7 @@
 
 mod coverage;
 mod english_check;
+mod english_only;
 mod keystroke;
 mod learn;
 mod live_matrix;
@@ -60,7 +62,7 @@ struct Cli {
     #[arg(default_value = "data/eval")]
     inputs: Vec<PathBuf>,
 
-    /// 評価を並列に行うスレッド数(既定は利用可能な論理コア数)
+    /// 評価を並列に行うスレッド数(既定は利用可能な論理コア数。`--english-check` だけは 1)
     #[arg(long)]
     eval_threads: Option<usize>,
 
@@ -156,6 +158,15 @@ struct Cli {
     /// 正解に英字がない問題で、英字が出た数(偽の英語)を数える。数だけを出す
     #[arg(long)]
     english_check: bool,
+
+    /// 英語だけの文(`data/eval/tatoeba/english.tsv`)を、空白や大文字も含めてそのまま打って、英語のまま出るかを測る。
+    /// `--english-only-lowercase` を足すと、全部小文字にして打つ
+    #[arg(long)]
+    english_only: bool,
+
+    /// `--english-only` で、全部小文字にして打つ
+    #[arg(long, requires = "english_only")]
+    english_only_lowercase: bool,
 
     /// `--english-check` と `--zenz` で、ヘボン式(`cha`)でなく、訓令式(`tya`)で打つ
     #[arg(long, alias = "english-kunrei")]
@@ -567,8 +578,28 @@ fn main() -> Result<(), Box<dyn Error>> {
                 &converter,
                 &cases,
                 cli.typing_style(),
+                // 1 打鍵の時間も出すので、指定がなければ 1 本
+                cli.eval_threads.unwrap_or(1),
                 cli.failures,
                 cli.miss_kinds
+            )
+        );
+        return Ok(());
+    }
+    if cli.english_only {
+        if let Some(model) = model {
+            let weight = cli.lm_weight.last().copied().unwrap_or(1.0);
+            if !converter.attach_language_model(model, weight) {
+                return Err("言語モデルを使えません".into());
+            }
+        }
+        print!(
+            "{}",
+            english_only::report(
+                &converter,
+                &cases,
+                cli.english_only_lowercase,
+                cli.eval_threads.unwrap_or_else(default_eval_threads)
             )
         );
         return Ok(());

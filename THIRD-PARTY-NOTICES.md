@@ -116,3 +116,13 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
+
+## Tatoeba の文(評価セット)
+
+**このファイルは、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**
+
+- 対象: リポジトリの `data/eval/tatoeba/english.tsv`(英語 5000 文)と `japanese.tsv`(日本語 10000 文と、その読み)。変換の精度を測るためだけのもので、**配布するパッケージには入っていません**
+- 出典: Tatoeba(<https://tatoeba.org/>)の執筆者。2026-12-26 の週次のファイル。文ごとの ID と作者は、各行の最後の列にあります(元の文は `https://tatoeba.org/sentences/show/<文の ID>`)
+- 変更: 決まった乱数で一部の文を選びました。文は変えていません。日本語の読みは、Tatoeba のふりがなを、ひらがなだけの文に直したものです。全角の数字を半角にした文も、正解の 1 つとして足しています
+- ライセンス: Creative Commons 表示 2.0 フランス(CC BY 2.0 FR)。<https://creativecommons.org/licenses/by/2.0/fr/>
+- 無保証です。条件は、上のライセンスのとおりです
