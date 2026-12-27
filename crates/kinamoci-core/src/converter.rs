@@ -406,6 +406,26 @@ impl Converter {
         })
     }
 
+    /// 読み `reading`(かなにならない英字は、そのまま)が、英単語の辞書の語か。使わないときは `false`。
+    pub(crate) fn is_english_word(&self, reading: &str) -> bool {
+        self.english
+            .filter(|_| self.english_enabled.load(Ordering::Relaxed))
+            .is_some_and(|i| !self.dictionaries[i].lookup(reading).is_empty())
+    }
+
+    /// 読み `reading` が、`iPhone` のように、小文字の `i` と大文字で始まる表記の、英単語の辞書の語か。
+    pub(crate) fn is_small_i_name(&self, reading: &str) -> bool {
+        self.english
+            .filter(|_| self.english_enabled.load(Ordering::Relaxed))
+            .is_some_and(|i| {
+                self.dictionaries[i].lookup(reading).iter().any(|e| {
+                    let mut chars = e.surface.chars();
+                    chars.next() == Some('i')
+                        && chars.next().is_some_and(|c| c.is_ascii_uppercase())
+                })
+            })
+    }
+
     /// 読み `reading` で始まる英単語が、英単語の辞書にあるか(英単語の頭として読めるか)。
     /// 英単語の辞書を使わないときは `false`。
     pub(crate) fn english_prefix(&self, reading: &str) -> bool {

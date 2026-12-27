@@ -70,6 +70,8 @@ v1(5列目が `note`)のファイルは、先頭に `# reading	expected	tags	lef
 | `homonym` `loanword` `youon` `long` | 日本語だけの文: 同音の語・カタカナ語・拗音・長い文 |
 | `like-english` | 日本語だけの文: ローマ字が英単語と同じ綴りになる語がある(`だめ` は `dame`、`まけ` は `make`) |
 
+`english/capitals.tsv`(493 問)は、大文字の略語や名前のすぐあとに日本語を打つ問題です(`IMEの` `Googleを`)。大文字のある問題は、`--english-check` に `--uppercase` を足したときだけ測ります。タグは `acronym`(略語)、`name`(名前)、`alone`(英字だけの語)です。
+
 [tatoeba/](tatoeba/) には、[Tatoeba](https://tatoeba.org/) の文があります。**ライセンスは CC BY 2.0 FR** で、コードとは別です([THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md))。各行の `note` は「文の ID 作者」です。`english/` と同じで、`data/eval` を渡しても読みません。
 
 - `english.tsv`(5000 文): 英語だけの文。`reading` は打つ文そのまま(空白と大文字を含む)なので、`--english-only` でだけ使います。ふつうの評価では、意味のある数字になりません

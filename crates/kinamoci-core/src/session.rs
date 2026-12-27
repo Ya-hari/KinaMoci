@@ -288,20 +288,30 @@ struct InputBuffer {
     fix_settled: usize,
     /// 大文字を打った位置(`raw` の添え字)。そこから先は、英字のまま
     literal_from: Option<usize>,
+    /// 大文字を含む語のうち、すぐあとに日本語が続いているもの(`IME|の`)の、`raw` の範囲。`raw` では全角の英字に
+    /// してあり、ローマ字にならない。続きを打つたびに、半角に戻して調べ直す([`InputBuffer::judge_names`])
+    names: Vec<std::ops::Range<usize>>,
     /// カーソルより右の文字(画面に出ているとおりの文字。もう、ローマ字にはしない)。
     /// `raw` は、カーソルより左だけ。
     after: Vec<char>,
     /// ローマ字を切る位置(`raw` の添え字。その文字の前で、保留中のローマ字を確定させる)。
     /// 英単語のすぐあとに日本語を打ったとき、英単語の最後の英字と、続くかなのローマ字をつなげない(`discord|de`)
     breaks: Vec<usize>,
-    /// 比べた読みの組(切らない読み, 切った読み)と、切ったほうが良かったか(打鍵ごとに変換し直さないため)
-    break_scores: std::collections::HashMap<(String, String), bool>,
-    /// 引いた(読み, 打ったキー, 続くキーとつながると拗音になるか)が、英単語で終わるか
-    english_ends: std::collections::HashMap<(String, String, bool), bool>,
+    /// 切れ目の調べの、覚えておく結果
+    break_cache: Box<BreakCache>,
     /// 英語の文の続きとして、打ったとおりの英字で見せているか(`literal_from` は先頭になる)
     english: bool,
     /// Space で、打ったとおりの英字と半角の空白を確定するか(英語の語とみなしたか)
     english_space: bool,
+}
+
+/// 切れ目を調べた結果(打鍵ごとに、変換し直したり、引き直したりしないため)。
+#[derive(Debug, Clone, Default)]
+struct BreakCache {
+    /// 比べた読みの組(切らない読み, 切った読み)と、切ったほうが良かったか(打鍵ごとに変換し直さないため)
+    scores: std::collections::HashMap<(String, String), bool>,
+    /// 引いた(読み, 打ったキー, 続くキーとつながると拗音になるか)が、英単語で終わるか
+    ends: std::collections::HashMap<(String, String, bool), bool>,
 }
 
 /// 英単語の切れ目を調べ直す、末尾の打鍵の数。
@@ -344,16 +354,25 @@ fn compose(table: &Arc<RomajiTable>, chars: &[char], breaks: &[usize], offset: u
 
 /// 半角の英字(ASCII の英字)を、全角にする。ほかの文字は、そのまま。
 fn fullwidth_letters(text: &str) -> String {
-    text.chars()
-        .map(|c| {
-            if c.is_ascii_alphabetic() {
-                // 全角の英字は、半角の英字から 0xFEE0 離れている
-                char::from_u32(c as u32 + 0xFEE0).unwrap_or(c)
-            } else {
-                c
-            }
-        })
-        .collect()
+    text.chars().map(fullwidth_letter).collect()
+}
+
+/// [`fullwidth_letters`] の 1 文字(全角の英字は、半角の英字から 0xFEE0 離れている)。
+fn fullwidth_letter(c: char) -> char {
+    if c.is_ascii_alphabetic() {
+        char::from_u32(c as u32 + 0xFEE0).unwrap_or(c)
+    } else {
+        c
+    }
+}
+
+/// 全角の英字を、半角にする。ほかの文字は、そのまま。
+fn halfwidth_letter(c: char) -> char {
+    if matches!(c, 'Ａ'..='Ｚ' | 'ａ'..='ｚ') {
+        char::from_u32(c as u32 - 0xFEE0).unwrap_or(c)
+    } else {
+        c
+    }
 }
 
 impl InputBuffer {
@@ -364,10 +383,10 @@ impl InputBuffer {
             fix: Vec::new(),
             fix_settled: 0,
             literal_from: None,
+            names: Vec::new(),
             after: Vec::new(),
             breaks: Vec::new(),
-            break_scores: std::collections::HashMap::new(),
-            english_ends: std::collections::HashMap::new(),
+            break_cache: Box::default(),
             english: false,
             english_space: false,
         }
@@ -387,6 +406,9 @@ impl InputBuffer {
 
     /// 打ったキーが英語の語か、見分け直す。`before` は、すぐ前に続いている英語の語の数。
     fn judge_english(&mut self, converter: Option<&Converter>, before: usize) {
+        if let Some(converter) = converter {
+            self.judge_names(converter);
+        }
         if !self.after.is_empty() {
             // カーソルを動かしたあとは、見せ方を変えない
             self.english_space = self.english;
@@ -403,6 +425,71 @@ impl InputBuffer {
         });
         self.set_english(is_english && before > 0);
         self.english_space = is_english;
+    }
+
+    /// 大文字を含む語([`InputBuffer::names`])を、打ったとおりの半角に戻す。
+    fn restore_names(&mut self) {
+        let Some(first) = self.names.first().map(|n| n.start) else {
+            return;
+        };
+        for range in std::mem::take(&mut self.names) {
+            for c in &mut self.raw[range] {
+                *c = halfwidth_letter(*c);
+            }
+        }
+        if self.literal_from.is_none_or(|from| from > first) {
+            self.literal_from = Some(first);
+        }
+        self.clear_fix();
+    }
+
+    /// 読みを作り直したあとの、大文字を含む語の場所を探し直す(全角の英字の並び)。
+    fn find_names(&mut self) {
+        if self.names.is_empty() {
+            return;
+        }
+        self.names.clear();
+        for (i, &c) in self.raw.iter().enumerate() {
+            if halfwidth_letter(c) == c {
+                continue;
+            }
+            match self.names.last_mut() {
+                Some(last) if last.end == i => last.end = i + 1,
+                _ => self.names.push(i..i + 1),
+            }
+        }
+    }
+
+    /// 大文字から始まる英字のままの部分に、日本語が続いているか調べ直す。続いていれば、語の部分だけを英字のままにして、
+    /// 続きはローマ字にする(`IMEnogakushuu` は `IMEのがくしゅう`)。
+    fn judge_names(&mut self, converter: &Converter) {
+        if self.english || !self.after.is_empty() {
+            return;
+        }
+        // `iPhone` の `i` は、「い」にしない
+        if let Some(from) = self.literal_from
+            && from > 0
+            && self.raw[from - 1] == 'i'
+            && typed_lang::starts_with_small_i(converter, &self.table, &self.raw[from - 1..])
+        {
+            self.literal_from = Some(from - 1);
+        }
+        while let Some(from) = self.literal_from {
+            let Some(head) =
+                typed_lang::name_before_japanese(converter, &self.table, &self.raw[from..])
+            else {
+                return;
+            };
+            let range = from..from + head;
+            for c in &mut self.raw[range.clone()] {
+                *c = fullwidth_letter(*c);
+            }
+            self.names.push(range.clone());
+            self.literal_from = self.raw[range.end..]
+                .iter()
+                .position(char::is_ascii_uppercase)
+                .map(|i| range.end + i);
+        }
     }
 
     fn clear_fix(&mut self) {
@@ -515,6 +602,12 @@ impl InputBuffer {
     fn head_text(&self) -> String {
         let (romaji, literal) = self.split();
         let mut text = fullwidth_letters(&self.composer(romaji).preedit());
+        for name in &self.names {
+            // 打ったとおりの半角で見せる(文字の数は変わらない)
+            let wide: String = self.raw[name.clone()].iter().collect();
+            let half: String = wide.chars().map(halfwidth_letter).collect();
+            text = text.replacen(&wide, &half, 1);
+        }
         text.extend(literal);
         text
     }
@@ -538,6 +631,7 @@ impl InputBuffer {
     fn set_head(&mut self, chars: &[char]) {
         self.clear_fix();
         self.breaks.clear();
+        self.names.clear();
         self.raw.clear();
         self.literal_from = self.english.then_some(0);
         for &c in chars {
@@ -589,6 +683,7 @@ impl InputBuffer {
     }
 
     fn push(&mut self, c: char) {
+        self.restore_names();
         if self.literal_from.is_none() && c.is_ascii_uppercase() {
             self.literal_from = Some(self.raw.len());
             self.clear_fix();
@@ -605,6 +700,10 @@ impl InputBuffer {
         if self.raw.is_empty() {
             return;
         }
+        // 日本語の部分を全部消したら、語を打ったところに戻す
+        if self.names.last().is_some_and(|n| n.end == self.raw.len()) {
+            self.restore_names();
+        }
         let (romaji, literal) = self.split();
         if literal.is_empty() {
             let composer = self.composer(romaji);
@@ -614,6 +713,7 @@ impl InputBuffer {
                 let mut rest: Vec<char> = kana.chars().collect();
                 rest.pop();
                 self.raw = rest;
+                self.find_names();
                 self.clear_fix();
                 return;
             }
@@ -699,11 +799,11 @@ impl InputBuffer {
             // `tya` `rya` などは、日本語の拗音のローマ字でもある
             let youon = self.raw[p] == 'y';
             let word = (reading, keys, youon);
-            let ends = match self.english_ends.get(&word) {
+            let ends = match self.break_cache.ends.get(&word) {
                 Some(&ends) => ends,
                 None => {
                     let ends = converter.english_word_ends(&word.0, &word.1, youon);
-                    self.english_ends.insert(word.clone(), ends);
+                    self.break_cache.ends.insert(word.clone(), ends);
                     ends
                 }
             };
@@ -751,7 +851,7 @@ impl InputBuffer {
                 score
             };
             let key = (plain.clone(), split.clone());
-            let better = match self.break_scores.get(&key) {
+            let better = match self.break_cache.scores.get(&key) {
                 Some(&better) => better,
                 None => {
                     scored = true;
@@ -767,7 +867,7 @@ impl InputBuffer {
                         && !ends_with_common_it_word(&word.1);
                     let margin = if doubtful { SHORT_WORD_MARGIN } else { 0.0 };
                     let better = split_score + margin < plain_score;
-                    self.break_scores.insert(key, better);
+                    self.break_cache.scores.insert(key, better);
                     better
                 }
             };
@@ -4580,6 +4680,92 @@ mod tests {
         // 大文字を消したら、また、ローマ字になる
         assert_eq!(preedit_text(&key(&mut s, Key::Backspace, None)), "か");
         assert_eq!(preedit_text(&type_str(&mut s, "ta", None)), "かた");
+    }
+
+    /// 大文字の語のあとの日本語を見分ける変換器。
+    fn names_engine() -> Converter {
+        let engine = crate::testutil::mini_with_english(
+            "english",
+            &[
+                ("ごおｇぇ", "google"),
+                ("いｐほね", "iPhone"),
+                ("ぴｔほん", "python"),
+                ("ぎてゅｂ", "github"),
+                ("ごおｄ", "good"),
+            ],
+        );
+        engine.attach_typed_lang(crate::typed_lang::tests::table());
+        engine
+    }
+
+    #[test]
+    fn japanese_after_a_name_in_capitals_is_read_as_kana() {
+        let engine = names_engine();
+        let shown = |typed: &str| {
+            let mut s = session();
+            preedit_text(&type_str(&mut s, typed, Some(&engine)))
+        };
+        assert_eq!(shown("IMEnogakushuudeeta"), "IMEのがくしゅうでえた");
+        assert_eq!(shown("APIwo"), "APIを");
+        assert_eq!(shown("PCgaugokanai"), "PCがうごかない");
+        assert_eq!(shown("Googlewotsukau"), "Googleをつかう");
+        assert_eq!(shown("GitHubnosettei"), "GitHubのせってい");
+        assert_eq!(shown("kyouhaIMEwotsukau"), "きょうはIMEをつかう");
+        assert_eq!(shown("IMEnoAPIwo"), "IMEのAPIを");
+        assert_eq!(shown("iPhonewotsukau"), "iPhoneをつかう");
+        assert_eq!(shown("kyouhaiPhonewo"), "きょうはiPhoneを");
+        // 英字だけの語は、今までどおり
+        for word in [
+            "IME",
+            "PCs",
+            "URLs",
+            "GitHub",
+            "Google",
+            "Hello",
+            "README",
+            "Rust",
+            "OpenAI",
+            "Goodnight",
+            "NumPy",
+            "Yanni",
+            "iPhone",
+        ] {
+            assert_eq!(shown(word), word);
+        }
+    }
+
+    #[test]
+    fn backspace_after_a_name_in_capitals_goes_back_to_the_name() {
+        let engine = names_engine();
+        let mut s = session();
+        type_str(&mut s, "kyouhaIMEnoga", Some(&engine));
+        for expected in ["きょうはIMEの", "きょうはIME", "きょうはIM"] {
+            assert_eq!(
+                preedit_text(&key(&mut s, Key::Backspace, Some(&engine))),
+                expected
+            );
+        }
+        assert_eq!(
+            preedit_text(&type_str(&mut s, "Ewo", Some(&engine))),
+            "きょうはIMEを"
+        );
+    }
+
+    #[test]
+    fn space_after_a_name_and_japanese_converts() {
+        let engine = names_engine();
+        let mut s = session();
+        type_str(&mut s, "IMEha", Some(&engine));
+        let out = key(&mut s, Key::Space, Some(&engine));
+        assert_eq!(out.committed, None);
+        assert_eq!(preedit_text(&out), "IMEは");
+        // 語だけなら、英語の語として、空白を付けて確定する(今までどおり)
+        let mut s = session();
+        type_str(&mut s, "IME", Some(&engine));
+        assert_eq!(
+            key(&mut s, Key::Space, Some(&engine)).committed.as_deref(),
+            Some("IME ")
+        );
     }
 
     #[test]

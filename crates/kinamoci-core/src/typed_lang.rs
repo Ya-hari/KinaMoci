@@ -4,8 +4,10 @@
 //! 表を付けなければ([`Converter::attach_typed_lang`](crate::Converter::attach_typed_lang))、何もしない。
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use crate::converter::Converter;
+use crate::romaji::{Composer, RomajiTable};
 
 /// 英語の文の外で、小文字の語を英語とみなす点(これより大きい)。
 const ENTER: i32 = 80;
@@ -151,6 +153,109 @@ pub(crate) fn is_english(converter: &Converter, keys: &[char], before: usize, ka
             1 => SECOND,
             _ => RUNNING,
         }
+}
+
+/// 大文字の語のすぐあとに来ると、日本語が続いているとみなす、読みの始まり(助詞など)。
+const AFTER_NAME: &[&str] = &[
+    "の", "を", "は", "が", "に", "で", "と", "も", "や", "へ", "から", "まで", "って", "だ",
+    "より", "さん",
+];
+
+/// `keys`(`iPhone…`)が、小文字の `i` で始まる名前か(`iPhone` `iPad` のように、3 字以上が英単語の辞書の語)。
+pub(crate) fn starts_with_small_i(
+    converter: &Converter,
+    romaji: &Arc<RomajiTable>,
+    keys: &[char],
+) -> bool {
+    let word: Vec<char> = keys.iter().map(char::to_ascii_lowercase).collect();
+    (MIN_NAME..=word.len()).any(|end| {
+        let mut composer = Composer::new(Arc::clone(romaji));
+        composer.push_str(&word[..end].iter().collect::<String>());
+        composer.flush();
+        // `kaiIn` のような、たまたまの並びを避ける: 辞書の表記も `i` のあとが大文字
+        converter.is_small_i_name(&composer.kana())
+    })
+}
+
+/// 日本語が続く語の、最小の長さ。
+const MIN_NAME: usize = 3;
+
+/// `keys`(大文字で始まる英字)が、英字の語と、そのあとの日本語なら、語の長さ(`IMEnogakushuu` は 3)。
+///
+/// - 大文字が 2 つ以上続く略語(`IME`)のあとの、小文字: かなとして読めて、英語らしくなければ、日本語
+/// - ほかの語(`Google`): 前の部分が、知っている英単語で、続きが助詞などで始まるときだけ。英単語の途中かもしれない間は、待つ
+pub(crate) fn name_before_japanese(
+    converter: &Converter,
+    romaji: &Arc<RomajiTable>,
+    keys: &[char],
+) -> Option<usize> {
+    let table = converter.typed_lang()?;
+    // 次の大文字の語の手前まで(`IMEnoAPIwo`)だけを見る
+    let caps = keys
+        .iter()
+        .take_while(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+        .count();
+    let kana = |keys: &[char]| {
+        let mut composer = Composer::new(Arc::clone(romaji));
+        composer.push_str(&keys.iter().collect::<String>());
+        (composer.kana(), composer.pending().to_string())
+    };
+    // 日本語の続き: 1 字以上がかなになり、かなにならない英字が残らない
+    let japanese = |tail: &[char]| {
+        let (text, _) = kana(tail);
+        (!text.is_empty() && !text.contains(|c: char| c.is_ascii_alphabetic())).then_some(text)
+    };
+    let until_capital = |from: usize| {
+        let len = keys[from..]
+            .iter()
+            .position(char::is_ascii_uppercase)
+            .unwrap_or(keys.len() - from);
+        &keys[from..from + len]
+    };
+    let lower = |keys: &[char]| -> String { keys.iter().map(char::to_ascii_lowercase).collect() };
+    // 辞書の英単語は、かなにした読みで引く(末尾の `n` は「ん」)。かなとして全部読める語は、点の表で見る
+    let reading = |word: &str| {
+        let (mut text, pending) = kana(&word.chars().collect::<Vec<_>>());
+        text.push_str(if pending == "n" { "ん" } else { &pending });
+        text
+    };
+    let known = |word: &str| {
+        converter.is_english_word(&reading(word))
+            || table.words.get(word).is_some_and(|&s| i32::from(s) > ENTER)
+    };
+
+    if caps >= 2 {
+        let tail = until_capital(caps);
+        let text = japanese(tail)?;
+        let letters = lower(tail);
+        let particle = AFTER_NAME.contains(&text.as_str());
+        let english = known(&lower(&keys[..caps + tail.len()]))
+            || table
+                .score(letters.trim_matches(|c: char| !c.is_ascii_lowercase()))
+                .is_some_and(|s| s > SECOND);
+        return (particle || !english).then_some(caps);
+    }
+    // 語の中の大文字(`GitHub`)も、語の一部
+    let last_capital = keys.iter().rposition(char::is_ascii_uppercase)?;
+    let word = lower(keys);
+    // 打っている途中の、長い英単語かもしれない(`Cartoon` の `Carto`)
+    if known(&word)
+        || converter.english_prefix(&reading(&word))
+        || word
+            .strip_suffix('n')
+            .is_some_and(|w| converter.english_prefix(&reading(w)))
+    {
+        return None;
+    }
+    (MIN_NAME.max(last_capital + 1)..keys.len())
+        .rev()
+        .find(|&end| {
+            let head = &word[..end];
+            japanese(&keys[end..]).is_some_and(|text| AFTER_NAME.iter().any(|p| text.starts_with(p)))
+                // 3 字の語は、人名の頭とも重なる(`Yan|ni`)ので、自作の技術用語の一覧の語(`Git`)だけ
+                && (end > MIN_NAME || converter.technical_term_ends(&reading(head)))
+                && known(head)
+        })
 }
 
 #[cfg(test)]
