@@ -269,7 +269,7 @@ try {
     Check (Test-Path -LiteralPath (Join-Path $tmp 'KinaMoci-setup.log')) '記録が残る'
     Check ($script:output -match '\[admin\]') '記録に、昇格した側の分も入る'
     $details = Get-Details
-    foreach ($line in 'LOG check-files', 'LOG check-ime', 'LOG admin-ok', 'LOG same kinamoci_tsf.dll', 'DATA 1/8, LOG same base-mozc.kmdic', 'DATA 6/8, LOG same lm.kmlm', 'DATA 8/8, LOG same zenz.gguf.meta.json',
+    foreach ($line in 'LOG check-files', 'LOG check-ime', 'LOG admin-ok', 'LOG same kinamoci_tsf.dll', 'DATA 1/9, LOG same base-mozc.kmdic', 'DATA 7/9, LOG same lm.kmlm', 'DATA 9/9, LOG same zenz.gguf.meta.json',
         'LOG reg-com, LOG reg-tip, LOG reg-profile, LOG reg-category', 'LOG task-on', 'LOG entry', 'LOG shortcut-recovery, LOG shortcut-settings', 'LOG server-running') {
         Check ($details.Contains($line)) "記録の欄: $line"
     }
