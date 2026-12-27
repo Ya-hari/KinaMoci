@@ -27,7 +27,44 @@ pub fn mini_with_packs(packs: &[Pack]) -> Converter {
 /// 辞書パックの名前と、語(読み, 表記)。
 pub type Pack<'a> = (&'a str, &'a [(&'a str, &'a str)]);
 
+/// [`mini`] に、オタクパックの、順位を決めた語(読み, 表記, 予測の順位, 変換の順位)を足して、オンにした変換器。
+#[cfg(test)]
+pub(crate) fn mini_with_ranked(words: &[(&str, &str, Option<u8>, Option<u8>)]) -> Converter {
+    use crate::ranked::RankedWord;
+    let words: Vec<RankedWord> = words
+        .iter()
+        .map(|&(reading, surface, predict, convert)| RankedWord {
+            reading: reading.into(),
+            surface: surface.into(),
+            predict,
+            convert,
+            from: None,
+        })
+        .collect();
+    mini_with_ranked_words(&words)
+}
+
+/// [`mini_with_ranked`] の、[`RankedWord`](crate::ranked::RankedWord) を渡す形。
+#[cfg(test)]
+pub(crate) fn mini_with_ranked_words(words: &[crate::ranked::RankedWord]) -> Converter {
+    use crate::ranked::write_meta;
+    let mut meta = serde_json::json!({"name": "otaku"});
+    write_meta(&mut meta, words);
+    let converter = build_with(&[], &[("otaku", &[])], &meta.to_string());
+    converter.set_pack_enabled("otaku", true);
+    converter
+}
+
 fn build(extra: &[(&str, u16, u16, i16, &str)], packs: &[Pack]) -> Converter {
+    build_with(extra, packs, "")
+}
+
+/// `otaku_meta` は、オタクパックの META(空なら、名前だけ)。
+fn build_with(
+    extra: &[(&str, u16, u16, i16, &str)],
+    packs: &[Pack],
+    otaku_meta: &str,
+) -> Converter {
     let conn_text = include_str!("../../../data/testdict/mini-connection.tsv");
     let conn_bytes = ConnectionBuilder::from_text(conn_text)
         .unwrap()
@@ -57,7 +94,11 @@ fn build(extra: &[(&str, u16, u16, i16, &str)], packs: &[Pack]) -> Converter {
     let mut dictionaries = vec![dict];
     for &(name, words) in packs {
         let mut b = DictionaryBuilder::new(connection.pos_system_id());
-        b.set_meta_json(format!(r#"{{"name":"{name}"}}"#));
+        b.set_meta_json(if name == "otaku" && !otaku_meta.is_empty() {
+            otaku_meta.to_string()
+        } else {
+            format!(r#"{{"name":"{name}"}}"#)
+        });
         for &(reading, surface) in words {
             b.add(reading, Entry::new(surface, 1, 1, 3000)).unwrap();
         }

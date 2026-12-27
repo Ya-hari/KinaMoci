@@ -1,0 +1,10 @@
+オタクパック(otaku.kmdic)
+
+KinaMoci の持ち主(やーはり)が手で書いた、アニメ・ゲーム・ネットの言葉の読みと表記の一覧です。ほかのサイトや辞書から写した語は入っていません。
+入手先: https://github.com/Ya-hari/KinaMoci-ime (data/packs/otaku.tsv)
+
+ライセンス: CC0 1.0 Universal(パブリックドメイン提供)
+https://creativecommons.org/publicdomain/zero/1.0/deed.ja
+
+この一覧は、法律で認められる範囲で、著作権などの権利を放棄しています。だれでも自由に使えます。
+作品名やキャラクター名などは、それぞれの権利者のものです。権利者の関与や許可を示すものではありません。

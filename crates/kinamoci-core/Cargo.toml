@@ -11,6 +11,8 @@ publish.workspace = true
 kinamoci-dict.workspace = true
 # 古い ATOK などの、Shift_JIS の書き出しを読む(src/userdict/import.rs)
 encoding_rs = "0.8"
+# パックの META の、順位を決めた語を読む(src/ranked.rs)
+serde_json = "1"
 
 [features]
 # テスト用のミニ辞書の変換器(testutil::mini)を、ほかのクレートのテストにも公開する

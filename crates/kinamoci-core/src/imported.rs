@@ -43,7 +43,8 @@ impl Default for Cost {
 }
 
 impl Cost {
-    fn of(self, reading_chars: usize, rank: usize) -> i16 {
+    /// 読みが `reading_chars` 文字で、同じ読みの中で `rank` 番目(0 から)の語のコスト。
+    pub fn of(self, reading_chars: usize, rank: usize) -> i16 {
         let missing = 4usize.saturating_sub(reading_chars) as i32;
         let cost = i32::from(self.base) + i32::from(self.short) * missing;
         // 同じ読みの中では、ファイルに書いてある順にする(辞書は、コストの小さい順に並ぶ)

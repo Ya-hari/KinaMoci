@@ -4058,6 +4058,7 @@ version = "1.0.0"
 dependencies = [
  "encoding_rs",
  "kinamoci-dict",
+ "serde_json",
 ]
 
 [[package]]

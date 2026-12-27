@@ -49,6 +49,7 @@ DATA_FILES=(
     zipcode.kmdic
     english.kmdic
     literature.kmdic
+    otaku.kmdic
     mozc.kmcon
     lm.kmlm
 )

@@ -195,6 +195,9 @@ enum Command {
         // 負の数も渡せるように allow_hyphen_values を付ける
         #[arg(long, default_value_t = 0, allow_hyphen_values = true)]
         extra_cost: i16,
+        /// 入力が、手で書いた「読み・表記・印(省略できる)」の表(`data/packs/otaku.tsv` の形)。品詞の ID とコストは、自動で決める
+        #[arg(long)]
+        words: bool,
         /// パックに書いた語を、入力と同じ TSV の形で、このファイルにも書く(コストは底上げする前の値)。
         /// 基本の辞書にない語だけの小さな TSV を作って、リポジトリに入れるために使う
         #[arg(long, value_name = "FILE")]
@@ -345,6 +348,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             bases,
             connection,
             extra_cost,
+            words,
             write_tsv,
         } => build_pack(&BuildPackArgs {
             input: &input,
@@ -358,6 +362,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             bases: &bases,
             connection: &connection,
             extra_cost,
+            words,
             write_tsv: write_tsv.as_deref(),
         }),
         Command::ImportZipcode {
@@ -517,6 +522,7 @@ struct BuildPackArgs<'a> {
     bases: &'a [PathBuf],
     connection: &'a Path,
     extra_cost: i16,
+    words: bool,
     write_tsv: Option<&'a Path>,
 }
 
@@ -534,9 +540,8 @@ fn build_pack(args: &BuildPackArgs) -> Result<(), Box<dyn Error>> {
     }
     let meta = sources::meta_json(args.name, args.domain, args.description, &chosen)?;
 
-    let pos_system_id = Connection::open(args.connection)
-        .map_err(|e| format!("{} を開けません: {e}", args.connection.display()))?
-        .pos_system_id();
+    let connection = Connection::open(args.connection)
+        .map_err(|e| format!("{} を開けません: {e}", args.connection.display()))?;
     let mut base = Vec::new();
     for path in args.bases {
         base.push(
@@ -545,12 +550,23 @@ fn build_pack(args: &BuildPackArgs) -> Result<(), Box<dyn Error>> {
     }
     let text = std::fs::read_to_string(args.input)
         .map_err(|e| format!("{} を読めません: {e}", args.input.display()))?;
-    let entries = pack::parse_tsv(&text, &args.input.display().to_string())?;
+    let origin = args.input.display().to_string();
+    let mut meta = meta;
+    let entries = if args.words {
+        let words = pack::parse_words(&text, &origin, &connection)?;
+        let mut value: serde_json::Value = serde_json::from_str(&meta)?;
+        kinamoci_core::ranked::write_meta(&mut value, &words.ranked);
+        meta = value.to_string();
+        println!("順位を決めた語         {}", words.ranked.len());
+        words.entries
+    } else {
+        pack::parse_tsv(&text, &origin)?
+    };
     let ids: Vec<&str> = args.source_ids.iter().map(String::as_str).collect();
     let report = pack::build(
         &entries,
         &base,
-        pos_system_id,
+        connection.pos_system_id(),
         meta,
         &ids,
         pack::Options {

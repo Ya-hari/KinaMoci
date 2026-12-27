@@ -105,6 +105,44 @@ impl<'a> Trie<'a> {
         self.value(node)
     }
 
+    /// `key` で始まる、それより長いキーのうち、いちばん短いもの(同じ長さなら、符号の小さい順)の、残りの符号と値。
+    pub fn shortest_completion(&self, key: &[u8]) -> Option<(Vec<u8>, u32)> {
+        /// たどる状態の数の上限(打つ速さを落とさないため)
+        const MAX_NODES: usize = 1000;
+        let mut node = self.root();
+        for &code in key {
+            node = self.step(node, code)?;
+        }
+        // 幅優先: (状態, 1 つ前の番号, そこへ進んだ符号)
+        let mut queue = vec![(node, 0, 0)];
+        let mut at = 0;
+        while at < queue.len() {
+            let (node, _, _) = queue[at];
+            if at > 0
+                && let Some(value) = self.value(node)
+            {
+                let mut rest = Vec::new();
+                let mut back = at;
+                while back > 0 {
+                    rest.push(queue[back].2);
+                    back = queue[back].1;
+                }
+                rest.reverse();
+                return Some((rest, value));
+            }
+            for code in 1..=crate::kana::MAX_CODE {
+                if queue.len() == MAX_NODES {
+                    break;
+                }
+                if let Some(next) = self.step(node, code) {
+                    queue.push((next, at, code));
+                }
+            }
+            at += 1;
+        }
+        None
+    }
+
     /// `key` の先頭部分のうち、キーとして登録されているものをすべて返す。
     /// 戻り値は (先頭からの符号の数, 値) の組で、短い順に並ぶ。
     ///

@@ -95,6 +95,19 @@ notices = ["NOTICE.txt"]
 # - 作品を選ぶのに使う一覧(CSV)は CC BY 4.0。中身は配らないが、使ったことを NOTICE.txt に書く
 # - 本文と一覧は、リポジトリに入れない。入れるのは、作った表(data/packs/literature.tsv)だけ
 
+[sources.otaku]
+name = "オタクパックの語の一覧(KinaMoci の自作)"
+homepage = "https://github.com/Ya-hari/KinaMoci-ime"
+revision = "data/packs/otaku.tsv"  # リポジトリの中のファイル。版は、リポジトリのコミット
+license = "CC0-1.0"
+attribution = """
+KinaMoci の持ち主(やーはり)が手で書いた語の一覧(data/packs/otaku.tsv)。CC0 1.0 Universal(パブリックドメイン提供)。"""
+notices = ["NOTICE.txt"]
+# メモ(2026-12-27)
+# - 持ち主が手で書いた語だけ。ほかのサイトや辞書から写した語は入れない(data/packs/otaku/README.md)
+# - Issue の「語の追加の依頼」で届いた語は、CC0 で提供する同意があるものだけを、持ち主が選んで入れる
+# - コード(MIT OR Apache-2.0)とは別に、この一覧は CC0 で出す
+
 [sources.ejdict]
 name = "EJDict-hand(英和辞書。見出しの英単語だけを使う)"
 homepage = "https://github.com/kujirahand/EJDict"

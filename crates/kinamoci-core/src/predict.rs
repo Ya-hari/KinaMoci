@@ -59,6 +59,9 @@ pub const CHAIN: f64 = 0.7;
 /// 「〜がしない」と打ち終えた所で、「しない」を「市内」の始まりと読んだ続きを出さないため。
 const MARGIN: f64 = 2.0;
 
+/// オタクパックの語を予測に出すのは、読みをこの文字数まで打ってから(短いと、関係のない語が出やすい)。
+pub(crate) const PACK_PREFIX: usize = 3;
+
 /// 予測の 1 件。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Prediction {
@@ -204,7 +207,92 @@ pub fn predict(converter: &Converter, reading: &str, limit: usize, chain: f64) -
             break;
         }
     }
+    if let Some(prediction) = from_pack(converter, reading, &segments, &offsets)
+        && !texts.contains(&prediction.text())
+    {
+        // 言語モデルの語を上に残して、最後の 1 件をパックの語にする
+        out.truncate(limit - 1);
+        out.push(prediction);
+    }
+    place_ranked(converter, reading, &segments, &offsets, limit, &mut out);
+    // 変換の 1 位に決めた語は、予測より前の部分でも、その語にする
+    if out.iter().any(|p| !p.head.is_empty()) {
+        for p in &mut out {
+            let before = offsets.iter().take_while(|&&at| at < p.start).count();
+            p.head = converter
+                .place_first(segments[..before].to_vec())
+                .iter()
+                .map(|s| s.surface.as_str())
+                .collect();
+        }
+    }
     out
+}
+
+/// 予測の順位を決めた語([`crate::ranked`])を、その順位に置く。打った読みと同じ読みの語も出す。
+fn place_ranked(
+    converter: &Converter,
+    reading: &str,
+    segments: &[Segment],
+    offsets: &[usize],
+    limit: usize,
+    out: &mut Vec<Prediction>,
+) {
+    let mut found: Vec<(u8, usize, usize, Prediction)> = Vec::new();
+    for (i, word) in converter.predicted_ranks(reading, offsets) {
+        if let Some(rank) = word.predict {
+            let start = offsets[i];
+            let prediction = Prediction {
+                reading: format!("{}{}", &reading[..start], word.reading),
+                start,
+                head: segments[..i].iter().map(|s| s.surface.as_str()).collect(),
+                word: word.surface.clone(),
+            };
+            found.push((rank, start, word.reading.len(), prediction));
+        }
+    }
+    // 同じ順位なら、打った部分が長く重なるもの、残りの短いもの、書いた順
+    found.sort_by_key(|(rank, start, length, _)| (*rank, *start, *length));
+    out.retain(|p| found.iter().all(|(_, _, _, f)| f.word != p.word));
+    let mut next = 0;
+    for (rank, _, _, prediction) in found {
+        let at = (usize::from(rank) - 1)
+            .max(next)
+            .min(out.len())
+            .min(limit - 1);
+        if next > at {
+            break;
+        }
+        out.insert(at, prediction);
+        next = at + 1;
+    }
+    out.truncate(limit);
+}
+
+/// 予測に出すパック(オタクパック)の語のうち、打った読みの続きになるものを 1 つ選ぶ。パックがオフなら `None`。
+///
+/// パックの語は言語モデルにないので、確率では比べられない。打った部分が長く重なるもの、次に、残りの短いものを選ぶ。
+/// 「動いてないのに」のように何語にもわたる決まり文句があるので、どの区切りからも探す。
+fn from_pack(
+    converter: &Converter,
+    reading: &str,
+    segments: &[Segment],
+    offsets: &[usize],
+) -> Option<Prediction> {
+    let pack = converter.predicting_pack()?;
+    offsets.iter().enumerate().find_map(|(i, &start)| {
+        let typed = &reading[start..];
+        if typed.chars().count() < PACK_PREFIX {
+            return None;
+        }
+        let (rest, group) = pack.shortest_completion(typed)?;
+        Some(Prediction {
+            reading: format!("{reading}{rest}"),
+            start,
+            head: segments[..i].iter().map(|s| s.surface.as_str()).collect(),
+            word: pack.entries(group).next()?.surface.to_string(),
+        })
+    })
 }
 
 /// 読みが 1 文字(`reading`)のときの予測を、多くて `limit` 件返す。
@@ -282,7 +370,7 @@ fn extend(model: &NgramModel, mut last: (u32, u32), chain: f64, prediction: &mut
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use kinamoci_dict::ngram::{NgramBuilder, vocab_key};
 
     use super::*;
@@ -290,6 +378,10 @@ mod tests {
 
     /// 「天気」と「天ぷら」を知っていて、「天気」のあとに「予報」が続く言語モデルを付けた変換器。
     fn converter() -> Converter {
+        with_model(testutil::mini())
+    }
+
+    pub(crate) fn with_model(converter: Converter) -> Converter {
         let words = [
             ("天気", "てんき"),
             ("天ぷら", "てんぷら"),
@@ -303,7 +395,6 @@ mod tests {
         }
         builder.add_bigram(3, 5, 0.9);
         let model = NgramModel::from_bytes(builder.build().unwrap()).unwrap();
-        let converter = testutil::mini();
         assert!(converter.attach_language_model(model, 0.5));
         converter.prepare_prediction();
         converter
@@ -390,6 +481,40 @@ mod tests {
         // 覚えた語は 2 件まで。同じ語は、2 度は出さない
         let found = predict_first(&converter, "て", Some(&learned), 3, 1.0);
         assert_eq!(words(&found), ["天ぷら", "手帳", "天気"]);
+    }
+
+    #[test]
+    fn words_of_the_otaku_pack_are_predicted_only_while_it_is_on() {
+        let words = [
+            ("てんきがよすぎてとける", "天気が良すぎて溶ける〜…"),
+            ("てんきがよい", "テンキガ＊ヨイ"),
+        ];
+        let converter = with_model(testutil::mini_with_packs(&[("otaku", &words)]));
+        let shown = |c: &Converter, reading: &str| -> Vec<String> {
+            predict(c, reading, 3, 1.0)
+                .iter()
+                .map(Prediction::text)
+                .collect()
+        };
+        // 既定はオフ
+        assert!(shown(&converter, "てんき").is_empty());
+        converter.set_pack_enabled("otaku", true);
+        // 短く終わるほうを 1 つだけ。2 文字までと、打ち終えた語は出さない
+        assert_eq!(shown(&converter, "てんき"), ["テンキガ＊ヨイ"]);
+        assert_eq!(shown(&converter, "てん"), ["天気", "天ぷら"]);
+        assert!(shown(&converter, "てんきがよい").is_empty());
+        assert_eq!(
+            shown(&converter, "てんきがよす"),
+            ["天気が良すぎて溶ける〜…"]
+        );
+        // 文の途中からも。前の部分は、そのまま残る
+        let found = predict(&converter, "きょうはてんきが", 3, 1.0);
+        let last = found.last().unwrap();
+        assert_eq!(last.word, "テンキガ＊ヨイ");
+        assert_eq!(last.head, converter.best("きょうは").text());
+        assert_eq!(last.reading, "きょうはてんきがよい");
+        // 件数の上限は守る
+        assert_eq!(predict(&converter, "てんき", 1, 1.0).len(), 1);
     }
 
     #[test]

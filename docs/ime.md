@@ -443,7 +443,7 @@ Windows の仮想キーコードには、依存しない形で送る(DLL が、`
 
 ## サーバーが、エンジンを読み込むこと(3a)
 
-- 辞書は、`kinamoci-server.exe` の隣の `..\data\` の `base-mozc.kmdic`・`sudachi.kmdic`・`zipcode.kmdic`(地名のパック。あれば読む)・`literature.kmdic`(文学パック。あれば読み、設定 `packs.literature` がオンのときだけ使う)・`mozc.kmcon`(`--data-dir` で変えられる)。mmap で開くので、読み込みは速い(辞書だけで、起動 0.06 秒・メモリ 74MB という測定がある)
+- 辞書は、`kinamoci-server.exe` の隣の `..\data\` の `base-mozc.kmdic`・`sudachi.kmdic`・`zipcode.kmdic`(地名のパック。あれば読む)・`literature.kmdic`(文学パック。あれば読み、設定 `packs.literature` がオンのときだけ使う)・`otaku.kmdic`(オタクパック。同じく `packs.otaku`)・`mozc.kmcon`(`--data-dir` で変えられる)。mmap で開くので、読み込みは速い(辞書だけで、起動 0.06 秒・メモリ 74MB という測定がある)
 - 起動したら、別のスレッドで読み込む。読み込み中は `engine: "loading"`、できたら `"running"`、読めなかったら `"error"`(`GetStatus` と IME 用の `Hello` に出る)。読み込み中でも、入力(読みを打つこと)はできる。変換だけが、`engine_not_ready` になる
 - **起動の直後の変換が遅くならないように**、辞書を開いたあとと、言語モデルを付けたあとに、決まった短い文を何度か変換して温める(`engine::warm_up`)。温めないと、最初の数回の変換が 100〜400 ms かかり、DLL の待つ上限(200 ms)を超えて、ひらがなだけの動きに切り替わっていた(#101)。測り方は `cargo run --release -p kinamoci-server --example cold_start -- <data のフォルダ> [--warm]`(温めると、2〜4 ms)
 - 言語モデル(`lm.kmlm`。同じフォルダ。なくてもよい)は、`running` にしたあとで読んで、変換器に付ける(0.6 秒ほど)。付くまでと、ファイルがない・読めないときは、辞書だけで変換する。どちらになったかは、サーバーのログに書く。常駐は、下の固定で、読み込みのあとすぐに約 310 MB になる

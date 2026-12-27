@@ -57,6 +57,10 @@ runs:
           --source aozora --name literature --description "青空文庫のルビから作った、小説の古い表記" \
           --sources-dir data/packs --extra-cost 4000 --base build/base-mozc.kmdic --base build/sudachi.kmdic \
           --connection build/mozc.kmcon -o build/literature.kmdic
+        target/release/kinamoci-dictool build-pack data/packs/otaku.tsv --words \
+          --source otaku --name otaku --description "持ち主が手で書いた、アニメ・ゲーム・ネットの言葉" \
+          --extra-cost -5000 --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic \
+          --connection build/mozc.kmcon -o build/otaku.kmdic
         target/release/kinamoci-dictool import-ejdict
         target/release/kinamoci-dictool build-pack work/packs/ejdict.tsv \
           --source ejdict --source kinamoci-terms --name english \

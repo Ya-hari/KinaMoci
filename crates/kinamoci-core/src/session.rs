@@ -15,10 +15,12 @@ use kinamoci_dict::kana;
 
 use crate::alnum;
 use crate::bunsetsu;
+use crate::lattice::Origin;
 use crate::learning::{self, Committed, Learning, SharedLearning};
 use crate::live::{self, LiveClause, LiveConversion};
 use crate::more_candidates;
 use crate::predict;
+use crate::ranked::RankedWord;
 use crate::review::{self, ReviewRule};
 use crate::romaji::{Composer, RomajiTable};
 use crate::romaji_word;
@@ -912,6 +914,8 @@ struct Clause {
     marks: HashSet<String>,
     /// zenz の補正で先頭にした表記(なければ `None`。そのまま確定しても、学習で覚えない)
     correction: Option<String>,
+    /// `correction` があるときの、元の変換
+    uncorrected: Option<String>,
 }
 
 impl Clause {
@@ -935,6 +939,7 @@ fn split_clauses(
 ) -> Vec<Clause> {
     let segments = converter.best(reading).segments;
     let segments = bunsetsu::split_adjective_noun(converter, segments);
+    let segments = converter.place_first(segments);
     let groups = bunsetsu::group(converter.connection(), &segments);
     let ranked_list = whole_input && groups.len() == 1;
     let mut clauses: Vec<Clause> = Vec::new();
@@ -943,7 +948,9 @@ fn split_clauses(
         let clause_reading: String = words.iter().map(|w| w.reading.as_str()).collect();
         let best: String = words.iter().map(|w| w.surface.as_str()).collect();
         let mut clause = clause_with_first(converter, clause_reading, best, ranked_list);
-        if let Some(learning) = learning {
+        // 順位を決めた語は、学習より上
+        let placed = words.iter().any(|w| w.origin == Origin::Ranked);
+        if let Some(learning) = learning.filter(|_| !placed) {
             let prev = clauses.last().map(|c| (c.surface(), c.reading.as_str()));
             if learning.promote(prev, &clause.reading, &mut clause.candidates) {
                 mark_learned(converter, &mut clause);
@@ -951,6 +958,7 @@ fn split_clauses(
         }
         // 登録した語は、学習より上
         converter.promote_user(&clause.reading, &mut clause.candidates);
+        converter.apply_ranks(&clause.reading, &mut clause.candidates);
         clauses.push(clause);
     }
     clauses
@@ -1008,6 +1016,7 @@ fn clause_with_first(
     }
     let mut candidates = alnum::arrange(&reading, candidates);
     let marks = more_candidates::append(converter, &reading, &mut candidates);
+    converter.apply_ranks(&reading, &mut candidates);
     Clause {
         candidates,
         reading,
@@ -1015,6 +1024,7 @@ fn clause_with_first(
         learned: None,
         marks,
         correction: None,
+        uncorrected: None,
     }
 }
 
@@ -1077,11 +1087,17 @@ fn single_clause(converter: &Converter, reading: &str, learning: Option<&Learnin
         learned: None,
         marks,
         correction: None,
+        uncorrected: None,
     };
     if promoted {
         mark_learned(converter, &mut clause);
     }
     converter.promote_user(reading, &mut clause.candidates);
+    if let Some(placed) = converter.placed_text(reading) {
+        clause.candidates.retain(|c| *c != placed);
+        clause.candidates.insert(0, placed);
+    }
+    converter.apply_ranks(reading, &mut clause.candidates);
     clause
 }
 
@@ -1340,11 +1356,21 @@ impl Suggest {
         } else {
             0
         };
-        let fixed_text: String = if done == 0 {
-            String::new()
+        // 予測の順位を決めた語が、固定した文節の途中から始まっているなら、そこから見る(打ち進めても、出し続ける)
+        let mut starts: Vec<usize> = Vec::new();
+        let mut at = 0;
+        for clause in fixed {
+            starts.push(at);
+            at += clause.reading.len();
+        }
+        let kept = if done == 0 {
+            0
         } else {
-            fixed.iter().map(|c| c.surface.as_str()).collect()
+            let ranked = converter.predicted_ranks(&reading, &starts);
+            ranked.iter().map(|(i, _)| *i).min().unwrap_or(fixed.len())
         };
+        let done = starts.get(kept).map_or(done, |&start| start.min(done));
+        let fixed_text: String = fixed[..kept].iter().map(|c| c.surface.as_str()).collect();
         let tail = &reading[done..];
         // 打ち始めの 1 文字は、覚えた語とよく使う語。途中の 1 文字からは、出さない
         let found = if reading.chars().count() == 1 {
@@ -1377,13 +1403,19 @@ impl Suggest {
         let mut conversions: Vec<String> = Vec::new();
         if !live.options.enabled && !predictions.is_empty() {
             for conversion in converter.ranked(tail, NBEST) {
-                let text = format!("{fixed_text}{}", conversion.text());
+                let segments = converter.place_first(conversion.segments);
+                let text: String = segments.iter().map(|s| s.surface.as_str()).collect();
                 if !conversions.contains(&text) {
                     conversions.push(text);
                 }
                 if conversions.len() == SUGGESTIONS {
                     break;
                 }
+            }
+            converter.apply_ranks(tail, &mut conversions);
+            conversions.truncate(SUGGESTIONS);
+            for text in &mut conversions {
+                text.insert_str(0, &fixed_text);
             }
         }
         self.reading = reading;
@@ -1440,6 +1472,8 @@ pub struct Session {
     page_size: usize,
     /// 覚えたもの(なければ、学習しない)
     learning: Option<SharedLearning>,
+    /// 変換器の、順位を決めた語(最後にキーを受け取ったときのもの。確定のとき、覚えない語を見分ける)
+    ranked: Option<Arc<[RankedWord]>>,
     /// このあとの確定を、覚えない(パスワードの欄など)。キーごとに、DLL が伝える
     no_learning: bool,
     /// Ctrl+F7 で出た、ユーザー辞書への登録の頼み。サーバーが `take_register` で受け取る
@@ -1488,6 +1522,7 @@ impl Session {
             keys: KeyBindings::default(),
             page_size: PAGE_SIZE,
             learning: None,
+            ranked: None,
             no_learning: false,
             register: None,
             typo_absorption: false,
@@ -1843,6 +1878,7 @@ impl Session {
                     .find(|fix| fix.reading == (c.start..c.end))
                 {
                     correction::put_first(&mut clause, &fix.surface, &fix.original);
+                    converter.apply_ranks(&clause.reading, &mut clause.candidates);
                 }
                 converting.push(clause);
             } else if i == first {
@@ -2062,6 +2098,9 @@ impl Session {
     }
 
     fn process_key(&mut self, event: &KeyEvent, engine: Option<&Converter>) -> Output {
+        if let Some(converter) = engine {
+            self.ranked = converter.shared_ranked_words();
+        }
         self.correctable = None;
         // 打ち間違いを直して確定した直後の Backspace を、記録する(入力中でないときだけ。どのキーでも、元はなくなる)
         if let Some(fixed) = self.after_fix.take()
@@ -2317,7 +2356,7 @@ impl Session {
             .then(|| buffer.raw.iter().collect::<String>());
         match engine {
             Some(converter) => {
-                let (mut clauses, focus) = if self.live.options.enabled {
+                let (mut clauses, mut focus) = if self.live.options.enabled {
                     // 固定した文節は、そのまま。ほかは、保留中のローマ字も確定させて、変換し直す
                     let shown = self.live.conversion.update(converter, &reading);
                     let guard = self.learning.as_ref().map(learning::read);
@@ -2325,6 +2364,9 @@ impl Session {
                     drop(guard);
                     // 途中で補正した文節は、元の変換を 2 番目に残す
                     self.live.mark_pins(&mut clauses);
+                    for clause in &mut clauses {
+                        converter.apply_ranks(&clause.reading, &mut clause.candidates);
+                    }
                     let focus = match self.live.options.space {
                         SpaceClause::Last => clauses.len().saturating_sub(1),
                         SpaceClause::First => 0,
@@ -2345,6 +2387,11 @@ impl Session {
                             clause.candidates.push(text);
                         }
                     }
+                }
+                if clauses.len() > 1 && converter.is_ranked_whole(&reading) {
+                    let first = clauses.iter().map(Clause::surface).collect();
+                    clauses = vec![clause_with_first(converter, reading.clone(), first, true)];
+                    focus = 0;
                 }
                 self.corrected = typed.is_some();
                 self.typed_reading = typed;
@@ -2388,6 +2435,7 @@ impl Session {
                     learned: None,
                     marks: HashSet::new(),
                     correction: None,
+                    uncorrected: None,
                 },
             };
             self.corrected = false;
@@ -2509,6 +2557,15 @@ impl Session {
                 .collect(),
             _ => Vec::new(),
         };
+        // 順位を決めた語を含む文節も、覚えない(パックをオフにしたあとに、残さない)
+        let records: Vec<_> = records
+            .into_iter()
+            .map(|(reading, surface, chosen)| {
+                let ranked = self.ranked.iter().flat_map(|words| words.iter());
+                let held = ranked.into_iter().any(|w| w.is_in(&reading, &surface));
+                (reading, if held { String::new() } else { surface }, chosen)
+            })
+            .collect();
         // 打ち間違いを直した読みの変換は、覚えない(間違った読みや、間違った直しを残さない)
         let records = if self.corrected
             || matches!(&self.state, State::Input(buffer) if !buffer.fix.is_empty())

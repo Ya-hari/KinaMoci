@@ -494,8 +494,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut converter = Converter::new(dictionaries, connection)?;
     converter.set_penalties(cli.penalties());
     converter.use_candidate_data();
-    // 渡した文学パックは使う(アプリでは、設定がオンのときだけ)。`--pack-off` で、設定がオフのときと同じにする
-    converter.set_pack_enabled("literature", true);
+    // 渡したパックは、既定がオフのものも使う(アプリでは、設定がオンのときだけ)。`--pack-off` で、設定がオフのときと同じにする
+    for (name, _) in kinamoci_core::converter::SWITCHABLE_PACKS {
+        converter.set_pack_enabled(name, true);
+    }
     for id in &cli.packs_off {
         if !converter.set_pack_enabled(id, false) {
             return Err(format!("オンオフできない辞書パックです: {id}").into());

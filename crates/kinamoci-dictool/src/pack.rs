@@ -9,6 +9,8 @@
 //! ぎっとはぶ  1843  1843  7000  GitHub
 //! ```
 //!
+//! 手で書くパック(オタクパック)は、読みと表記だけの表から作る([`parse_words`])。
+//!
 //! 列の並びは、Mozc の辞書と同じ。6 列目の「出典の ID」は、出典を 2 つ以上指定したときの、その語の出典
 //! (省略すると、最初の出典)。`#` で始まる行と、空の行は読み飛ばす。
 
@@ -16,7 +18,9 @@ use std::collections::HashMap;
 use std::error::Error;
 use std::path::Path;
 
-use kinamoci_dict::{Dictionary, DictionaryBuilder, Entry, kana};
+use kinamoci_core::imported::{Cost, MAX_READING_CHARS, MAX_SURFACE_CHARS};
+use kinamoci_core::ranked::RankedWord;
+use kinamoci_dict::{Connection, Dictionary, DictionaryBuilder, Entry, kana};
 
 /// TSV の 1 行から取り出した語。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -94,6 +98,160 @@ pub fn parse_tsv(text: &str, origin: &str) -> Result<Vec<PackEntry>, Box<dyn Err
         });
     }
     Ok(entries)
+}
+
+/// 手で書いた表の、種類の印と、Mozc の品詞の名前の頭。省略すると、最初のもの。
+const WORD_KINDS: [(&str, &str); 4] = [
+    ("名詞", "名詞,一般,"),
+    ("人名", "名詞,固有名詞,人名,一般"),
+    ("地名", "名詞,固有名詞,地域,一般"),
+    ("組織", "名詞,固有名詞,組織"),
+];
+
+/// 手で書いた表から読んだもの。
+#[derive(Debug, Default)]
+pub struct Words {
+    /// 普通に引く語
+    pub entries: Vec<PackEntry>,
+    /// 順位を決めた語(META に入れる)。変換の順位を決めた語は、`entries` には入らない
+    pub ranked: Vec<RankedWord>,
+}
+
+/// 手で書いた表(`読み<TAB>表記[<TAB>印]`)を読む。品詞の ID とコストは、ここで決める。
+///
+/// 印は、種類([`WORD_KINDS`])と、順位(`予測1`〜`予測3`、`変換1`〜`変換9`)と、
+/// 出し始める所(`から:読みの頭`)を、空白で区切って並べたもの。
+/// コストは、利用者が取り込んだ辞書の語と同じ(読みの長さだけで決まる)。
+/// 書き間違いは飛ばさずに、行の番号を付けて、まとめてエラーにする。
+pub fn parse_words(
+    text: &str,
+    origin: &str,
+    connection: &Connection,
+) -> Result<Words, Box<dyn Error>> {
+    let mut words = Words::default();
+    let mut seen: HashMap<String, Vec<RankedWord>> = HashMap::new();
+    let mut errors = Vec::new();
+    for (index, line) in text.lines().enumerate() {
+        let line = line.trim_end_matches('\r');
+        if line.trim().is_empty() || line.starts_with('#') {
+            continue;
+        }
+        match parse_word(line, &seen, connection) {
+            Ok((word, entry)) => {
+                if word.convert.is_none() {
+                    words.entries.push(entry);
+                }
+                if word.convert.is_some() || word.predict.is_some() {
+                    words.ranked.push(word.clone());
+                }
+                seen.entry(word.reading.clone()).or_default().push(word);
+            }
+            Err(message) => errors.push(format!("{origin}:{}: {message}", index + 1)),
+        }
+    }
+    if errors.is_empty() {
+        Ok(words)
+    } else {
+        Err(errors.join("\n").into())
+    }
+}
+
+/// 1 行を読む。`seen` は、前の行までの語(読みごと)。
+fn parse_word(
+    line: &str,
+    seen: &HashMap<String, Vec<RankedWord>>,
+    connection: &Connection,
+) -> Result<(RankedWord, PackEntry), String> {
+    let fields: Vec<&str> = line.split('\t').collect();
+    let (reading, surface, marks) = match fields[..] {
+        [reading, surface] => (reading, surface, ""),
+        [reading, surface, marks] if !marks.is_empty() => (reading, surface, marks),
+        _ => return Err("「読み<Tab>表記」か「読み<Tab>表記<Tab>印」の形にしてください".into()),
+    };
+    if reading.is_empty() || surface.is_empty() || fields.iter().any(|f| f.trim() != *f) {
+        return Err("空の列か、列の前後に余分な空白があります".into());
+    }
+    if let Some(c) = reading
+        .chars()
+        .find(|c| !matches!(c, 'ぁ'..='ゖ' | 'ー') || kana::code_of(*c).is_none())
+    {
+        return Err(format!(
+            "読みに使えない文字があります: 「{c}」(ひらがなと「ー」だけ)"
+        ));
+    }
+    let chars = reading.chars().count();
+    if chars > MAX_READING_CHARS || surface.chars().count() > MAX_SURFACE_CHARS {
+        return Err(format!(
+            "長すぎます(読みは {MAX_READING_CHARS} 文字、表記は {MAX_SURFACE_CHARS} 文字まで)"
+        ));
+    }
+    let (mut kind, mut predict, mut convert, mut from) = (None, None, None, None);
+    for mark in marks.split_whitespace() {
+        let twice = if let Some(found) = WORD_KINDS.iter().find(|(name, _)| *name == mark) {
+            kind.replace(found).is_some()
+        } else if let Some(rank) = rank(mark, "予測", 3) {
+            predict.replace(rank).is_some()
+        } else if let Some(rank) = rank(mark, "変換", 9) {
+            convert.replace(rank).is_some()
+        } else if let Some(head) = mark.strip_prefix("から:") {
+            if head.is_empty() || head == reading || !reading.starts_with(head) {
+                return Err(format!("「{mark}」は、読みの頭の部分にしてください"));
+            }
+            from.replace(head).is_some()
+        } else {
+            let names = WORD_KINDS.map(|(name, _)| name).join("・");
+            return Err(format!(
+                "知らない印です: 「{mark}」({names}・予測1〜予測3・変換1〜変換9・から:読みの頭 のどれか)"
+            ));
+        };
+        if twice {
+            return Err(format!("同じ種類の印が 2 つあります: 「{mark}」"));
+        }
+    }
+    if (predict.is_some() || convert.is_some()) && chars < 2 {
+        return Err("順位を決める語の読みは、2 文字以上にしてください".into());
+    }
+    if from.is_some() && (convert == Some(1) || (predict.is_none() && convert.is_none())) {
+        return Err("「から:」は、予測か、変換2〜変換9 の印と一緒に使います".into());
+    }
+    let same = seen.get(reading).map_or(&[][..], Vec::as_slice);
+    if same.iter().any(|w| w.surface == surface) {
+        return Err(format!("同じ語が、前の行にもあります: {reading} {surface}"));
+    }
+    if same.iter().any(|w| {
+        (predict.is_some() && w.predict == predict) || (convert.is_some() && w.convert == convert)
+    }) {
+        return Err(format!(
+            "同じ読みで、同じ順位の語が、前の行にもあります: {reading}"
+        ));
+    }
+    let (_, pos) = kind.unwrap_or(&WORD_KINDS[0]);
+    let id = (0..connection.pos_name_count())
+        .map(|id| id as u16)
+        .find(|&id| connection.pos_name(id).is_some_and(|n| n.starts_with(pos)))
+        .ok_or_else(|| format!("連接表に、品詞「{pos}」がありません"))?;
+    let word = RankedWord {
+        reading: reading.into(),
+        surface: surface.into(),
+        predict,
+        convert,
+        from: from.map(str::to_string),
+    };
+    let entry = PackEntry {
+        reading: reading.into(),
+        surface: surface.into(),
+        left_id: id,
+        right_id: id,
+        cost: Cost::default().of(chars, same.len()),
+        source: None,
+    };
+    Ok((word, entry))
+}
+
+/// `予測1` のような印の、順位(1〜`max`)。
+fn rank(mark: &str, name: &str, max: u8) -> Option<u8> {
+    let rank = mark.strip_prefix(name)?.parse().ok()?;
+    (1..=max).contains(&rank).then_some(rank)
 }
 
 /// 基本の辞書のどれかに、読みと表記が同じ語があるか。
@@ -206,6 +364,74 @@ mod tests {
             cost,
             source: None,
         }
+    }
+
+    fn connection_with_names() -> Connection {
+        let mut text = String::from("default\t0\n");
+        for (id, (_, pos)) in WORD_KINDS.iter().enumerate() {
+            text.push_str(&format!("pos\t{id}\t{pos}*,*\n"));
+        }
+        let builder = kinamoci_dict::ConnectionBuilder::from_text(&text).unwrap();
+        Connection::from_bytes(builder.build().unwrap()).unwrap()
+    }
+
+    /// リポジトリの `data/packs/otaku.tsv` に、書き間違いがない(持ち主が手で書くので、CI で見つける)。
+    #[test]
+    fn otaku_words_in_the_repository_are_valid() {
+        let text = include_str!("../../../data/packs/otaku.tsv");
+        match parse_words(text, "data/packs/otaku.tsv", &connection_with_names()) {
+            Ok(words) => assert!(words.entries.len() + words.ranked.len() > 0),
+            Err(e) => panic!("\n{e}"),
+        }
+    }
+
+    #[test]
+    fn otaku_words_have_kinds_and_ranks() {
+        let text = "# 見出し\n\nあだな\t正式＊名\t人名\r\nあだな\t別の名\nらーめん\t拉麺\t予測1\nくうふく\t腹ぺこ\t地名 予測2 変換3 から:くう\n";
+        let words = parse_words(text, "x.tsv", &connection_with_names()).unwrap();
+        // 変換の順位を決めた語は、普通に引く語には入れない
+        let surfaces: Vec<&str> = words.entries.iter().map(|e| e.surface.as_str()).collect();
+        assert_eq!(surfaces, ["正式＊名", "別の名", "拉麺"]);
+        assert_eq!((words.entries[0].left_id, words.entries[1].left_id), (1, 0));
+        // 同じ読みは、書いた順
+        assert!(words.entries[0].cost < words.entries[1].cost);
+        let ranks: Vec<_> = words
+            .ranked
+            .iter()
+            .map(|w| (w.predict, w.convert))
+            .collect();
+        assert_eq!(ranks, [(Some(1), None), (Some(2), Some(3))]);
+        assert_eq!(words.ranked[1].from.as_deref(), Some("くう"));
+    }
+
+    #[test]
+    fn otaku_word_mistakes_are_reported_with_line_numbers() {
+        let lines = [
+            "ア\t亜",
+            "ねこ 猫",
+            "ねこ\t猫\t動物",
+            "ねこ\t 猫",
+            "いぬ\t犬\t変換1",
+            "いぬ\t犬",
+            "いぬ\t戌\t変換1",
+            "いぬ\t狗\t予測4",
+            "いぬ\t狗\t予測1 予測2",
+            "い\t胃\t変換1",
+            "いぬごや\t犬小屋\t予測1 から:ねこ",
+            "いぬごや\t犬小屋\t変換1 から:いぬ",
+            "いぬごや\t犬小屋\tから:いぬ",
+        ];
+        let error = parse_words(&lines.join("\n"), "x.tsv", &connection_with_names())
+            .unwrap_err()
+            .to_string();
+        let numbers: Vec<&str> = error.lines().filter_map(|l| l.split(':').nth(1)).collect();
+        assert_eq!(
+            numbers,
+            [
+                "1", "2", "3", "4", "6", "7", "8", "9", "10", "11", "12", "13"
+            ],
+            "{error}"
+        );
     }
 
     #[test]

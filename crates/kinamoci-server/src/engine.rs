@@ -25,6 +25,7 @@ pub const DICTIONARY_FILES: &[(&str, &str, &str)] = &[
     ("zipcode.kmdic", "zipcode", "地名(郵便番号)"),
     ("english.kmdic", "english", "英単語(EJDict-hand)"),
     ("literature.kmdic", "literature", "文学(青空文庫のルビ)"),
+    ("otaku.kmdic", "otaku", "オタク"),
 ];
 
 /// 言語モデルのファイル名(なくてもよい)。

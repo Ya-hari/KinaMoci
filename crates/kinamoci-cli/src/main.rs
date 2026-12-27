@@ -418,8 +418,10 @@ fn open_converter(engine: &EngineArgs) -> Result<Converter, Box<dyn Error>> {
     let conn =
         Connection::open(&engine.connection).map_err(|e| open_error(&engine.connection, &e))?;
     let converter = Converter::new(dicts, conn)?;
-    // 渡した文学パックは使う(アプリでは、設定がオンのときだけ)
-    converter.set_pack_enabled("literature", true);
+    // 渡したパックは、既定がオフのものも使う(アプリでは、設定がオンのときだけ)
+    for (name, _) in kinamoci_core::converter::SWITCHABLE_PACKS {
+        converter.set_pack_enabled(name, true);
+    }
     Ok(converter)
 }
 
@@ -432,6 +434,7 @@ fn print_segments(converter: &Converter, conversion: &Conversion) {
             Origin::Unknown => "未知語".to_string(),
             Origin::Imported => "取り込んだ辞書".to_string(),
             Origin::User => "ユーザー辞書".to_string(),
+            Origin::Ranked => "順位を決めた語".to_string(),
             Origin::Typed => "打ったキー".to_string(),
         };
         println!(

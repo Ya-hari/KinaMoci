@@ -15,6 +15,7 @@ use kinamoci_dict::{Connection, Dictionary};
 use crate::candidate_data::CandidateData;
 use crate::lattice::{Lattice, Node, Origin, UnknownWord};
 use crate::penalty::{Penalties, PosKinds};
+use crate::ranked::RankedWord;
 use crate::userdict::{Pos, SharedUserDictionary};
 
 /// 文の始め・終わり(BOS/EOS)の品詞 ID。Mozc の id.def でも 0。
@@ -134,11 +135,18 @@ const LONG_ENGLISH_READING: usize = 4;
 
 /// 設定(`packs.<名前>`)でオンオフできる辞書パックの名前(META の `name`)と、既定で使うか。
 /// 基本の辞書はいつも使い、英単語の辞書は [`Converter::set_english_enabled`] で決める。
-pub const SWITCHABLE_PACKS: [(&str, bool); 3] =
-    [("sudachi", true), ("zipcode", true), (LITERATURE, false)];
+pub const SWITCHABLE_PACKS: [(&str, bool); 4] = [
+    ("sudachi", true),
+    ("zipcode", true),
+    (LITERATURE, false),
+    (OTAKU, false),
+];
 
 /// 文学パックの名前。
 const LITERATURE: &str = "literature";
+
+/// オタクパックの名前。
+const OTAKU: &str = "otaku";
 
 /// オンオフできる辞書パックの、辞書の番号(渡されていなければ `None`)と、使うかどうか。
 struct PackSwitch {
@@ -167,6 +175,8 @@ pub struct Converter {
     english_enabled: AtomicBool,
     /// 設定でオンオフできる辞書パック([`SWITCHABLE_PACKS`] の順)
     packs: [PackSwitch; SWITCHABLE_PACKS.len()],
+    /// オタクパックの、順位を決めた語([`crate::ranked`])
+    ranked: Arc<[RankedWord]>,
     /// 並べ替えに使う言語モデルと重み。あとから 1 度だけ付ける(`crate::rerank`)
     pub(crate) language_model: OnceLock<(NgramModel, f64)>,
     /// 1 文字の予測に使う語(`crate::predict`)。予測の索引と一緒に作る
@@ -212,7 +222,12 @@ impl Converter {
                 .iter()
                 .position(|d| d.meta_json().replace(' ', "").contains(&key))
         };
+        // 順位を決められるのは、オタクパックの語だけ
+        let ranked = named(OTAKU).map_or_else(Vec::new, |i| {
+            crate::ranked::read_meta(dictionaries[i].meta_json())
+        });
         Ok(Converter {
+            ranked: ranked.into(),
             pos_kinds: PosKinds::from_connection(&connection),
             number_id: (0..connection.pos_name_count())
                 .map(|id| id as u16)
@@ -261,9 +276,31 @@ impl Converter {
         self.english_enabled.store(enabled, Ordering::Relaxed);
     }
 
-    /// 文学パック(辞書パックの名前が `literature`)が、辞書の何番目か。なければ `None`。
-    pub fn literature_dictionary(&self) -> Option<usize> {
-        self.switch_of(LITERATURE)?.index
+    /// 打ち間違いを直した先に使わない辞書か(文学パックとオタクパック。直した語を、古い表記やあだ名の正式名にしない)。
+    pub(crate) fn never_corrects(&self, index: usize) -> bool {
+        [LITERATURE, OTAKU]
+            .iter()
+            .any(|name| self.switch_of(name).and_then(|s| s.index) == Some(index))
+    }
+
+    /// 順位を決めた語。オタクパックがオフか、入っていなければ、空。
+    pub(crate) fn ranked_words(&self) -> &[RankedWord] {
+        if self.predicting_pack().is_some() {
+            &self.ranked
+        } else {
+            &[]
+        }
+    }
+
+    /// [`Converter::ranked_words`] を、変換器なしでも使えるように、持ち出す。
+    pub(crate) fn shared_ranked_words(&self) -> Option<Arc<[RankedWord]>> {
+        (!self.ranked_words().is_empty()).then(|| Arc::clone(&self.ranked))
+    }
+
+    /// 読みの続きを、予測に出すパック(オタクパック)。オフか、入っていなければ `None`。
+    pub(crate) fn predicting_pack(&self) -> Option<&Dictionary> {
+        let index = self.switch_of(OTAKU)?.index?;
+        (!self.is_disabled(index)).then(|| &self.dictionaries[index])
     }
 
     /// 辞書パック `name` を使うか決める(既定は [`SWITCHABLE_PACKS`])。オフなら、変換は、パックがないときと同じになる。
@@ -936,9 +973,9 @@ mod tests {
         }
     }
 
-    /// 配る辞書は 5 つ。打ち間違いを直す処理が、辞書の数で止まらない。
+    /// 配る辞書は 6 つ。打ち間違いを直す処理が、辞書の数で止まらない。
     #[test]
-    fn all_five_shipped_dictionaries_work_with_typo_absorption() {
+    fn all_six_shipped_dictionaries_work_with_typo_absorption() {
         use crate::romaji::RomajiTable;
         use crate::session::{Key, KeyEvent, Session};
         use crate::testutil::mini_with_packs;
@@ -948,6 +985,7 @@ mod tests {
             ("zipcode", &[("ほげ", "保気")]),
             ("english", &[("ぷｓｈ", "push")]),
             ("literature", &[("ほげ", "帆影")]),
+            ("otaku", &[("ほげ", "ホゲ太郎")]),
         ]);
         for enabled in [false, true] {
             for (name, _) in SWITCHABLE_PACKS {
