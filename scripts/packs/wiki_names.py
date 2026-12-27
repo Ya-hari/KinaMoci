@@ -103,6 +103,7 @@ def main() -> None:
     p.add_argument("--data", type=pathlib.Path, default=ROOT / "work/corpus/wiki-names")
     p.add_argument("--mozc", type=pathlib.Path, default=ROOT / "work/sources/mozc/src/data/dictionary_oss")
     p.add_argument("--drop", type=pathlib.Path, nargs="*", default=[], help="入れない語。よみ<TAB>表記 の一覧か、kinamoci-eval --save の結果(1 位に出た語を外す)")
+    p.add_argument("--exclude", type=pathlib.Path, default=ROOT / "data/packs/names-exclude.tsv", help="性に関する語の一覧(表記<TAB>基準)")
     p.add_argument("--words", type=pathlib.Path, help="書いた語を、kinamoci-eval に渡すテストセットの形でも書く")
     p.add_argument("--misread", type=pathlib.Path, help="読みが違うと見て外した語を、理由と一緒に書く")
     p.add_argument("--same-reading", type=int, default=0, help="add で、同じ読みの語が今の辞書にある語のコストに足す値(有名な人の名前が、同じ読みの別の人に負けないように)")
@@ -113,6 +114,8 @@ def main() -> None:
     find = lambda head: next(number for number, name in names if name.startswith(head))
     ids = {kind: find(head) for kind, head in POS.items()}
     other = find(OTHER)
+    exclude = {r[0]: r[1] for r in rows(args.exclude)}
+    excluded = collections.Counter()
     drop = set()
     for path in args.drop:
         if path.suffix == ".json":
@@ -138,6 +141,9 @@ def main() -> None:
             if args.without_other and kind not in POS and kind != "作品名":
                 continue
             if int(n) >= args.cut and not doubt and (reading, surface) not in drop:
+                if surface in exclude:
+                    excluded[exclude[surface]] += 1
+                    continue
                 # Sudachi の語は、Sudachi の読みのまま使う
                 why = misread(surface, reading, kind, readings, words) if source == "T" or "（" in surface else ""
                 if why:
@@ -163,6 +169,7 @@ def main() -> None:
     if args.misread:
         with open(args.misread, "w", encoding="utf-8", newline="\n") as f:
             f.writelines("\t".join(r) + "\n" for r in wrong)
+    print(f"性に関する語として外した語: {sum(excluded.values())} {dict(excluded)}")
     print(f"読みが違うと見て外した語: {len(wrong)} {dict(collections.Counter(r[0] for r in wrong))}")
     print(f"{args.what} {args.cut} 回以上: {len(out)} 語")
 
