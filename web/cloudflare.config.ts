@@ -11,8 +11,8 @@ export default defineConfig({
     workersDev: false,
     previewUrls: false,
     assets: {
-      // トップ(リリースの情報を HTML に入れる)と、ダウンロードの短い URL と、急ぎ打ちの記録の受け取りだけ Worker を通す。ほかは静的なファイルのまま配る
-      runWorkerFirst: ['/', '/download/*', '/api/*'],
+      // トップ(リリースの情報を HTML に入れる)と、ダウンロードの短い URL と、急ぎ打ちの記録の受け取りと、Google アナリティクスを始めるスクリプト(国で分ける)だけ Worker を通す。ほかは静的なファイルのまま配る
+      runWorkerFirst: ['/', '/download/*', '/api/*', '/analytics.js'],
       htmlHandling: 'auto-trailing-slash',
       notFoundHandling: '404-page',
     },
@@ -27,6 +27,8 @@ export default defineConfig({
       SITE_DATA: bindings.kv({ id: 'a69a662e4bbe46eaa2a9fa1de07c7cdb' }),
       // 急ぎ打ちの記録。表は migrations/ で作る
       TYPING: bindings.d1({ id: 'e00b376b-94e0-45e3-98ba-09c121885b68', name: 'kinamoci-typing' }),
+      // Google アナリティクス 4 の測定 ID(ページに出るので、秘密ではない)
+      GA_MEASUREMENT_ID: bindings.text('G-2WJ2HTY8YF'),
       TURNSTILE_SECRET: bindings.secret(),
       IP_HASH_SECRET: bindings.secret(),
     },

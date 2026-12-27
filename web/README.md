@@ -45,7 +45,11 @@ bun preview          # 公開するものと同じ形で見る(先に build す�
 
 日本語のフォントは、ビルドのときにサイトで使う字だけに絞り(`build/fonts.ts`)、よく使うものを `<head>` で先に読み込む。字はコードと文書から自動で集める。ビルドのあとに出たリリースの説明などで足りない字は、分割したフォントから補う。
 
-Worker が動いたときのアクセスの記録(IP アドレスを含む)は、Cloudflare の Workers Logs に最長 7 日残る。Worker を通らない静的なページ(使い方、プライバシー、急ぎ打ち)は残らない。`console.log` に、打ったキーの記録や IP アドレスを出さない。アクセス解析のスクリプトは入れない。フォントも自分で配り、ほかの会社のサーバーからは何も読み込まない(`public/_headers` の Content-Security-Policy で、ブラウザにも止めさせる)。Cloudflare がページにスクリプトを差し込まないように、`Cache-Control` に `no-transform` も付ける。
+Worker が動いたときのアクセスの記録(IP アドレスを含む)は、Cloudflare の Workers Logs に最長 7 日残る。静的なページ(使い方、プライバシーなど)そのものは Worker を通らないが、そこから読む `/analytics.js` は残る。急ぎ打ちのページは、記録を送るときと取り消すときだけ残る。`console.log` に、打ったキーの記録や IP アドレスを出さない。
+
+Google アナリティクス 4 は、急ぎ打ち(`/typing` 以下)のほかのページだけに入れる。ページは `/analytics.js` を読み、`worker/analytics.ts` が国(Cloudflare の `cf.country`)を見て、EEA・イギリス・スイスの人と、国が分からない人と、`kinamoci.app` のほかのドメインには、空のファイルを返す。測定 ID は `cloudflare.config.ts` にある。Google シグナルと広告のパーソナライズは使わない。新しいページを作ったら、入れるかどうかを決める。変えるときは `PRIVACY.md` も直す。
+
+ほかの会社のサーバーから読み込むのは、Google アナリティクスと、急ぎ打ちの結果のページの Turnstile だけ。フォントは自分で配る。`public/_headers` の Content-Security-Policy で、ほかはブラウザにも止めさせる。Cloudflare がページにスクリプトを差し込まないように、`Cache-Control` に `no-transform` も付ける。
 
 ## 公開する
 
