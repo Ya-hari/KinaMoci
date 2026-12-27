@@ -9,13 +9,14 @@
 #
 # できるもの: <出力>/<材料>/train-NN.jsonl.gz・val.jsonl.gz・meta.json・README.md。
 # 除いた my.tsv の数は <出力>/log/<材料>/prepare-private.json(Kaggle に上げない)。
-# メモリ: wiki-ja は候補を全部メモリに載せる。--rate 0.25(数字の入った文を含めて 700 万件ほど)では、VM(10GiB)で足りなかった
+# メモリ: prepare.py は候補を全部メモリに載せる。数字の入った文を含めると、wiki-ja の --rate 0.2(候補 550 万件ほど)でも
+# VM(10GiB)で足りなかった。本番の大きなデータの前に、候補の持ち方を直す
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 repo_here="$(cd "$here/../.." && pwd)"
 out="${1:?出力のフォルダを指定してください}"
-wiki_ja="${2:-5000000}"
+wiki_ja="${2:-3500000}"
 repo="${KINAMOCI:-$HOME/src/KinaMoci}"
 corpus="${CORPUS:-$HOME/zs/corpus}"
 wiki="$repo/work/corpus/wiki"
@@ -36,7 +37,7 @@ run() {
     --source-name "$name" --out "$out/$name" --log-dir "$out/log/$name" "$@"
 }
 
-run wiki-ja --corpus "$wiki" --train "$wiki_ja" --val 20000 --rate 0.2 --license "$WIKI"
+run wiki-ja --corpus "$wiki" --train "$wiki_ja" --val 20000 --rate 0.14 --license "$WIKI"
 run wiki-en --corpus "$wiki" --ascii only --train "$((wiki_ja / 8))" --val 5000 --rate 0.1 --license "$WIKI。英字の入った文"
 run aozora --corpus "$corpus/aozora" --train 0 --val 5000 --rate 1 --val-articles 0.01 \
   --license "青空文庫(https://www.aozora.gr.jp/)の、著作権の切れた作品(新字新仮名)。パブリックドメイン。差別的な語を含む文を除いた"

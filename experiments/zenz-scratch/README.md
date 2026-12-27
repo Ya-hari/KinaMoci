@@ -42,7 +42,7 @@ bash $S/build_sources.sh ~/zs/corpus/tatoeba ~/zs/corpus/rpc ~/zs/corpus/aozora-
 ## 2. データを作る(VM)
 
 ```sh
-bash $S/make_data.sh ~/zs/data 5000000                       # 材料ごとの jsonl.gz
+bash $S/make_data.sh ~/zs/data 3500000                       # 材料ごとの jsonl.gz
 venv=~/src/KinaMoci/work/zenz-train/venv/bin/python
 $venv $S/vocab.py ~/zs/data ~/zs/vocab                         # 語彙(6000)
 $venv $S/tokenize_data.py ~/zs/data ~/zs/vocab ~/zs/kaggle/data  # Kaggle に上げるフォルダ
@@ -75,6 +75,31 @@ python3 $S/make_notebook.py ~/zs/kaggle/zenz-scratch-smoke.ipynb
 3. Save Version → **Save & Run All**。S1・S2 を 5 分ずつ、S0 を 25 分、S0 の続きを 5 分回す(全部で 45 分ほど)
 4. 出力(`/kaggle/working/S1`・`S2`・`S0`)を取ってくる。`log.jsonl` に、速さ・材料ごとの検証用の loss・完全一致が出る
 
-## わかったこと
+## わかったこと(2026-12-27、VM)
 
-- Sudachi は「私」を「わたくし」と読む。Tatoeba の人が見直した読みと比べると、9.8 万文のうち 1.95 万文で読みが違い、そのうち 8,009 は「私」だった
+- Sudachi は「私」を「わたくし」と読む。Tatoeba の人が見直した読みと比べると、9.8 万文のうち 1.95 万文で読みが違い、そのうち 8,009 は「私」だった。直したあとは、「私」を含む文の読みは、ほとんど「わたし」になった
+- 製品の zenz は、英字の入った読みは頼まないが、数字の入った読みは頼む。A のデータは数字の入った文も外していた。B では数字だけの文を wiki-ja などに入れる
+- 最初のデータ(大きさの比べまで使う量)
+
+| 材料 | 件数 | トークン | 1 件の平均 |
+|---|---:|---:|---:|
+| wiki-ja | 348.8 万 | 3.01 億 | 86 |
+| wiki-en | 43.2 万 | 0.46 億 | 108 |
+| aozora | 393.3 万 | 2.92 億 | 74 |
+| aozora-talk | 77.9 万 | 0.49 億 | 63 |
+| tatoeba | 23.4 万 | 0.09 億 | 37 |
+| rpc | 36.4 万 | 0.22 億 | 61 |
+
+- 語彙: 6,000(文字 5,473)。学習のデータの文字の 99.994% が 1 トークンになる。データにある 11,368 種類の文字のうち 5,902 種類は、語彙になく、バイトに分かれる(どれもまれな文字)
+- **llama.cpp のトークン化は、transformers と 1 万文で同じ**(`check_tokens.py`)。gguf の前処理の名前は `gpt-2` にした(`llama-tokenize` は名前の上書きを受け付けないため)
+- prepare.py は候補を全部メモリに載せるので、数字の入った文を含めると、wiki-ja の `--rate 0.2` で VM(10 GiB)のメモリが足りなかった(処理の一部が落ちて、止まったまま進まなくなった)。本番の大きなデータの前に、候補の持ち方を直す
+- 幅 384(S1)は、K の量子化(行の長さが 256 の倍数)が使えず、llama-quantize が出力と埋め込みに q8_0・q5_1 を選んだ
+- 大きさごとの速さ(乱数のモデル、Q5_K_M、VM・2 スレッド、llama-bench の 64 トークンの生成)
+
+| 案 | パラメータ | gguf | 1 トークン | S0 を 1 |
+|---|---:|---:|---:|---:|
+| S1(4 × 384) | 9.6M | 10.8 MB | 0.70 ms | 0.52 |
+| S0(6 × 512) | 22.2M | 19.5 MB | 1.34 ms | 1 |
+| S2(8 × 512) | 28.6M | 24.4 MB | 2.13 ms | 1.59 |
+
+  S0 は zenz-v3.2-xsmall と同じ形。S2 は見込み(1.3 倍)より重い。N100 での答えまでの p90 は、xsmall の 147〜162 ms から割り戻すと、S2 で 230〜260 ms ほどになり、300 ms に近い(**未測定**)
