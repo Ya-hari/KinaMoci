@@ -56,7 +56,7 @@ v1(5列目が `note`)のファイルは、先頭に `# reading	expected	tags	lef
 
 [english-collide-sample.tsv](english-collide-sample.tsv) は、英単語のすぐあとに日本語を打つとローマ字がつながる文(`discordで` の `dd`、`lintは` の `tha`)と、全部かなとして読めるサービス名(`youtube`)の作り話の文です(`--english-check` で測る)。
 
-[english/](english/) には、英語まじりの文(`mixed.tsv`、371 文)と、日本語だけの文(`japanese.tsv`、323 文)があります。どちらも自作の文です。ディレクトリを渡したときは直下しか読まないので、`data/eval` の評価には入りません。`data/eval/english` を渡して測ります。タグは次のとおりです。
+[english/](english/) には、英語まじりの文(`mixed.tsv`、397 文)と、日本語だけの文(`japanese.tsv`、323 文)があります。どちらも自作の文です。ディレクトリを渡したときは直下しか読まないので、`data/eval` の評価には入りません。`data/eval/english` を渡して測ります。タグは次のとおりです。
 
 | タグ | 意味 |
 |---|---|
@@ -66,7 +66,6 @@ v1(5列目が `note`)のファイルは、先頭に `# reading	expected	tags	lef
 | `unknown` | 辞書にないと思われる技術用語・サービス名・ゲームの名前 |
 | `proper` | 正解に大文字がある(GitHub、YouTube)。小文字で打って、大文字で出ることを正解にする |
 | `readable` | 綴り全部が、ローマ字としてかなに読める英単語がある(`cache` は `かちぇ`)。**0.5 の決定で、日本語のままにしている綴り**なので、`proper` のサービス名のほかは、外れるのが今の仕様 |
-| `typo` | 打ち間違い(「ん」の `n` が足りない `かくにplease`)。正解は、打ちたかった文 |
 | `multi` `head` `tail` | 英単語が 2 つ以上ある・文の頭にある・文の終わりにある |
 | `homonym` `loanword` `youon` `long` | 日本語だけの文: 同音の語・カタカナ語・拗音・長い文 |
 | `like-english` | 日本語だけの文: ローマ字が英単語と同じ綴りになる語がある(`だめ` は `dame`、`まけ` は `make`) |
