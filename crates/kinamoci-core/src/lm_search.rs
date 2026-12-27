@@ -225,7 +225,7 @@ fn insert_partial(
 
 fn node_word_id(model: &NgramModel, lattice: &Lattice, node_id: usize) -> u32 {
     let node = lattice.node(node_id);
-    model.word_id(&node.surface, &lattice.reading(node.start, node.end))
+    crate::rerank::word_id(model, &node.surface, &lattice.reading(node.start, node.end))
 }
 
 fn collect_path(lattice: &Lattice, path: &[usize], cost: i64) -> Conversion {

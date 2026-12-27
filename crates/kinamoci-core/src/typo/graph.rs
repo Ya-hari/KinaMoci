@@ -51,7 +51,7 @@ fn rerank_score(model: &NgramModel, weight: f64, conversion: &Conversion) -> f64
     let ids: Vec<u32> = conversion
         .segments
         .iter()
-        .map(|s| model.word_id(&s.surface, &s.reading))
+        .map(|s| crate::rerank::word_id(model, &s.surface, &s.reading))
         .collect();
     conversion.cost as f64 + weight * -model.sentence_log10(&ids) * 1000.0
 }
