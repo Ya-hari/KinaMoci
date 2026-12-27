@@ -495,6 +495,7 @@ impl ServerState {
     pub fn set_engine(&self, converter: Converter, dictionaries: Vec<DictionaryInfo>) {
         // 登録した語は、変換のたびにラティスへ入る(中身は共有していて、登録のたびに変わる)
         converter.set_user_dictionary(Arc::clone(&self.user_dictionary));
+        self.apply_packs(&converter);
         let mut slot = self.engine.write().unwrap_or_else(|e| e.into_inner());
         *slot = EngineSlot {
             state: EngineState::Running,
@@ -649,6 +650,15 @@ impl ServerState {
         kinamoci_ipc::ime::WindowLook::from_appearance(&inner.loaded.settings.appearance)
     }
 
+    /// 辞書パックのオンオフを、設定に合わせる(打鍵のたびに呼ぶので、読み直した設定が、次のキーから効く)。
+    pub fn apply_packs(&self, converter: &Converter) {
+        let packs = {
+            let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            inner.loaded.settings.packs
+        };
+        converter.set_literature_enabled(packs.literature);
+    }
+
     /// `format`・`version` つきの、いま使っている設定(`GetEffectiveSettings` の `settings`)。
     pub fn effective_settings(&self) -> Value {
         self.settings().to_value()
@@ -664,7 +674,15 @@ impl ServerState {
             server_version: self.version.clone(),
             uptime_secs: self.started.elapsed().as_secs(),
             engine: engine.state,
-            dictionaries: engine.dictionaries.clone(),
+            // 文学パックは、オフの間は使っていないので、一覧に出さない
+            dictionaries: engine
+                .dictionaries
+                .iter()
+                .filter(|d| {
+                    d.id != crate::engine::LITERATURE_ID || inner.loaded.settings.packs.literature
+                })
+                .cloned()
+                .collect(),
             learned_words: Some(self.learned_words()),
             settings: SettingsStatus {
                 path: self
@@ -706,6 +724,45 @@ mod tests {
     const DARK: &str =
         r#"{"format":"kinamoci-settings","version":1,"appearance":{"theme":"dark"}}"#;
     const LIGHT_BAD: &str = r#"{"format":"kinamoci-settings","version":1,"appearance":{"theme":"light","accent":"red"}}"#;
+
+    /// 文学パックは、設定がオンのときだけ、変換に使い、状態の一覧に出す。
+    #[test]
+    fn the_literature_pack_follows_the_setting() {
+        const ON: &str =
+            r#"{"format":"kinamoci-settings","version":1,"packs":{"literature":true}}"#;
+        let dir = temp_dir("literature");
+        let info = |id: &str| DictionaryInfo {
+            id: id.into(),
+            name: id.into(),
+        };
+        // ファイルがない・`packs` がない古いファイルは、オフ
+        const OLD: &str =
+            r#"{"format":"kinamoci-settings","version":1,"conversion":{"live":true}}"#;
+        for (file, expected) in [(None, false), (Some(OLD), false), (Some(ON), true)] {
+            let path = dir.join("settings.json");
+            if let Some(text) = file {
+                std::fs::write(&path, text).unwrap();
+            }
+            let state = ServerState::new("test", Some(path));
+            let converter = kinamoci_core::testutil::mini_with_english(
+                crate::engine::LITERATURE_ID,
+                &[("きょう", "此日")],
+            );
+            state.set_engine(
+                converter,
+                vec![info("mozc"), info(crate::engine::LITERATURE_ID)],
+            );
+            let engine = state.engine().unwrap();
+            let found = engine
+                .nbest("きょう", 50)
+                .iter()
+                .any(|c| c.text() == "此日");
+            assert_eq!(found, expected);
+            let shown = state.status().dictionaries;
+            assert_eq!(shown.len(), if expected { 2 } else { 1 });
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn missing_file_means_defaults_without_warnings() {

@@ -74,12 +74,12 @@ impl Lattice {
     /// どの位置にも、辞書にない場合に備えて1文字の語([`Origin::Unknown`])を必ず置く。
     /// こうしておくと、どんな読みでも文の始めから終わりまでの並び方が少なくとも1つある。
     pub fn build(reading: &str, dictionaries: &[Dictionary], unknown: UnknownWord) -> Lattice {
-        Lattice::build_filtered(reading, dictionaries, unknown, &|_| true, None)
+        Lattice::build_filtered(reading, dictionaries, unknown, &|_| true, &|_| false)
     }
 
     /// 表記が `keep` に合う辞書の語だけを置いて、ラティスを作る。1文字の語は `keep` に関係なく必ず置く。
     ///
-    /// `skip` の番号の辞書は、使わない(英単語の辞書をオフにするとき)。
+    /// `skip` が `true` を返す番号の辞書は、使わない(英単語の辞書や文学パックがオフのとき)。
     ///
     /// 強制アラインメントでは、文の表記に含まれない語は使えないので、先に除いておくと速くなる
     /// (語の表記の文字列を作る前に除けるため)。
@@ -89,7 +89,7 @@ impl Lattice {
         dictionaries: &[Dictionary],
         unknown: UnknownWord,
         keep: &dyn Fn(&str) -> bool,
-        skip: Option<usize>,
+        skip: &dyn Fn(usize) -> bool,
     ) -> Lattice {
         let chars: Vec<char> = reading.chars().collect();
         // 文字ごとの符号。辞書の読みに使えない文字(漢字など)は None
@@ -104,7 +104,7 @@ impl Lattice {
 
         for start in 0..lattice.chars.len() {
             for (index, dict) in dictionaries.iter().enumerate() {
-                if skip == Some(index) {
+                if skip(index) {
                     continue;
                 }
                 lattice.add_words_from(start, &codes, index, dict, keep);

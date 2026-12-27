@@ -417,7 +417,10 @@ fn open_converter(engine: &EngineArgs) -> Result<Converter, Box<dyn Error>> {
     }
     let conn =
         Connection::open(&engine.connection).map_err(|e| open_error(&engine.connection, &e))?;
-    Ok(Converter::new(dicts, conn)?)
+    let converter = Converter::new(dicts, conn)?;
+    // 渡した文学パックは使う(アプリでは、設定がオンのときだけ)
+    converter.set_literature_enabled(true);
+    Ok(converter)
 }
 
 /// 変換結果の語ごとに、読み・表記・語のコスト・出どころ・左 ID・品詞を出す。

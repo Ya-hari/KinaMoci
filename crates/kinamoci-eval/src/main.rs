@@ -70,6 +70,10 @@ struct Cli {
     #[arg(long = "dict", default_value = "build/base-mozc.kmdic")]
     dictionaries: Vec<PathBuf>,
 
+    /// `--dict` で渡した文学パック(literature.kmdic)を使わない(アプリで、設定がオフのときと同じ)
+    #[arg(long)]
+    literature_off: bool,
+
     /// 連接表(.kmcon)
     #[arg(long, default_value = "build/mozc.kmcon")]
     connection: PathBuf,
@@ -453,6 +457,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut converter = Converter::new(dictionaries, connection)?;
     converter.set_penalties(cli.penalties());
     converter.use_candidate_data();
+    // 渡した文学パックは使う(アプリでは、設定がオンのときだけ)。`--literature-off` で、設定がオフのときと同じにする
+    converter.set_literature_enabled(!cli.literature_off);
     let p = converter.penalties();
     println!(
         "ペナルティ: 記号 {}、ひらがなとカタカナの混ざり {}、文の終わりの接頭詞 {}",
