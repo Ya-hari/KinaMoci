@@ -133,7 +133,10 @@ impl TypoCorrector {
             done = to;
             // 英単語の辞書の語は、正しく打った英語なので、怪しいとしない
             let english_word = matches!(seg.origin, Origin::Dictionary { dictionary, .. } if Some(dictionary) == english);
+            // 取り込んだ辞書の語は、コストが大きいだけで、打ち間違いではない
+            let imported = seg.origin == Origin::Imported && n >= 3;
             let odd = !english_word
+                && !imported
                 && (seg.origin == Origin::Unknown
                     || seg.surface.chars().any(|c| c.is_ascii_alphabetic())
                     || f64::from(seg.word_cost) / n.max(1) as f64 > ODD_COST_PER_CHAR);

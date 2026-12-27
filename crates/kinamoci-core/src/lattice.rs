@@ -6,9 +6,12 @@
 //!
 //! 一番よい並び方(1位の変換)を選ぶのは [`crate::converter`] のビタビ探索。
 
+use std::sync::Arc;
+
 use kinamoci_dict::{Dictionary, kana};
 
 use crate::alnum;
+use crate::imported::MAX_PER_READING;
 
 /// 英数字・記号のまとまりに置く語のコスト。辞書の数字の語(2000〜3000 くらい)にそろえる。
 const NUMBER_RUN_COST: i16 = 2500;
@@ -28,6 +31,8 @@ pub struct UnknownWord {
 pub enum Origin {
     /// 辞書の語。`dictionary` は Converter に渡した辞書の何番目か、`source` はその辞書の中の出典の番号
     Dictionary { dictionary: usize, source: u8 },
+    /// 利用者がファイルから取り込んだ辞書の語([`crate::imported`])
+    Imported,
     /// 辞書になかったので、読みの1文字をそのまま語にしたもの
     Unknown,
     /// 利用者がユーザー辞書に登録した語
@@ -107,7 +112,11 @@ impl Lattice {
                 if skip(index) {
                     continue;
                 }
-                lattice.add_words_from(start, &codes, index, dict, keep);
+                let origin = |source| Origin::Dictionary {
+                    dictionary: index,
+                    source,
+                };
+                lattice.add_words_from(start, &codes, dict, usize::MAX, &origin, keep);
             }
             lattice.push(Node {
                 start,
@@ -123,13 +132,38 @@ impl Lattice {
         lattice
     }
 
-    /// 位置 `start` から始まる、辞書 `dict` の語をすべて置く。
+    /// 取り込んだ辞書の語を置く。辞書が空なら、何もしない。
+    pub(crate) fn add_imported(
+        &mut self,
+        dictionaries: &[Arc<Dictionary>],
+        keep: &dyn Fn(&str) -> bool,
+    ) {
+        if dictionaries.is_empty() {
+            return;
+        }
+        let codes: Vec<Option<u8>> = self.chars.iter().map(|&c| kana::code_of(c)).collect();
+        for start in 0..codes.len() {
+            for dict in dictionaries {
+                self.add_words_from(
+                    start,
+                    &codes,
+                    dict,
+                    MAX_PER_READING,
+                    &|_| Origin::Imported,
+                    keep,
+                );
+            }
+        }
+    }
+
+    /// 位置 `start` から始まる、辞書 `dict` の語を、読みごとに `limit` 語まで置く。
     fn add_words_from(
         &mut self,
         start: usize,
         codes: &[Option<u8>],
-        index: usize,
         dict: &Dictionary,
+        limit: usize,
+        origin: &dyn Fn(u8) -> Origin,
         keep: &dyn Fn(&str) -> bool,
     ) {
         let trie = dict.trie();
@@ -146,7 +180,7 @@ impl Lattice {
                 continue;
             };
             let end = start + offset + 1;
-            for entry in dict.entries(group) {
+            for entry in dict.entries(group).take(limit) {
                 if !keep(entry.surface) {
                     continue;
                 }
@@ -158,10 +192,7 @@ impl Lattice {
                     right_id: entry.right_id,
                     cost: entry.cost,
                     penalty: 0,
-                    origin: Origin::Dictionary {
-                        dictionary: index,
-                        source: entry.source,
-                    },
+                    origin: origin(entry.source),
                 });
             }
         }

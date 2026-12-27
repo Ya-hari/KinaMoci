@@ -103,6 +103,33 @@ impl DictionaryInfo {
     }
 }
 
+/// 利用者がファイルから取り込んだ辞書。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportedDictionaryInfo {
+    pub id: String,
+    pub name: String,
+    pub enabled: bool,
+    pub words: u64,
+    pub state: ImportedState,
+    /// 失敗の理由。なければ空
+    #[serde(default)]
+    pub message: String,
+}
+
+/// 取り込んだ辞書の状態。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportedState {
+    /// 取り込んでいる途中
+    Building,
+    Ready,
+    /// 取り込めなかったか、開けない
+    Failed,
+    /// このクレートが知らない値
+    #[serde(other)]
+    Unknown,
+}
+
 /// 設定ファイルの、読み込みの状態。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SettingsStatus {
@@ -126,6 +153,9 @@ pub struct Status {
     /// 少し遅れて出る補正(zenz)の状態。省かれたら(古いサーバー)、使えない
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub zenz: Option<ZenzState>,
+    /// 取り込んだ辞書(取り込んだ順)。省かれたら(古いサーバー)、取り込めない
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imported: Option<Vec<ImportedDictionaryInfo>>,
 }
 
 /// 少し遅れて出る補正(zenz)の状態。
@@ -203,6 +233,32 @@ pub struct RemoveUserWordsParams {
     pub words: Vec<UserWordKey>,
 }
 
+/// `ImportDictionary` の引数。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportDictionaryParams {
+    /// 取り込むファイル(この PC の中の絶対パス)
+    pub path: String,
+    /// 一覧に出す名前
+    pub name: String,
+}
+
+/// `ImportDictionary` の結果。取り込みは、応答のあとに続く(`GetStatus` の `imported` で見る)。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ImportDictionaryResult {
+    pub id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SetImportedDictionaryParams {
+    pub id: String,
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RemoveImportedDictionaryParams {
+    pub id: String,
+}
+
 /// `ListUserWords` の結果。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct UserWordList {
@@ -245,6 +301,12 @@ pub enum Request {
     UpdateUserWord(UpdateUserWordParams),
     /// ユーザー辞書から消す
     RemoveUserWords(RemoveUserWordsParams),
+    /// ファイルから辞書を取り込み始める
+    ImportDictionary(ImportDictionaryParams),
+    /// 取り込んだ辞書のオン・オフ
+    SetImportedDictionary(SetImportedDictionaryParams),
+    /// 取り込んだ辞書を消す
+    RemoveImportedDictionary(RemoveImportedDictionaryParams),
     Shutdown,
 }
 
@@ -353,6 +415,9 @@ impl Request {
             Request::AddUserWords(_) => "AddUserWords",
             Request::UpdateUserWord(_) => "UpdateUserWord",
             Request::RemoveUserWords(_) => "RemoveUserWords",
+            Request::ImportDictionary(_) => "ImportDictionary",
+            Request::SetImportedDictionary(_) => "SetImportedDictionary",
+            Request::RemoveImportedDictionary(_) => "RemoveImportedDictionary",
             Request::Shutdown => "Shutdown",
         }
     }
@@ -364,6 +429,9 @@ impl Request {
             Request::AddUserWords(p) => serde_json::to_value(p).expect("JSON にできる"),
             Request::UpdateUserWord(p) => serde_json::to_value(p).expect("JSON にできる"),
             Request::RemoveUserWords(p) => serde_json::to_value(p).expect("JSON にできる"),
+            Request::ImportDictionary(p) => serde_json::to_value(p).expect("JSON にできる"),
+            Request::SetImportedDictionary(p) => serde_json::to_value(p).expect("JSON にできる"),
+            Request::RemoveImportedDictionary(p) => serde_json::to_value(p).expect("JSON にできる"),
             _ => json!({}),
         };
         RequestMessage {
@@ -393,6 +461,9 @@ impl Request {
             "AddUserWords" => params_of(message).map(Request::AddUserWords),
             "UpdateUserWord" => params_of(message).map(Request::UpdateUserWord),
             "RemoveUserWords" => params_of(message).map(Request::RemoveUserWords),
+            "ImportDictionary" => params_of(message).map(Request::ImportDictionary),
+            "SetImportedDictionary" => params_of(message).map(Request::SetImportedDictionary),
+            "RemoveImportedDictionary" => params_of(message).map(Request::RemoveImportedDictionary),
             "Shutdown" => Ok(Request::Shutdown),
             other => Err(ErrorBody::new(
                 ErrorCode::UnknownMethod,
@@ -514,6 +585,7 @@ mod tests {
                 loaded_at: "2026-11-30T00:00:00Z".into(),
                 warnings: vec![],
             },
+            imported: None,
             zenz: None,
         };
         let value = serde_json::to_value(&status).unwrap();

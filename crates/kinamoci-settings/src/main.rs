@@ -5,6 +5,7 @@ mod add_word;
 mod add_word_window;
 mod controls;
 mod download;
+mod imported_section;
 mod installed;
 mod model;
 mod open;

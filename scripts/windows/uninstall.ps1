@@ -4,7 +4,7 @@
 #   scripts\windows\uninstall.ps1          # 登録を消す
 #   scripts\windows\uninstall.ps1 -Clean   # さらに、コピーしたもの・スタートメニュー・「アプリと機能」の項目も消す(使用中のものは残る)
 #   scripts\windows\uninstall.ps1 -Force   # KinaMoci 以外に使える日本語の入力メソッドがなくても、消す
-#   scripts\windows\uninstall.ps1 -RemoveUserData  # 解除できたら、学習の記録・打ち間違いの記録・ユーザー辞書・ダウンロードしたモデル(音声入力と zenz)も消す(既定は残す。設定とログは残る)
+#   scripts\windows\uninstall.ps1 -RemoveUserData  # 解除できたら、学習の記録・打ち間違いの記録・ユーザー辞書・取り込んだ辞書・ダウンロードしたモデル(音声入力と zenz)も消す(既定は残す。設定とログは残る)
 #   scripts\windows\uninstall.ps1 -Pause   # 終わったときに、Enter を待つ(「アプリと機能」から実行するとき)
 #   -Report: 窓を出さずに昇格し、段階・記録・失敗の理由・注意を「##」の行で出す。Enter を待たない。記録は %TEMP%\KinaMoci-uninstall.log に残る。
 # 「アプリと機能」の「アンインストール」は、kinamoci-settings.exe --uninstall を実行する。それが %ProgramFiles%\KinaMoci\scripts\ の
@@ -28,7 +28,7 @@ param(
     [switch]$Clean,
     # KinaMoci 以外に使える日本語の入力メソッドがなくても、消す
     [switch]$Force,
-    # 解除できたら、いまの利用者の学習の記録・打ち間違いの記録・ユーザー辞書・ダウンロードしたモデルも消す。昇格した側には渡さない(別の管理者の %APPDATA% になりうる)
+    # 解除できたら、いまの利用者の学習の記録・打ち間違いの記録・ユーザー辞書・取り込んだ辞書・ダウンロードしたモデルも消す。昇格した側には渡さない(別の管理者の %APPDATA% になりうる)
     [switch]$RemoveUserData,
     # 終わったときに、使っている本人のウィンドウで、Enter を待つ
     [switch]$Pause,
@@ -90,7 +90,7 @@ function Remove-ServerSide {
 function Remove-SelectedUserData {
     if (-not $RemoveUserData) { return }
     if (-not (Stop-LeftoverServer)) {
-        Write-Host 'サーバーが動いたままなので、学習の記録・打ち間違いの記録・ユーザー辞書・モデルは消していません。' -ForegroundColor Yellow
+        Write-Host 'サーバーが動いたままなので、学習の記録・打ち間違いの記録・ユーザー辞書・取り込んだ辞書・モデルは消していません。' -ForegroundColor Yellow
         Add-Warning 'datakept'
         return
     }
@@ -100,7 +100,7 @@ function Remove-SelectedUserData {
         Add-Warning 'datakept'
         return
     }
-    Write-Host '学習の記録・打ち間違いの記録・ユーザー辞書・モデルを消しました。'
+    Write-Host '学習の記録・打ち間違いの記録・ユーザー辞書・取り込んだ辞書・モデルを消しました。'
     Send-Report 'LOG' 'data-removed'
 }
 

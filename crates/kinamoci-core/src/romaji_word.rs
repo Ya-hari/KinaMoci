@@ -235,8 +235,10 @@ pub(crate) fn add_nodes(lattice: &mut Lattice, unknown: UnknownWord) {
         .nodes()
         .iter()
         .filter(|n| {
-            matches!(n.origin, Origin::Dictionary { .. } | Origin::User)
-                && n.surface.chars().any(|c| c.is_ascii_alphabetic())
+            matches!(
+                n.origin,
+                Origin::Dictionary { .. } | Origin::Imported | Origin::User
+            ) && n.surface.chars().any(|c| c.is_ascii_alphabetic())
         })
         .cloned()
         .collect();

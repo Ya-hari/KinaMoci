@@ -6,8 +6,8 @@
 //! 不自然な並び方には、ペナルティ([`crate::penalty`])も足す。
 
 use std::fmt;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock, RwLock};
 
 use kinamoci_dict::ngram::NgramModel;
 use kinamoci_dict::{Connection, Dictionary};
@@ -31,7 +31,7 @@ pub const USER_WORD_COST: i16 = 0;
 
 /// ユーザー辞書の品詞の、連接表での ID。
 #[derive(Debug, Clone, Copy)]
-struct UserPosIds {
+pub(crate) struct UserPosIds {
     noun: u16,
     person: u16,
     place: u16,
@@ -40,7 +40,7 @@ struct UserPosIds {
 
 impl UserPosIds {
     /// 連接表の品詞の一覧から、名前の頭が合う最初のものを探す。なければ名詞(それもなければ `fallback`)。
-    fn from_connection(connection: &Connection, fallback: u16) -> UserPosIds {
+    pub(crate) fn from_connection(connection: &Connection, fallback: u16) -> UserPosIds {
         let find = |prefix: &str| {
             (0..connection.pos_name_count())
                 .map(|id| id as u16)
@@ -60,7 +60,7 @@ impl UserPosIds {
     }
 
     /// 品詞の (左 ID, 右 ID)。
-    fn ids(&self, pos: Pos) -> (u16, u16) {
+    pub(crate) fn ids(&self, pos: Pos) -> (u16, u16) {
         let id = match pos {
             Pos::Person => self.person,
             Pos::Place => self.place,
@@ -159,6 +159,8 @@ pub struct Converter {
     user_pos: UserPosIds,
     /// 利用者のユーザー辞書。あとから 1 度だけ付ける(中身は、共有していて、登録のたびに変わる)
     user_dictionary: OnceLock<SharedUserDictionary>,
+    /// 利用者がファイルから取り込んで、オンにしている辞書(`crate::imported`)。動いている間に、付けたり外したりする
+    imported: RwLock<Arc<[Arc<Dictionary>]>>,
     /// 英単語の辞書の番号(辞書パックの名前が `english`)
     english: Option<usize>,
     /// 英単語の辞書を使うか(設定 `conversion.english_detect`。サーバーが切り替える)
@@ -221,6 +223,7 @@ impl Converter {
                 }),
             user_pos: UserPosIds::from_connection(&connection, unknown.left_id),
             user_dictionary: OnceLock::new(),
+            imported: RwLock::new(Arc::new([])),
             english: named("english"),
             english_enabled: AtomicBool::new(true),
             packs: SWITCHABLE_PACKS.map(|(name, enabled)| PackSwitch {
@@ -392,12 +395,29 @@ impl Converter {
         &self.dictionaries
     }
 
+    /// 取り込んだ辞書を、渡したものに入れ替える(次の変換から使う)。空なら、取り込んだ辞書がないときと同じになる。
+    /// 品詞体系の ID が連接表と違う辞書があれば、入れ替えずに `false`。
+    pub fn set_imported(&self, dictionaries: Vec<Arc<Dictionary>>) -> bool {
+        let id = self.connection.pos_system_id();
+        if dictionaries.iter().any(|d| d.pos_system_id() != id) {
+            return false;
+        }
+        *self.imported.write().unwrap_or_else(|e| e.into_inner()) = dictionaries.into();
+        true
+    }
+
+    /// いま使っている、取り込んだ辞書。
+    pub(crate) fn imported(&self) -> Arc<[Arc<Dictionary>]> {
+        Arc::clone(&self.imported.read().unwrap_or_else(|e| e.into_inner()))
+    }
+
     /// 変換に使う、読みのラティスを作る。英数字・記号のまとまりは 1 語にする。節点のペナルティもここで足す。
     pub fn lattice(&self, reading: &str) -> Lattice {
         let mut lattice =
             Lattice::build_filtered(reading, &self.dictionaries, self.unknown, &|_| true, &|i| {
                 self.is_disabled(i)
             });
+        lattice.add_imported(&self.imported(), &|_| true);
         lattice.isolate_runs(self.number_id, self.unknown);
         // 辞書にない英単語を、かなと英字に分けない(日本語と英語の見分けの一部。オフなら、しない)
         let english = self.english_enabled.load(Ordering::Relaxed);
@@ -485,6 +505,7 @@ impl Converter {
             Lattice::build_filtered(reading, &self.dictionaries, self.unknown, keep, &|i| {
                 self.is_disabled(i)
             });
+        lattice.add_imported(&self.imported(), keep);
         self.add_penalties(&mut lattice);
         lattice
     }

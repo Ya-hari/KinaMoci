@@ -12,6 +12,7 @@
 pub mod dictation;
 pub mod engine;
 pub mod ime_serve;
+pub mod imported_store;
 pub mod learning_store;
 pub mod log;
 pub mod register_window;

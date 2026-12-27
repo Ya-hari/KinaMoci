@@ -5,7 +5,7 @@
 use std::collections::HashSet;
 use std::io::{Read, Write};
 
-use kinamoci_core::userdict::{self, ImportResult};
+use kinamoci_core::userdict;
 use kinamoci_ipc::client::{ClientError, ControlClient};
 use kinamoci_ipc::protocol::{UserWordInfo, UserWordKey};
 
@@ -99,34 +99,21 @@ pub struct Plan {
     pub words: Vec<UserWordInfo>,
     /// すでにあるので、取り込まない数
     pub already: usize,
-    /// 読めなかった行の数
+    /// 読めなかった行と、取り込めない語(ATOK の動詞と形容詞)の数
     pub skipped: usize,
     /// 品詞が KinaMoci にないので、名詞にする数
     pub pos_defaulted: usize,
 }
 
-/// 書き出しのファイル(KinaMoci・Microsoft IME・Mozc)を読む。形式は、中身で見分ける。
-fn parse(bytes: &[u8]) -> Option<ImportResult> {
-    let text = userdict::decode_text(bytes)?;
-    if let Ok(result) = userdict::from_kinamoci(&text) {
-        return Some(result);
-    }
-    // Microsoft IME の書き出しは、`!` で始まる説明の行がある。日付は 0(サーバーが今日にする)
-    Some(if text.trim_start_matches('\u{feff}').starts_with('!') {
-        userdict::from_microsoft_ime(&text, 0)
-    } else {
-        userdict::from_mozc(&text, 0)
-    })
-}
-
 /// 取り込みの下見。同じ読みと表記がすでにある語は、取り込まない(`docs/learning.md`)。
 pub fn plan_import(bytes: &[u8], existing: &[UserWordInfo]) -> Result<Plan, &'static str> {
-    let result = parse(bytes).ok_or("このファイルは読めませんでした")?;
+    // 日付は 0(サーバーが今日にする)
+    let result = userdict::read_export(bytes, 0).ok_or("このファイルは読めませんでした")?;
     let mut seen: HashSet<(&str, &str)> = existing.iter().map(key).collect();
     let mut plan = Plan {
         words: Vec::new(),
         already: 0,
-        skipped: result.skipped,
+        skipped: result.skipped + result.conjugated,
         pos_defaulted: result.pos_defaulted,
     };
     for word in &result.words {

@@ -19,6 +19,7 @@ use kinamoci_ipc::settings::{self, Loaded, Settings, Warning};
 use kinamoci_ipc::timefmt::format_utc_rfc3339;
 use serde_json::Value;
 
+use crate::imported_store::Imported;
 use crate::voice::Voice;
 use crate::zenz::{Launch, Zenz};
 
@@ -75,6 +76,8 @@ pub struct ServerState {
     user_dictionary_path: Mutex<Option<PathBuf>>,
     /// 少し遅れて出る補正(設定 `conversion.zenz` がオンのときだけ動く)
     zenz: Zenz,
+    /// ファイルから取り込んだ辞書
+    imported: Arc<Imported>,
     /// 音声入力(設定 `voice.enabled` がオンのときだけ使う)
     voice: Voice,
 }
@@ -140,6 +143,7 @@ impl ServerState {
             user_dictionary: Arc::new(RwLock::new(UserDictionary::new())),
             user_dictionary_path: Mutex::new(None),
             zenz: Zenz::default(),
+            imported: Arc::default(),
             voice: Voice::default(),
         }
     }
@@ -161,6 +165,41 @@ impl ServerState {
 
     pub fn voice(&self) -> &Voice {
         &self.voice
+    }
+
+    pub fn imported(&self) -> &Imported {
+        &self.imported
+    }
+
+    /// ファイルから辞書を取り込み始める。ID を返して、続きは別のスレッドでする。
+    pub fn import_dictionary(&self, path: &str, name: &str) -> Result<String, String> {
+        let job = self.imported.begin(Path::new(path), name)?;
+        let id = job.id.clone();
+        let imported = Arc::clone(&self.imported);
+        std::thread::spawn(move || {
+            imported.finish(&job);
+            imported.sync();
+        });
+        Ok(id)
+    }
+
+    /// 取り込んだ辞書をオン・オフする。
+    pub fn set_imported_dictionary(&self, id: &str, enabled: bool) -> Result<(), String> {
+        self.imported.set_enabled(id, enabled)?;
+        let imported = Arc::clone(&self.imported);
+        std::thread::spawn(move || imported.sync());
+        Ok(())
+    }
+
+    /// 取り込んだ辞書を消す。
+    pub fn remove_imported_dictionary(&self, id: &str) -> Result<(), String> {
+        self.imported.remove(id)?;
+        let (imported, id) = (Arc::clone(&self.imported), id.to_string());
+        std::thread::spawn(move || {
+            imported.sync();
+            imported.remove_files(&id);
+        });
+        Ok(())
     }
 
     /// ユーザー辞書を `path` から読んで、以後ここに保存する。
@@ -477,6 +516,7 @@ impl ServerState {
                         // しばらく使わないと、Windows が辞書と言語モデルをメモリから追い出して、次の打鍵が
                         // 数百 ms かかる。言語モデルまで読んだあとで、固定する(変換は、固定の間も使える)
                         crate::resident::keep(&converter);
+                        state.imported.attach(converter);
                     }
                 }
                 Err(message) => {
@@ -700,6 +740,7 @@ impl ServerState {
                 warnings: inner.loaded.warnings.clone(),
             },
             zenz: Some(self.zenz.state()),
+            imported: Some(self.imported.list()),
         }
     }
 

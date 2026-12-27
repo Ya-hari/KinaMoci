@@ -203,10 +203,10 @@ fn same_reading_words(converter: &Converter, segments: &[Segment]) -> Vec<String
     let tail: String = segments[1..].iter().map(|s| s.surface.as_str()).collect();
     let skip = converter.english_dictionary();
     let mut found: Vec<(i16, String)> = Vec::new();
-    for (i, dictionary) in converter.dictionaries().iter().enumerate() {
-        if Some(i) == skip || converter.is_disabled(i) {
-            continue;
-        }
+    let imported = converter.imported();
+    let packs = converter.dictionaries().iter().enumerate();
+    let packs = packs.filter(|&(i, _)| Some(i) != skip && !converter.is_disabled(i));
+    for dictionary in packs.map(|(_, d)| d).chain(imported.iter().map(|d| &**d)) {
         for entry in dictionary.lookup(&head.reading) {
             if !tail.is_empty() && entry.right_id != head.right_id {
                 continue;

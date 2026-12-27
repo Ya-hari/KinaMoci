@@ -11,7 +11,9 @@ mod text;
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
-pub use import::{ImportResult, decode_text, from_kinamoci, from_microsoft_ime, from_mozc};
+pub use import::{
+    ImportResult, decode_text, from_atok, from_kinamoci, from_microsoft_ime, from_mozc, read_export,
+};
 pub use text::UnknownFormat;
 
 /// 登録できる語の数の上限(取り込みの目安)。
