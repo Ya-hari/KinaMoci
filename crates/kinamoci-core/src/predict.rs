@@ -60,7 +60,7 @@ pub const CHAIN: f64 = 0.7;
 const MARGIN: f64 = 2.0;
 
 /// オタクパックの語を予測に出すのは、読みをこの文字数まで打ってから(短いと、関係のない語が出やすい)。
-const PACK_PREFIX: usize = 3;
+pub(crate) const PACK_PREFIX: usize = 3;
 
 /// 予測の 1 件。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -239,13 +239,8 @@ fn place_ranked(
     out: &mut Vec<Prediction>,
 ) {
     let mut found: Vec<(u8, usize, usize, Prediction)> = Vec::new();
-    for word in converter.ranked_words() {
-        let start = offsets.iter().position(|&start| {
-            let typed = &reading[start..];
-            word.reading == typed
-                || (typed.chars().count() >= PACK_PREFIX && word.reading.starts_with(typed))
-        });
-        if let (Some(rank), Some(i)) = (word.predict, start) {
+    for (i, word) in converter.predicted_ranks(reading, offsets) {
+        if let Some(rank) = word.predict {
             let start = offsets[i];
             let prediction = Prediction {
                 reading: format!("{}{}", &reading[..start], word.reading),

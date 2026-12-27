@@ -119,7 +119,8 @@ pub struct Words {
 
 /// 手で書いた表(`読み<TAB>表記[<TAB>印]`)を読む。品詞の ID とコストは、ここで決める。
 ///
-/// 印は、種類([`WORD_KINDS`])と、順位(`予測1`〜`予測3`、`変換1`〜`変換9`)を、空白で区切って並べたもの。
+/// 印は、種類([`WORD_KINDS`])と、順位(`予測1`〜`予測3`、`変換1`〜`変換9`)と、
+/// 出し始める所(`から:読みの頭`)を、空白で区切って並べたもの。
 /// コストは、利用者が取り込んだ辞書の語と同じ(読みの長さだけで決まる)。
 /// 書き間違いは飛ばさずに、行の番号を付けて、まとめてエラーにする。
 pub fn parse_words(
@@ -184,7 +185,7 @@ fn parse_word(
             "長すぎます(読みは {MAX_READING_CHARS} 文字、表記は {MAX_SURFACE_CHARS} 文字まで)"
         ));
     }
-    let (mut kind, mut predict, mut convert) = (None, None, None);
+    let (mut kind, mut predict, mut convert, mut from) = (None, None, None, None);
     for mark in marks.split_whitespace() {
         let twice = if let Some(found) = WORD_KINDS.iter().find(|(name, _)| *name == mark) {
             kind.replace(found).is_some()
@@ -192,10 +193,15 @@ fn parse_word(
             predict.replace(rank).is_some()
         } else if let Some(rank) = rank(mark, "変換", 9) {
             convert.replace(rank).is_some()
+        } else if let Some(head) = mark.strip_prefix("から:") {
+            if head.is_empty() || head == reading || !reading.starts_with(head) {
+                return Err(format!("「{mark}」は、読みの頭の部分にしてください"));
+            }
+            from.replace(head).is_some()
         } else {
             let names = WORD_KINDS.map(|(name, _)| name).join("・");
             return Err(format!(
-                "知らない印です: 「{mark}」({names}・予測1〜予測3・変換1〜変換9 のどれか)"
+                "知らない印です: 「{mark}」({names}・予測1〜予測3・変換1〜変換9・から:読みの頭 のどれか)"
             ));
         };
         if twice {
@@ -204,6 +210,9 @@ fn parse_word(
     }
     if (predict.is_some() || convert.is_some()) && chars < 2 {
         return Err("順位を決める語の読みは、2 文字以上にしてください".into());
+    }
+    if from.is_some() && (convert == Some(1) || (predict.is_none() && convert.is_none())) {
+        return Err("「から:」は、予測か、変換2〜変換9 の印と一緒に使います".into());
     }
     let same = seen.get(reading).map_or(&[][..], Vec::as_slice);
     if same.iter().any(|w| w.surface == surface) {
@@ -226,6 +235,7 @@ fn parse_word(
         surface: surface.into(),
         predict,
         convert,
+        from: from.map(str::to_string),
     };
     let entry = PackEntry {
         reading: reading.into(),
@@ -377,7 +387,7 @@ mod tests {
 
     #[test]
     fn otaku_words_have_kinds_and_ranks() {
-        let text = "# 見出し\n\nあだな\t正式＊名\t人名\r\nあだな\t別の名\nらーめん\t拉麺\t予測1\nくうふく\t腹ぺこ\t地名 予測2 変換3\n";
+        let text = "# 見出し\n\nあだな\t正式＊名\t人名\r\nあだな\t別の名\nらーめん\t拉麺\t予測1\nくうふく\t腹ぺこ\t地名 予測2 変換3 から:くう\n";
         let words = parse_words(text, "x.tsv", &connection_with_names()).unwrap();
         // 変換の順位を決めた語は、普通に引く語には入れない
         let surfaces: Vec<&str> = words.entries.iter().map(|e| e.surface.as_str()).collect();
@@ -391,6 +401,7 @@ mod tests {
             .map(|w| (w.predict, w.convert))
             .collect();
         assert_eq!(ranks, [(Some(1), None), (Some(2), Some(3))]);
+        assert_eq!(words.ranked[1].from.as_deref(), Some("くう"));
     }
 
     #[test]
@@ -406,6 +417,9 @@ mod tests {
             "いぬ\t狗\t予測4",
             "いぬ\t狗\t予測1 予測2",
             "い\t胃\t変換1",
+            "いぬごや\t犬小屋\t予測1 から:ねこ",
+            "いぬごや\t犬小屋\t変換1 から:いぬ",
+            "いぬごや\t犬小屋\tから:いぬ",
         ];
         let error = parse_words(&lines.join("\n"), "x.tsv", &connection_with_names())
             .unwrap_err()
@@ -413,7 +427,9 @@ mod tests {
         let numbers: Vec<&str> = error.lines().filter_map(|l| l.split(':').nth(1)).collect();
         assert_eq!(
             numbers,
-            ["1", "2", "3", "4", "6", "7", "8", "9", "10"],
+            [
+                "1", "2", "3", "4", "6", "7", "8", "9", "10", "11", "12", "13"
+            ],
             "{error}"
         );
     }

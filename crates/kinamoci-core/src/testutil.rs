@@ -30,7 +30,7 @@ pub type Pack<'a> = (&'a str, &'a [(&'a str, &'a str)]);
 /// [`mini`] に、オタクパックの、順位を決めた語(読み, 表記, 予測の順位, 変換の順位)を足して、オンにした変換器。
 #[cfg(test)]
 pub(crate) fn mini_with_ranked(words: &[(&str, &str, Option<u8>, Option<u8>)]) -> Converter {
-    use crate::ranked::{RankedWord, write_meta};
+    use crate::ranked::RankedWord;
     let words: Vec<RankedWord> = words
         .iter()
         .map(|&(reading, surface, predict, convert)| RankedWord {
@@ -38,10 +38,18 @@ pub(crate) fn mini_with_ranked(words: &[(&str, &str, Option<u8>, Option<u8>)]) -
             surface: surface.into(),
             predict,
             convert,
+            from: None,
         })
         .collect();
+    mini_with_ranked_words(&words)
+}
+
+/// [`mini_with_ranked`] の、[`RankedWord`](crate::ranked::RankedWord) を渡す形。
+#[cfg(test)]
+pub(crate) fn mini_with_ranked_words(words: &[crate::ranked::RankedWord]) -> Converter {
+    use crate::ranked::write_meta;
     let mut meta = serde_json::json!({"name": "otaku"});
-    write_meta(&mut meta, &words);
+    write_meta(&mut meta, words);
     let converter = build_with(&[], &[("otaku", &[])], &meta.to_string());
     converter.set_pack_enabled("otaku", true);
     converter

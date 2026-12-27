@@ -1356,11 +1356,21 @@ impl Suggest {
         } else {
             0
         };
-        let fixed_text: String = if done == 0 {
-            String::new()
+        // 予測の順位を決めた語が、固定した文節の途中から始まっているなら、そこから見る(打ち進めても、出し続ける)
+        let mut starts: Vec<usize> = Vec::new();
+        let mut at = 0;
+        for clause in fixed {
+            starts.push(at);
+            at += clause.reading.len();
+        }
+        let kept = if done == 0 {
+            0
         } else {
-            fixed.iter().map(|c| c.surface.as_str()).collect()
+            let ranked = converter.predicted_ranks(&reading, &starts);
+            ranked.iter().map(|(i, _)| *i).min().unwrap_or(fixed.len())
         };
+        let done = starts.get(kept).map_or(done, |&start| start.min(done));
+        let fixed_text: String = fixed[..kept].iter().map(|c| c.surface.as_str()).collect();
         let tail = &reading[done..];
         // 打ち始めの 1 文字は、覚えた語とよく使う語。途中の 1 文字からは、出さない
         let found = if reading.chars().count() == 1 {
@@ -2346,7 +2356,7 @@ impl Session {
             .then(|| buffer.raw.iter().collect::<String>());
         match engine {
             Some(converter) => {
-                let (mut clauses, focus) = if self.live.options.enabled {
+                let (mut clauses, mut focus) = if self.live.options.enabled {
                     // 固定した文節は、そのまま。ほかは、保留中のローマ字も確定させて、変換し直す
                     let shown = self.live.conversion.update(converter, &reading);
                     let guard = self.learning.as_ref().map(learning::read);
@@ -2377,6 +2387,11 @@ impl Session {
                             clause.candidates.push(text);
                         }
                     }
+                }
+                if clauses.len() > 1 && converter.is_ranked_whole(&reading) {
+                    let first = clauses.iter().map(Clause::surface).collect();
+                    clauses = vec![clause_with_first(converter, reading.clone(), first, true)];
+                    focus = 0;
                 }
                 self.corrected = typed.is_some();
                 self.typed_reading = typed;

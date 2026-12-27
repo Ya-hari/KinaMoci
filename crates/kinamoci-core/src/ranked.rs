@@ -10,6 +10,7 @@
 use serde_json::{Value, json};
 
 use crate::lattice::Origin;
+use crate::predict::PACK_PREFIX;
 use crate::{Converter, Segment};
 
 /// META の中の項目の名前。
@@ -24,12 +25,27 @@ pub struct RankedWord {
     pub predict: Option<u8>,
     /// 変換での順位。1 位なら、文の中でもこの語にする
     pub convert: Option<u8>,
+    /// 読みの頭の部分。ここまで打つと予測に出し始め、ちょうどここまでを変換したときも、変換の順位に出す
+    /// (`うごいてないのにあついよ` の `うごいて`)
+    pub from: Option<String>,
 }
 
 impl RankedWord {
     /// 文節の読みと表記に、変換の順位を決めたこの語が入っているか。
     pub(crate) fn is_in(&self, reading: &str, surface: &str) -> bool {
-        self.convert.is_some() && reading.contains(&self.reading) && surface.contains(&self.surface)
+        self.convert.is_some()
+            && (reading.contains(&self.reading) || self.from.as_deref() == Some(reading))
+            && surface.contains(&self.surface)
+    }
+
+    /// `typed` まで打ったところで、予測に出すか。
+    fn is_predicted_at(&self, typed: &str) -> bool {
+        self.predict.is_some()
+            && self.reading.starts_with(typed)
+            && match &self.from {
+                Some(from) => typed.starts_with(from.as_str()),
+                None => typed == self.reading || typed.chars().count() >= PACK_PREFIX,
+            }
     }
 }
 
@@ -37,7 +53,7 @@ impl RankedWord {
 pub fn write_meta(meta: &mut Value, words: &[RankedWord]) {
     meta[KEY] = words
         .iter()
-        .map(|w| json!({"reading": w.reading, "surface": w.surface, "predict": w.predict, "convert": w.convert}))
+        .map(|w| json!({"reading": w.reading, "surface": w.surface, "predict": w.predict, "convert": w.convert, "from": w.from}))
         .collect();
 }
 
@@ -59,6 +75,10 @@ pub(crate) fn read_meta(meta: &str) -> Vec<RankedWord> {
                 surface: w["surface"].as_str()?.to_string(),
                 predict: rank(&w["predict"]),
                 convert: rank(&w["convert"]),
+                from: w["from"]
+                    .as_str()
+                    .filter(|f| !f.is_empty())
+                    .map(str::to_string),
             })
         })
         .collect()
@@ -103,7 +123,7 @@ impl Converter {
         let ranked = self.ranked_words();
         let mut words: Vec<(u8, &str)> = ranked
             .iter()
-            .filter(|w| w.reading == reading)
+            .filter(|w| w.reading == reading || w.from.as_deref() == Some(reading))
             .filter_map(|w| Some((w.convert?, w.surface.as_str())))
             .collect();
         words.sort_by_key(|(rank, _)| *rank);
@@ -119,6 +139,30 @@ impl Converter {
             candidates.insert(at, surface.to_string());
             next = at + 1;
         }
+    }
+
+    /// 予測に出す、順位を決めた語と、その語の始まり(`starts` の番号)。
+    pub(crate) fn predicted_ranks(
+        &self,
+        reading: &str,
+        starts: &[usize],
+    ) -> Vec<(usize, &RankedWord)> {
+        let words = self.ranked_words().iter();
+        words
+            .filter_map(|w| {
+                let at = starts
+                    .iter()
+                    .position(|&s| w.is_predicted_at(&reading[s..]));
+                Some((at?, w))
+            })
+            .collect()
+    }
+
+    /// 読みの全体が、変換の 2 位以下に決めた語の読みと、ちょうど同じか。文節に分けると、その語を候補に出せない。
+    pub(crate) fn is_ranked_whole(&self, reading: &str) -> bool {
+        self.ranked_words()
+            .iter()
+            .any(|w| w.reading == reading && w.convert.is_some_and(|rank| rank > 1))
     }
 
     /// 1 つの読みだけを変換するとき、変換の 1 位に決めた語が中にあれば、それを使った変換の結果。
@@ -331,6 +375,64 @@ mod tests {
         assert_eq!(shown("きょうはてんき", 3)[0], "キョウ＊は天気なのに寒い〜…");
         c.set_pack_enabled("otaku", false);
         assert!(shown("てんき", 3).is_empty());
+    }
+
+    /// 「てんき」まで打つと予測に出て、最後まで打っても出続ける決まり文句。
+    fn phrase() -> Converter {
+        crate::predict::tests::with_model(crate::testutil::mini_with_ranked_words(&[RankedWord {
+            reading: "てんきはいいのに".into(),
+            surface: "天気なのに寒い〜…".into(),
+            predict: Some(1),
+            convert: Some(2),
+            from: Some("てんき".into()),
+        }]))
+    }
+
+    #[test]
+    fn a_phrase_is_predicted_from_its_mark_to_the_end() {
+        let c = phrase();
+        for (live, before) in [
+            (false, ""),
+            (true, ""),
+            (true, "kyouhatenkigaiinokyouhaiitenkidesune"),
+        ] {
+            let mut s = session(live);
+            s.set_prediction(true);
+            typed(&mut s, &c, before);
+            let mut shown = Vec::new();
+            for k in "tenkihaiinoni".chars() {
+                let text = typed(&mut s, &c, &k.to_string());
+                let first = s.suggestions().map(|x| x.items[x.prediction_start].clone());
+                shown.push(first.as_deref() == Some("天気なのに寒い〜…"));
+                assert!(!text.contains("寒い"), "ライブ変換では置き換えない: {text}");
+            }
+            // 「てんき」(5 打目)から、最後まで
+            assert_eq!(
+                shown,
+                (0..13).map(|i| i >= 4).collect::<Vec<_>>(),
+                "{live} {before}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_phrase_is_second_for_its_mark_and_for_the_whole_reading() {
+        let c = phrase();
+        for live in [false, true] {
+            let list = candidates(&mut session(live), &c, "tenki");
+            assert_eq!(list[..2], ["天気", "天気なのに寒い〜…"]);
+            // 全部を打って変換しても 2 位。1 位は、見せていた変換のまま
+            let mut s = session(live);
+            let c0 = crate::testutil::mini();
+            typed(&mut s, &c, "tenkihaiinoni");
+            press(&mut s, &c, Key::Space);
+            let list = s.candidates().unwrap().0.into_owned();
+            assert_eq!(list[0], c0.convert("てんきはいいのに").text());
+            assert_eq!(list[1], "天気なのに寒い〜…");
+            // 選んでも覚えない
+            press(&mut s, &c, Key::Space);
+            assert_eq!(press(&mut s, &c, Key::Enter).unwrap(), "天気なのに寒い〜…");
+        }
     }
 
     #[test]
