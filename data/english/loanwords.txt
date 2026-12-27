@@ -1,0 +1,44 @@
+# カタカナ語と英語のつづりの、自作の一覧(KinaMoci の作者が書いた。ライセンスはコードと同じ MIT OR Apache-2.0)
+# Space で変換したときの候補に、英語のつづりを出すための表(data/candidates/loanwords.tsv)に入る。
+# Sudachi の同義語辞書と EJDict-hand にない語や、先に出したいつづりを書く(同じ語があれば、ここのつづりが先)。
+# 直したら `kinamoci-dictool import-loanwords` で表を作り直す。
+#
+# 形: カタカナ<TAB>英語(2 つ以上あるときは、出す順にタブ区切り)
+# 語尾の「ー」がある形とない形(メンテナー・メンテナ)は、片方だけ書けばよい
+#
+# 開発
+プルリクエスト	pull request
+マージリクエスト	merge request
+プル	pull
+リベース	rebase
+ワークツリー	worktree
+チェンジログ	changelog
+メンテナー	maintainer
+ホットフィックス	hotfix
+ユニットテスト	unit test
+サーバーレス	serverless
+アクセストークン	access token
+コールバック	callback
+イテレータ	iterator
+ジェネリクス	generics
+トレイト	trait
+ファインチューニング	fine-tuning
+シンタックスハイライト	syntax highlighting
+ファイアウォール	firewall
+# 画面
+ダークモード	dark mode
+ドラッグアンドドロップ	drag and drop
+ドロップダウン	dropdown
+ステータスバー	status bar
+タスクバー	taskbar
+# ゲーム・画像
+シェーダー	shader
+パーティクル	particle
+フレームレート	frame rate
+ゲームパッド	gamepad
+マッチメイキング	matchmaking
+アンチエイリアス	anti-aliasing
+ディスコード	Discord
+# 一般の語
+ウイルス	virus
+パフェ	parfait

@@ -908,7 +908,7 @@ struct Clause {
     selected: usize,
     /// 学習で順位が上がって、先頭にした表記(なければ `None`。ユーザー辞書の語は含めない)
     learned: Option<String>,
-    /// 候補の中の、記号・絵文字・顔文字(選んでも、学習で覚えない)
+    /// 候補の中の、記号・絵文字・顔文字・英語のつづり(選んでも、学習で覚えない)
     marks: HashSet<String>,
     /// zenz の補正で先頭にした表記(なければ `None`。そのまま確定しても、学習で覚えない)
     correction: Option<String>,
@@ -3647,11 +3647,17 @@ mod tests {
             ("やじるし", 1, 1, 100, "矢印"),
             ("ねこ", 1, 1, 100, "猫"),
             ("にこにこ", 1, 1, 100, "ニコニコ"),
+            ("さーばー", 1, 1, 100, "サーバー"),
         ]);
         engine.use_candidate_data();
         let shared = shared_learning();
         let mut s = learning_session(&shared);
-        for (typed, mark) in [("yajirusi", "→"), ("neko", "🐱"), ("nikoniko", "(^o^)")] {
+        for (typed, mark) in [
+            ("yajirusi", "→"),
+            ("neko", "🐱"),
+            ("nikoniko", "(^o^)"),
+            ("sa-ba-", "server"),
+        ] {
             type_str(&mut s, typed, Some(&engine));
             key(&mut s, Key::Space, Some(&engine));
             while s.preedit().unwrap().text != mark {

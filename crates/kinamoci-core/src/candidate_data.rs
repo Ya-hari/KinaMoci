@@ -1,6 +1,6 @@
-//! Space で変換したときの候補に足す、記号・絵文字・顔文字・単漢字・異体字の表(`data/candidates/*.tsv`)。
+//! Space で変換したときの候補に足す、記号・絵文字・顔文字・単漢字・異体字・カタカナ語の英語のつづりの表(`data/candidates/*.tsv`)。
 //!
-//! Mozc のデータから、`kinamoci-dictool import-candidates` で作る(ライセンスは `THIRD-PARTY-NOTICES.md`)。
+//! Mozc のデータから、`kinamoci-dictool import-candidates` で作る。英語のつづりは、`import-loanwords` で作る(ライセンスは `THIRD-PARTY-NOTICES.md`)。
 //! プログラムに埋め込んだ文字列を、そのまま二分探索で引く(読み込みの時間も、メモリの複製もない)。
 //!
 //! 変換器に [`Converter::use_candidate_data`](crate::Converter::use_candidate_data) で付けたときだけ使う。付けない
@@ -66,6 +66,8 @@ pub struct CandidateData {
     pub single_kanji: Table,
     /// よく使う字 → 旧字体・異体字など
     pub variants: Table,
+    /// カタカナ語の読み → 英語のつづり
+    pub loanwords: Table,
 }
 
 impl CandidateData {
@@ -77,6 +79,7 @@ impl CandidateData {
             emoticons: Table(include_str!("../../../data/candidates/emoticons.tsv")),
             single_kanji: Table(include_str!("../../../data/candidates/single_kanji.tsv")),
             variants: Table(include_str!("../../../data/candidates/variants.tsv")),
+            loanwords: Table(include_str!("../../../data/candidates/loanwords.tsv")),
         }
     }
 }
@@ -94,6 +97,7 @@ mod tests {
             data.emoticons,
             data.single_kanji,
             data.variants,
+            data.loanwords,
         ] {
             let lines: Vec<&str> = table.0.lines().filter(|l| !l.starts_with('#')).collect();
             assert!(lines.len() > 200);

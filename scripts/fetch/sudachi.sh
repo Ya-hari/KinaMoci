@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# SudachiDict の元データ(small_lex・core_lex)と、同梱が必要な文書を取得する。
+# SudachiDict の元データ(small_lex・core_lex)と、同義語辞書(synonyms.txt)と、同梱が必要な文書を取得する。
 #
 # 使い方: scripts/fetch/sudachi.sh [出力先]
 #   出力先の既定は work/sources/sudachi
 #
 # 取得するバージョンは sources.toml の [sources.sudachi] の revision(元データの日付)と
-# notices_revision(LEGAL・LICENSE-2.0.txt を取る SudachiDict のコミット)、
+# notices_revision(LEGAL・LICENSE-2.0.txt・synonyms.txt を取る SudachiDict のコミット)、
 # 取得するファイルとその sha256 は scripts/fetch/sudachi.sha256 にある。
 # すでに取得済みで sha256 が合うファイルは、取得し直さない。
 # zip は展開して small_lex.csv・core_lex.csv にする(unzip がなければ python3 を使う)。
@@ -37,6 +37,7 @@ fi
 
 url_of() {
   case "$1" in
+    synonyms.txt) echo "https://raw.githubusercontent.com/WorksApplications/SudachiDict/$notices_revision/src/main/text/$1" ;;
     *.zip) echo "https://sudachi.s3.ap-northeast-1.amazonaws.com/sudachidict-raw/$revision/$1" ;;
     *) echo "https://raw.githubusercontent.com/WorksApplications/SudachiDict/$notices_revision/$1" ;;
   esac
