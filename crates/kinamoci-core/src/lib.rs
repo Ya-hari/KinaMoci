@@ -45,6 +45,7 @@ pub mod review;
 pub mod romaji;
 pub mod romaji_word;
 pub mod session;
+pub mod typed_lang;
 pub mod typo;
 pub mod typo_event;
 pub mod userdict;

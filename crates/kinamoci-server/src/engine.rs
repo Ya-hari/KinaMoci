@@ -11,6 +11,7 @@ use std::sync::Arc;
 use kinamoci_core::Converter;
 use kinamoci_core::penalty::Penalties;
 use kinamoci_core::rerank::DEFAULT_WEIGHT;
+use kinamoci_core::typed_lang::TypedLang;
 use kinamoci_dict::ngram::NgramModel;
 use kinamoci_dict::{Connection, Dictionary};
 use kinamoci_ipc::protocol::DictionaryInfo;
@@ -30,6 +31,9 @@ pub const DICTIONARY_FILES: &[(&str, &str, &str)] = &[
 
 /// 言語モデルのファイル名(なくてもよい)。
 pub const LANGUAGE_MODEL_FILE: &str = "lm.kmlm";
+
+/// 打ったキーが英語か日本語かを見分ける表(`data/english/typed-lang.tsv`)。なくても動く。
+pub const TYPED_LANG_FILE: &str = "typed-lang.tsv";
 
 /// 読み込んだエンジン。
 pub struct Loaded {
@@ -75,6 +79,7 @@ pub fn load(data_dir: &Path) -> Result<Loaded, String> {
         Converter::new(dictionaries, connection).map_err(|e| format!("変換器を作れません: {e}"))?;
     converter.set_penalties(Penalties::default());
     converter.use_candidate_data();
+    attach_typed_lang(data_dir, &converter)?;
     Ok(Loaded {
         converter,
         dictionaries: infos,
@@ -97,6 +102,21 @@ fn read_ahead(data_dir: &Path) {
             while matches!(file.read(&mut buffer), Ok(n) if n > 0) {}
         }
     });
+}
+
+/// `data_dir` に、打ったキーが英語か日本語かを見分ける表があれば、読んで変換器に付ける。
+/// なければ、英語の文の見分けだけが使えない。
+fn attach_typed_lang(data_dir: &Path, converter: &Converter) -> Result<(), String> {
+    let path = data_dir.join(TYPED_LANG_FILE);
+    if !path.exists() {
+        return Ok(());
+    }
+    let table = std::fs::read_to_string(&path)
+        .map_err(|e| e.to_string())
+        .and_then(|text| TypedLang::parse(&text))
+        .map_err(|e| format!("英語の見分けの表 {} を開けません: {e}", path.display()))?;
+    converter.attach_typed_lang(table);
+    Ok(())
 }
 
 /// `data_dir` に言語モデルがあれば、読んで変換器に付ける。付けたら `true`、ファイルがなければ `false`。

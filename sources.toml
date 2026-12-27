@@ -135,6 +135,18 @@ notices = []
 # - 作者が自分で書いた語の一覧。ほかの一覧から写していない。ライセンスは、コードと同じ
 # - 英単語の辞書パック(english.kmdic)に、EJDict-hand と一緒に入れる(import-ejdict --terms)
 
+[sources.tatoeba]
+name = "Tatoeba(英語と日本語の文。数えた統計だけを使う)"
+homepage = "https://tatoeba.org/"
+revision = "2026-12-26 の週次のファイル"
+license = "LicenseRef-CC-BY-2.0-FR"  # SPDX の一覧にないので、LicenseRef- で書く
+attribution = """
+Tatoeba(https://tatoeba.org/)の執筆者の文から数えた統計。CC BY 2.0 FR(https://creativecommons.org/licenses/by/2.0/fr/)。英語と日本語の文を語に分けて数え、点に直した。元の文は含まない"""
+notices = []
+# メモ(2026-12-27)
+# - 英語の見分けの表(data/english/typed-lang.tsv)に使う。辞書パックには入れない。作り方は scripts/corpus/typed_lang.py
+# - 英語の文は 1 人の作者が 37% を書いているので、1 人の重みを全体の 1% までにして数える
+
 [sources.zenz-xsmall]
 name = "zenz-v3.2-xsmall(かな漢字変換のモデル。GGUF、Q5_K_M)"
 homepage = "https://huggingface.co/Miwa-Keita/zenz-v3.2-xsmall-gguf"

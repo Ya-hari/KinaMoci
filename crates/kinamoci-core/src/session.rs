@@ -10,6 +10,7 @@
 use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use kinamoci_dict::kana;
 
@@ -24,6 +25,7 @@ use crate::ranked::RankedWord;
 use crate::review::{self, ReviewRule};
 use crate::romaji::{Composer, RomajiTable};
 use crate::romaji_word;
+use crate::typed_lang;
 use crate::typo::TypoCorrector;
 use crate::typo_event::{self, TypoEvent, TypoEventKind};
 use crate::{Conversion, Converter};
@@ -296,6 +298,10 @@ struct InputBuffer {
     break_scores: std::collections::HashMap<(String, String), bool>,
     /// 引いた(読み, 打ったキー, 続くキーとつながると拗音になるか)が、英単語で終わるか
     english_ends: std::collections::HashMap<(String, String, bool), bool>,
+    /// 英語の文の続きとして、打ったとおりの英字で見せているか(`literal_from` は先頭になる)
+    english: bool,
+    /// Space で、打ったとおりの英字と半角の空白を確定するか(英語の語とみなしたか)
+    english_space: bool,
 }
 
 /// 英単語の切れ目を調べ直す、末尾の打鍵の数。
@@ -362,7 +368,41 @@ impl InputBuffer {
             breaks: Vec::new(),
             break_scores: std::collections::HashMap::new(),
             english_ends: std::collections::HashMap::new(),
+            english: false,
+            english_space: false,
         }
+    }
+
+    /// 打ったとおりの英字で見せるか決める。
+    fn set_english(&mut self, english: bool) {
+        if english {
+            self.literal_from = Some(0);
+            self.clear_fix();
+            self.breaks.clear();
+        } else if self.english {
+            self.literal_from = self.raw.iter().position(char::is_ascii_uppercase);
+        }
+        self.english = english;
+    }
+
+    /// 打ったキーが英語の語か、見分け直す。`before` は、すぐ前に続いている英語の語の数。
+    fn judge_english(&mut self, converter: Option<&Converter>, before: usize) {
+        if !self.after.is_empty() {
+            // カーソルを動かしたあとは、見せ方を変えない
+            self.english_space = self.english;
+            return;
+        }
+        let is_english = converter.is_some_and(|converter| {
+            // 英字が残らず、全部かなとして読めるか
+            let kana = before == 0 && {
+                let mut composer = compose(&self.table, &self.raw, &[], 0);
+                composer.flush();
+                !composer.kana().contains(|c: char| c.is_ascii_alphabetic())
+            };
+            typed_lang::is_english(converter, &self.raw, before, kana)
+        });
+        self.set_english(is_english && before > 0);
+        self.english_space = is_english;
     }
 
     fn clear_fix(&mut self) {
@@ -499,10 +539,11 @@ impl InputBuffer {
         self.clear_fix();
         self.breaks.clear();
         self.raw.clear();
-        self.literal_from = None;
+        self.literal_from = self.english.then_some(0);
         for &c in chars {
             self.push(c);
         }
+        self.english_space = self.english;
     }
 
     /// カーソルの右の 1 文字を消す(末尾では何もしない)。
@@ -585,7 +626,7 @@ impl InputBuffer {
         if self.fix_settled > len {
             self.fix_settled = 0;
         }
-        if self.literal_from.is_some_and(|from| from >= self.raw.len()) {
+        if !self.english && self.literal_from.is_some_and(|from| from >= self.raw.len()) {
             self.literal_from = None;
         }
     }
@@ -1162,6 +1203,8 @@ enum Action {
     MoveHome,
     MoveEnd,
     Convert,
+    /// 英語の語を、打ったとおりに確定して、半角の空白を入れる
+    CommitEnglish,
     CommitInput,
     Cancel,
     /// 読みのまま確定して、そのキーは捨てる
@@ -1524,7 +1567,13 @@ pub struct Session {
     after_fix: Option<TypoEvent>,
     /// 変換した直後の読み(補正を頼める間だけ。どのキーでも、なくなる)
     correctable: Option<String>,
+    /// 英語の文の途中: 続けて確定した英語の語の数と、最後に確定した時刻
+    english_run: Option<(usize, Instant)>,
 }
+
+/// 英語の語を確定してから、これだけ何も打たなければ、英語の文は終わったとみなす。
+/// 入力中でないときの Enter やカーソルのキーは届かないので、文が終わったことが分からないため。
+const ENGLISH_RUN_LIMIT: Duration = Duration::from_secs(60);
 
 /// ユーザー辞書への登録の頼み(Ctrl+F7)。
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1561,6 +1610,41 @@ impl Session {
             typo_events: Vec::new(),
             after_fix: None,
             correctable: None,
+            english_run: None,
+        }
+    }
+
+    /// すぐ前に続いている、英語の語の数(英語の文の途中でなければ 0)。
+    fn english_before(&self) -> usize {
+        self.english_run
+            .filter(|(_, at)| at.elapsed() < ENGLISH_RUN_LIMIT)
+            .map_or(0, |(words, _)| words)
+    }
+
+    /// 打ったキーが英語の語か、見分け直す。
+    fn judge_english(&mut self, engine: Option<&Converter>) {
+        let before = self.english_before();
+        if let State::Input(buffer) = &mut self.state {
+            buffer.judge_english(engine, before);
+        }
+    }
+
+    /// 英語の語を、打ったとおりに確定して、半角の空白を入れる。英語の文が続く。学習はしない。
+    fn commit_english(&mut self) -> Output {
+        let State::Input(buffer) = &self.state else {
+            return self.shown();
+        };
+        let mut text: String = buffer.raw.iter().chain(&buffer.after).collect();
+        text.push(' ');
+        let words = self.english_before() + 1;
+        self.reset();
+        self.english_run = Some((words, Instant::now()));
+        Output {
+            consumed: true,
+            committed: Some(text),
+            preedit: None,
+            notice: None,
+            mode: None,
         }
     }
 
@@ -1615,6 +1699,21 @@ impl Session {
         if !enabled && let State::Input(buffer) = &mut self.state {
             buffer.clear_fix();
         }
+    }
+
+    /// 打ったあとの、ライブ変換と予測を作り直す。英語の文の続きとして、打ったとおりに見せている間は、どちらも出さない。
+    fn show_typed(&mut self, engine: Option<&Converter>) {
+        let State::Input(buffer) = &self.state else {
+            return;
+        };
+        if buffer.english {
+            self.live.clear();
+            self.suggest.clear();
+            return;
+        }
+        self.live.after_typing(buffer, engine);
+        let history = self.learning.as_ref().filter(|_| !self.no_learning);
+        self.suggest.update(buffer, engine, &self.live, history);
     }
 
     /// 英単語のすぐあとの、ローマ字の切れ目を探す(変換器があるときだけ)。
@@ -1996,7 +2095,10 @@ impl Session {
             Key::Muhenkan => return Action::ToggleKatakana,
             // 入力中の変換キーは、Space と同じ(Shift つきも)
             Key::Henkan => {
-                return self.action(&KeyEvent::with(Key::Space, event.modifiers));
+                return match self.action(&KeyEvent::with(Key::Space, event.modifiers)) {
+                    Action::CommitEnglish => Action::Convert,
+                    action => action,
+                };
             }
             _ => {}
         }
@@ -2011,7 +2113,8 @@ impl Session {
             && matches!(self.state, State::Direct)
             && self.space_width == SpaceWidth::FollowMode
         {
-            let full = (self.mode == Mode::Hiragana) != shift;
+            // 英語の文の途中は、いつも半角
+            let full = (self.mode == Mode::Hiragana) != shift && self.english_before() == 0;
             return if full {
                 Action::FullWidthSpace
             } else {
@@ -2031,7 +2134,7 @@ impl Session {
                 }
                 _ => Action::Pass,
             },
-            State::Input(_) => {
+            State::Input(buffer) => {
                 if event.key == Key::F7 && event.modifiers.ctrl && !event.modifiers.alt {
                     return Action::RegisterWindow;
                 }
@@ -2069,6 +2172,8 @@ impl Session {
                     Key::Right => Action::MoveRight,
                     Key::Home => Action::MoveHome,
                     Key::End => Action::MoveEnd,
+                    // 変換キーと Shift+Space は、英語の語でも、いつもどおり変換する
+                    Key::Space if buffer.english_space && !shift => Action::CommitEnglish,
                     Key::Space => Action::Convert,
                     Key::Enter => Action::CommitInput,
                     Key::Escape => Action::Cancel,
@@ -2213,23 +2318,25 @@ impl Session {
                         self.state = State::Input(buffer);
                     }
                 }
+                self.judge_english(engine);
                 self.find_breaks(engine);
                 self.fix_typos(engine);
-                if let State::Input(buffer) = &self.state {
-                    self.live.after_typing(buffer, engine);
-                    let history = self.learning.as_ref().filter(|_| !self.no_learning);
-                    self.suggest.update(buffer, engine, &self.live, history);
-                }
+                self.show_typed(engine);
                 self.shown()
             }
             Action::Backspace => {
                 if let State::Input(buffer) = &mut self.state {
+                    let english = buffer.english;
                     buffer.backspace();
                     if buffer.is_empty() {
                         self.state = State::Direct;
                         self.live.clear();
                         self.suggest.clear();
+                    } else if english {
+                        self.judge_english(engine);
+                        self.show_typed(engine);
                     } else {
+                        buffer.english_space = false;
                         self.live.after_backspace(buffer);
                         let history = self.learning.as_ref().filter(|_| !self.no_learning);
                         self.suggest.update(buffer, engine, &self.live, history);
@@ -2266,6 +2373,7 @@ impl Session {
                 self.shown()
             }
             Action::Convert => self.convert(engine),
+            Action::CommitEnglish => self.commit_english(),
             Action::CommitInput | Action::CommitInputSwallow => {
                 self.settle_live(engine);
                 self.commit_now()
@@ -2371,9 +2479,12 @@ impl Session {
 
     /// 入力中の読みを変換して、変換に入る。変換器がまだなら、読みのまま確定する。
     fn convert(&mut self, engine: Option<&Converter>) -> Output {
-        let State::Input(buffer) = &self.state else {
+        let State::Input(buffer) = &mut self.state else {
             return self.shown();
         };
+        // 英字のまま見せていた語も、変換するときは、かなとして読む
+        buffer.set_english(false);
+        let buffer = &*buffer;
         let reading = buffer.reading();
         // 打ち間違いを直した読みで変換するとき: 打ったとおりの読み
         let typed = (!buffer.fix.is_empty()).then(|| buffer.reading_typed());
@@ -2447,7 +2558,8 @@ impl Session {
     /// 無変換キー: 変換中なら、選んでいる文節を、カタカナにする(カタカナなら、ひらがなにする)。
     /// 読みを打っている途中なら、打ったとおりの読み全体を 1 つの文節にして、カタカナにする。変換器がなくても動く。
     fn toggle_katakana(&mut self, engine: Option<&Converter>) {
-        if let State::Input(buffer) = &self.state {
+        if let State::Input(buffer) = &mut self.state {
+            buffer.set_english(false);
             let reading = buffer.reading_typed();
             let clause = match engine {
                 Some(converter) => {
@@ -2552,6 +2664,7 @@ impl Session {
     /// いまの内容(入力なら読みかライブ変換の表示、変換なら選んでいる候補)を取り出して、直接に戻る。
     fn take_committed(&mut self) -> Option<String> {
         self.correctable = None;
+        self.english_run = None;
         // 覚えるもの(読み、表記、候補を動かして選んだか)。ライブ変換の表示のまま確定したものは、回数だけ数える
         let records: Vec<(String, String, bool)> = match &self.state {
             State::Converting { clauses, .. } => clauses
@@ -2698,6 +2811,7 @@ impl Session {
     pub fn reset(&mut self) {
         self.after_fix = None;
         self.correctable = None;
+        self.english_run = None;
         self.state = State::Direct;
         self.corrected = false;
         self.typed_reading = None;
@@ -2731,6 +2845,135 @@ mod tests {
             last = s.send_key(&KeyEvent::char(c), engine);
         }
         last
+    }
+
+    /// 英語の見分けの表を付けた変換器。
+    fn english_engine() -> Converter {
+        let engine = mini();
+        engine.attach_typed_lang(typed_lang::tests::table());
+        engine
+    }
+
+    /// 空白は Space、`\n` は Enter として打ち、アプリに入る文字列を返す。
+    fn typed_text(s: &mut Session, keys: &str, engine: &Converter) -> String {
+        let mut text = String::new();
+        for c in keys.chars() {
+            let event = match c {
+                ' ' => KeyEvent::new(Key::Space),
+                '\n' => KeyEvent::new(Key::Enter),
+                c => KeyEvent::char(c),
+            };
+            let eaten = s.test_key(&event);
+            let out = s.send_key(&event, Some(engine));
+            assert_eq!(eaten, out.consumed, "{c:?}");
+            text.push_str(&out.committed.unwrap_or_default());
+            if !out.consumed {
+                text.push(c);
+            }
+        }
+        text
+    }
+
+    #[test]
+    fn an_english_sentence_stays_as_typed_with_half_width_spaces_and_marks() {
+        let engine = english_engine();
+        let mut s = live_session(SpaceClause::default());
+        let sentence = "Hello, do you like to go there? Yes - it is 3 pm!";
+        assert_eq!(
+            typed_text(&mut s, &format!("{sentence}\n"), &engine),
+            sentence
+        );
+        // Enter で終わる: 次は、いつもの日本語
+        assert_eq!(s.english_before(), 0);
+        assert_eq!(
+            type_str(&mut s, "to,", Some(&engine)).preedit.unwrap().text,
+            "と、"
+        );
+    }
+
+    #[test]
+    fn the_word_after_english_is_shown_as_typed_and_backspace_removes_one_letter() {
+        let engine = english_engine();
+        let mut s = live_session(SpaceClause::default());
+        typed_text(&mut s, "Hello and ", &engine);
+        assert_eq!(
+            type_str(&mut s, "to", Some(&engine)).preedit.unwrap().text,
+            "to"
+        );
+        let out = s.send_key(&KeyEvent::new(Key::Backspace), Some(&engine));
+        assert_eq!(out.preedit.unwrap().text.chars().count(), 1);
+        type_str(&mut s, "o", Some(&engine));
+        // カーソルを動かしても、英字のまま
+        let out = s.send_key(&KeyEvent::new(Key::Left), Some(&engine));
+        let preedit = out.preedit.unwrap();
+        assert_eq!((preedit.text.as_str(), preedit.cursor), ("to", 1));
+        assert_eq!(typed_text(&mut s, " ", &engine), "to ");
+    }
+
+    #[test]
+    fn japanese_after_english_ends_the_sentence() {
+        let engine = english_engine();
+        let mut s = live_session(SpaceClause::default());
+        assert_eq!(typed_text(&mut s, "Hello ", &engine), "Hello ");
+        assert_eq!(typed_text(&mut s, "kyouha ", &engine), "");
+        assert!(matches!(s.state, State::Converting { .. }));
+        typed_text(&mut s, "\n", &engine);
+        assert_eq!(s.english_before(), 0);
+        // 入力していないときの Space は、全角に戻る
+        assert_eq!(typed_text(&mut s, " ", &engine), "\u{3000}");
+    }
+
+    #[test]
+    fn a_first_word_that_reads_as_kana_is_converted_as_before() {
+        let engine = english_engine();
+        let mut s = live_session(SpaceClause::default());
+        assert_eq!(typed_text(&mut s, "time ", &engine), "");
+        assert!(matches!(s.state, State::Converting { .. }));
+    }
+
+    #[test]
+    fn henkan_and_shift_space_convert_an_english_word() {
+        let engine = english_engine();
+        let shift = Modifiers {
+            shift: true,
+            ..Modifiers::default()
+        };
+        for event in [
+            KeyEvent::new(Key::Henkan),
+            KeyEvent::with(Key::Space, shift),
+        ] {
+            let mut s = live_session(SpaceClause::default());
+            typed_text(&mut s, "Hello and ", &engine);
+            type_str(&mut s, "to", Some(&engine));
+            s.send_key(&event, Some(&engine));
+            assert_eq!(s.clause_reading().as_deref(), Some("と"));
+        }
+    }
+
+    #[test]
+    fn english_sentences_are_not_detected_without_the_table_or_when_turned_off() {
+        let off = english_engine();
+        off.set_english_enabled(false);
+        for engine in [mini(), off] {
+            let mut s = live_session(SpaceClause::default());
+            assert_eq!(typed_text(&mut s, "Hello ", &engine), "");
+            assert!(matches!(s.state, State::Converting { .. }));
+        }
+    }
+
+    #[test]
+    fn an_old_english_run_and_a_mode_change_end_the_sentence() {
+        let engine = english_engine();
+        let mut s = live_session(SpaceClause::default());
+        typed_text(&mut s, "Hello ", &engine);
+        assert_eq!(s.english_before(), 1);
+        s.english_run = Instant::now()
+            .checked_sub(ENGLISH_RUN_LIMIT)
+            .map(|at| (1, at));
+        assert_eq!(s.english_before(), 0);
+        typed_text(&mut s, "Hello ", &engine);
+        s.send_key(&KeyEvent::new(Key::ToggleMode), Some(&engine));
+        assert_eq!(s.english_before(), 0);
     }
 
     #[test]

@@ -155,3 +155,13 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 - 変更: 決まった乱数で一部の文を選びました。文は変えていません。日本語の読みは、Tatoeba のふりがなを、ひらがなだけの文に直したものです。全角の数字を半角にした文も、正解の 1 つとして足しています
 - ライセンス: Creative Commons 表示 2.0 フランス(CC BY 2.0 FR)。<https://creativecommons.org/licenses/by/2.0/fr/>
 - 無保証です。条件は、上のライセンスのとおりです
+
+## Tatoeba から作った、英語の見分けの表
+
+**このファイルは、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**
+
+- 対象: `data/english/typed-lang.tsv`(配布するパッケージでは `data` フォルダの `typed-lang.tsv`)
+- 出典: Tatoeba(<https://tatoeba.org/>)の執筆者。2026-12-26 の週次のファイル(英語と日本語の文)
+- 変更: 文を語に分けて数え、「英語らしさ」の点に直しました。元の文は入っていません。1 人の作者の重みは、全体の 1% までに抑えています。作り方は `scripts/corpus/typed_lang.py`
+- ライセンス: Creative Commons 表示 2.0 フランス(CC BY 2.0 FR)。<https://creativecommons.org/licenses/by/2.0/fr/>
+- 無保証です。条件は、上のライセンスのとおりです
