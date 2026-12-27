@@ -246,10 +246,44 @@ impl Default for Keys {
 }
 
 /// 辞書パックごとの、使うかどうか。項目の名前は、パックの ID(META の `name`)と同じ。
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Packs {
+    /// Sudachi の名詞。既定はオン
+    pub sudachi: bool,
+    /// 地名(郵便番号データ)。既定はオン
+    pub zipcode: bool,
     /// 文学パック(青空文庫のルビから作った、小説の古い表記の辞書)。既定はオフ
     pub literature: bool,
+}
+
+impl Default for Packs {
+    fn default() -> Packs {
+        Packs {
+            sudachi: true,
+            zipcode: true,
+            literature: false,
+        }
+    }
+}
+
+impl Packs {
+    /// オンオフできるパックの ID(画面に出す順)。
+    pub const IDS: [&'static str; 3] = ["sudachi", "zipcode", "literature"];
+
+    /// パック `id` を使うか。オンオフできないパックなら `None`。
+    pub fn get(mut self, id: &str) -> Option<bool> {
+        self.slot(id).copied()
+    }
+
+    /// パック `id` の値を入れる場所。オンオフできないパックなら `None`。
+    pub fn slot(&mut self, id: &str) -> Option<&mut bool> {
+        match id {
+            "sudachi" => Some(&mut self.sudachi),
+            "zipcode" => Some(&mut self.zipcode),
+            "literature" => Some(&mut self.literature),
+            _ => None,
+        }
+    }
 }
 
 /// 学習(選んだ候補を覚えて、次から上に出す)。
@@ -781,12 +815,10 @@ impl Settings {
             &mut settings.conversion.english_detect,
             &mut warnings,
         );
-        flag(
-            "packs.literature",
-            &["packs", "literature"],
-            &mut settings.packs.literature,
-            &mut warnings,
-        );
+        for id in Packs::IDS {
+            let value = settings.packs.slot(id).expect("IDS にある");
+            flag(&format!("packs.{id}"), &["packs", id], value, &mut warnings);
+        }
         flag(
             "conversion.review_notice",
             &["conversion", "review_notice"],
@@ -1008,7 +1040,10 @@ impl Settings {
             serde_json::to_value(self.conversion.live_space).expect("文字列"),
         );
         child_object(root, "typo_record").insert("enabled".into(), json!(self.typo_record.enabled));
-        child_object(root, "packs").insert("literature".into(), json!(self.packs.literature));
+        let packs = child_object(root, "packs");
+        for id in Packs::IDS {
+            packs.insert(id.into(), json!(self.packs.get(id)));
+        }
     }
 }
 
@@ -1632,8 +1667,14 @@ mod tests {
             r#"{"format":"kinamoci-settings","version":1,"conversion":{"live":false,"english_detect":true}}"#,
         );
         assert!(old.warnings.is_empty());
-        assert!(!old.settings.packs.literature && !old.settings.conversion.live);
-        assert!(!Settings::default().packs.literature);
+        assert!(!old.settings.conversion.live);
+        // 今まで入っていたパックはオン、文学はオフ
+        assert_eq!(old.settings.packs, Packs::default());
+        assert_eq!(
+            Packs::IDS.map(|id| old.settings.packs.get(id)),
+            [Some(true), Some(true), Some(false)]
+        );
+        assert_eq!(old.settings.packs.get("mozc"), None);
         // 全部の項目が書いてある古いファイルでも、同じ
         let mut full = Settings::default().to_value();
         full.as_object_mut().unwrap().remove("packs");
@@ -1647,11 +1688,15 @@ mod tests {
         // 選んだ値は、保存しても変わらない。知らないパックの値も残す
         for chosen in [false, true] {
             let mut raw = json!({"format": FORMAT, "version": 1,
-                "packs": {"literature": chosen, "later": false}});
+                "packs": {"sudachi": chosen, "zipcode": chosen, "literature": chosen, "later": false}});
             let before = raw["packs"].clone();
             let loaded = Settings::from_value(&raw);
             assert!(loaded.warnings.is_empty());
-            assert_eq!(loaded.settings.packs.literature, chosen);
+            assert!(
+                Packs::IDS
+                    .iter()
+                    .all(|id| loaded.settings.packs.get(id) == Some(chosen))
+            );
             loaded.settings.apply_to(&mut raw);
             assert_eq!(raw["packs"], before);
         }

@@ -946,13 +946,7 @@ mod tests {
 
     fn state_with_engine() -> ServerState {
         let state = ServerState::new("9.9.9", None);
-        state.set_engine(
-            mini(),
-            vec![DictionaryInfo {
-                id: "mini".into(),
-                name: "Mini".into(),
-            }],
-        );
+        state.set_engine(mini(), vec![DictionaryInfo::from_meta("mini", "Mini", "")]);
         state
     }
 
@@ -1884,13 +1878,7 @@ mod tests {
         let state = ServerState::new("1", None);
         assert_eq!(state.engine_state(), EngineState::NotConnected);
         assert!(state.engine().is_none());
-        state.set_engine(
-            mini(),
-            vec![DictionaryInfo {
-                id: "mini".into(),
-                name: "Mini".into(),
-            }],
-        );
+        state.set_engine(mini(), vec![DictionaryInfo::from_meta("mini", "Mini", "")]);
         assert_eq!(state.engine_state(), EngineState::Running);
         assert!(state.engine().is_some());
         let status = state.status();

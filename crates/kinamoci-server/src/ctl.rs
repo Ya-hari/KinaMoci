@@ -138,7 +138,12 @@ fn status(pipe: &str, as_json: bool) -> i32 {
         .ok()
         .and_then(|v| v.as_str().map(str::to_string))
         .unwrap_or_default();
-    let dictionaries: Vec<&str> = status.dictionaries.iter().map(|d| d.id.as_str()).collect();
+    let dictionaries: Vec<&str> = status
+        .dictionaries
+        .iter()
+        .filter(|d| d.enabled)
+        .map(|d| d.id.as_str())
+        .collect();
     if as_json {
         println!(
             "{}",

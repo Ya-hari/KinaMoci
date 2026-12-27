@@ -2,6 +2,7 @@
 //!
 //! 画面の値は、スライダーなどで範囲外にならないが、念のため、書く前に直す(`docs/settings.md`)。
 
+use kinamoci_ipc::protocol::DictionaryInfo;
 use kinamoci_ipc::settings::{Appearance, Settings, SpaceClause, Theme};
 
 /// アクセントの色の選択肢(`docs/settings.md`)。画面の色の並びも、ここから作る。
@@ -53,6 +54,50 @@ pub fn conversion_view_of(settings: &Settings) -> ConversionView {
             SpaceClause::First => 1,
         },
     }
+}
+
+/// 「辞書パック」のページの 1 行。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PackRow {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// 説明と、分かればライセンスと出どころ
+    pub detail: String,
+}
+
+/// 「辞書パック」のページに出す辞書(ID・名前・説明)。
+const PACKS: [(&str, &str, &str); 5] = [
+    ("mozc", "Mozc", "基本の辞書"),
+    ("sudachi", "Sudachi", "Mozc にない名詞を足す"),
+    ("zipcode", "地名", "郵便番号データの町の名前などを足す"),
+    ("english", "英単語", "日本語と英語を自動で見分けるのに使う"),
+    (
+        "literature",
+        "文学",
+        "小説の古い表記や当て字(「跫音」「卓子」など)を候補に足す",
+    ),
+];
+
+/// 「辞書パック」のページの行。サーバーが止まっていれば、名前と説明だけを出す(オンオフはできる)。
+/// サーバーが動いていて、入っていない辞書は、出さない。
+pub fn pack_rows(installed: &[DictionaryInfo]) -> Vec<PackRow> {
+    PACKS
+        .iter()
+        .filter_map(|&(id, name, description)| {
+            let info = installed.iter().find(|d| d.id == id);
+            if info.is_none() && !installed.is_empty() {
+                return None;
+            }
+            let mut detail = description.to_string();
+            if let Some(info) = info.filter(|d| !d.license.is_empty()) {
+                detail.push_str(&format!("\nライセンス: {}", info.license));
+                for source in &info.sources {
+                    detail.push_str(&format!("\n出どころ: {} {}", source.name, source.homepage));
+                }
+            }
+            Some(PackRow { id, name, detail })
+        })
+        .collect()
 }
 
 /// 知らせるまでの時間の範囲(ミリ秒。`kinamoci-ipc` の読み込みと同じ)。
@@ -198,6 +243,27 @@ mod tests {
         apply_conversion(&mut settings, view);
         assert_eq!(settings.conversion.live_space, SpaceClause::First);
         assert_eq!(conversion_view_of(&settings), view);
+    }
+
+    #[test]
+    fn 辞書の行にはライセンスと出どころが出る() {
+        // サーバーが止まっていても、オンオフできるパックは全部出る
+        let stopped = pack_rows(&[]);
+        assert!(
+            kinamoci_ipc::settings::Packs::IDS
+                .iter()
+                .all(|id| stopped.iter().any(|r| r.id == *id))
+        );
+        // 動いていれば、入っている辞書だけ
+        let meta =
+            r#"{"license":"MIT","sources":[{"name":"元","homepage":"https://example.com/"}]}"#;
+        let rows = pack_rows(&[DictionaryInfo::from_meta("zipcode", "地名", meta)]);
+        assert_eq!(rows.len(), 1);
+        assert!(
+            rows[0]
+                .detail
+                .ends_with("\nライセンス: MIT\n出どころ: 元 https://example.com/")
+        );
     }
 
     #[test]

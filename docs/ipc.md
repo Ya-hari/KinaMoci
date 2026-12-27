@@ -56,7 +56,7 @@ result: {
   "server_version": "0.1.0",
   "uptime_secs": 1234,
   "engine": "not_connected",                 // "not_connected" | "loading" | "running" | "error"(下の注)
-  "dictionaries": [ { "id": "mozc", "name": "Mozc" }, { "id": "sudachi", "name": "Sudachi(名詞)" } ],   // PR 3 までは、空の配列
+  "dictionaries": [ { "id": "mozc", "name": "Mozc", "enabled": true, "license": "BSD-3-Clause AND …", "sources": [ { "name": "…", "homepage": "https://…" } ] }, … ],   // 下の注
   "learned_words": 120,                      // 学習した語の数(読み→表記の組)
   "settings": {
     "path": "C:\\Users\\…\\settings.json",
@@ -68,6 +68,8 @@ result: {
 ```
 
 `zenz` の値: `"off"`(設定がオフ)、`"not_installed"`(`kinamoci-zenz` かモデルがない)、`"unsupported_cpu"`(AVX2 がない)、`"starting"`、`"ready"`、`"failed"`(続けて 3 回落ちたので、やめた。設定を入れ直すと、また試す)。
+
+`dictionaries`: 読み込んだ辞書。`enabled` は、変換に使っているか(設定 `packs` と `conversion.english_detect`)。`license` と `sources` は、辞書のファイルの META から読む(`kinamoci-dictool licenses` と同じ値)。省かれたら(古いサーバー)、`enabled` は `true`、ほかは空とみなす。
 
 `engine` の値: `"not_connected"`(エンジンが、まだつながっていない)、`"loading"`(辞書などを読み込み中)、`"running"`(動いている)、`"error"`(失敗した)。**PR 3 でエンジンをつなぐまでは、いつも `"not_connected"`**(サーバーは動いているが、まだ変換できない)。設定画面の下のステータスバーは、`"running"` のときだけ「エンジン動作中」と出し、`"not_connected"` は「エンジン未接続」のように出す。知らない値は、`kinamoci-ipc` では `EngineState::Unknown` として読む(新しい値が足されても、古い設定画面が読めなくならない)。
 

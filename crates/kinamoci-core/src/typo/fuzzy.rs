@@ -234,7 +234,7 @@ impl Fuzzy {
             for (i, (slot, d)) in roots.iter_mut().zip(dictionaries).enumerate() {
                 // 英単語の辞書は、たどらない(直した語を英単語にしない。打ったままの英単語は、いつもの変換が引く)
                 // 文学パックも、いつもたどらない(直した語を、古い表記にしない)
-                if Some(i) != english && Some(i) != literature {
+                if Some(i) != english && Some(i) != literature && !converter.is_disabled(i) {
                     *slot = Some(d.trie().root());
                 }
             }

@@ -375,7 +375,8 @@ impl SettingsView {
             ),
         ));
         rows.push(group("辞書パック"));
-        if s.dictionaries.is_empty() {
+        let mut used = s.dictionaries.iter().filter(|d| d.enabled).peekable();
+        if used.peek().is_none() {
             let reason = if running {
                 "ありません"
             } else {
@@ -383,8 +384,8 @@ impl SettingsView {
             };
             rows.push(info_colored("読み込み中の辞書", reason, theme::text_sub()));
         }
-        for (id, name) in &s.dictionaries {
-            rows.push(info(id.clone(), name.clone()));
+        for d in used {
+            rows.push(info(d.id.clone(), d.name.clone()));
         }
         rows.push(group("学習"));
         rows.push(info("学習した語", s.learned_words.clone()));
@@ -812,37 +813,38 @@ impl SettingsView {
     }
 
     fn dictionaries(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
-        let s = &self.status;
-        let mut rows = vec![
-            group("追加の辞書"),
-            row(
-                "文学",
-                "青空文庫のルビから作った、小説の古い表記や当て字(「跫音」「卓子」など)を候補に足す",
-                controls::switch(
-                    "literature",
-                    self.settings.packs.literature,
-                    Self::tap(cx, |view, cx| {
-                        view.settings.packs.literature = !view.settings.packs.literature;
-                        view.commit(cx);
-                    }),
-                ),
-            ),
-            group("使っている辞書"),
-        ];
-        if s.dictionaries.is_empty() {
-            rows.push(row(
-                if s.engine_kind == 0 {
-                    "サーバーが停止中のため、取得できません"
+        let mut rows = vec![group("辞書パック")];
+        for pack in model::pack_rows(&self.status.dictionaries) {
+            let control = match self.settings.packs.get(pack.id) {
+                Some(on) => {
+                    let id = pack.id;
+                    controls::switch(
+                        id,
+                        on,
+                        Self::tap(cx, move |view, cx| {
+                            if let Some(value) = view.settings.packs.slot(id) {
+                                *value = !*value;
+                                view.commit(cx);
+                            }
+                        }),
+                    )
+                }
+                None => controls::value_text(if pack.id == "english" {
+                    if self.settings.conversion.english_detect {
+                        "オン(「変換」のページで決める)"
+                    } else {
+                        "オフ(「変換」のページで決める)"
+                    }
                 } else {
-                    "読み込み中の辞書はありません"
-                },
-                "",
-                div(),
-            ));
+                    "いつもオン"
+                }),
+            };
+            rows.push(row(pack.name, pack.detail, control));
         }
-        for (id, name) in &s.dictionaries {
-            rows.push(row(name.clone(), format!("id: {id}"), div()));
-        }
+        rows.push(note(
+            "オンオフは、次に打つキーから効きます。許諾の全文は、それぞれの辞書のファイルに入っています。",
+            theme::text_sub(),
+        ));
         rows
     }
 
@@ -1193,7 +1195,8 @@ impl SettingsView {
         let dictionaries = s
             .dictionaries
             .iter()
-            .map(|(_, name)| name.as_str())
+            .filter(|d| d.enabled)
+            .map(|d| d.name.as_str())
             .collect::<Vec<_>>()
             .join(", ");
         h_flex()

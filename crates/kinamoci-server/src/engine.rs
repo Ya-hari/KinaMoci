@@ -18,17 +18,13 @@ use kinamoci_ipc::protocol::DictionaryInfo;
 /// 連接表のファイル名(必須)。
 pub const CONNECTION_FILE: &str = "mozc.kmcon";
 
-/// 文学パックの ID([`DICTIONARY_FILES`])。
-pub const LITERATURE_ID: &str = "literature";
-
-/// 辞書のファイル名と、`GetStatus` に出す ID・名前。最初のものが先に引かれる。1 つ以上、あればよい。
+/// 辞書のファイル名と、`GetStatus` に出す ID・名前(Mozc のほかは、ID は META の `name` と同じ)。最初のものが先に引かれる。1 つ以上、あればよい。
 pub const DICTIONARY_FILES: &[(&str, &str, &str)] = &[
     ("base-mozc.kmdic", "mozc", "Mozc"),
     ("sudachi.kmdic", "sudachi", "Sudachi(名詞)"),
     ("zipcode.kmdic", "zipcode", "地名(郵便番号)"),
     ("english.kmdic", "english", "英単語(EJDict-hand)"),
-    // 設定 `packs.literature` がオンのときだけ使う(既定はオフ)
-    ("literature.kmdic", LITERATURE_ID, "文学(青空文庫のルビ)"),
+    ("literature.kmdic", "literature", "文学(青空文庫のルビ)"),
 ];
 
 /// 言語モデルのファイル名(なくてもよい)。
@@ -59,11 +55,8 @@ pub fn load(data_dir: &Path) -> Result<Loaded, String> {
         // 配った辞書は、全部の語の検査を省いて開く(起動を速くする。語は、読むたびに確かめる)
         let dictionary = Dictionary::open_without_surface_check(&path)
             .map_err(|e| format!("辞書 {} を開けません: {e}", path.display()))?;
+        infos.push(DictionaryInfo::from_meta(id, name, dictionary.meta_json()));
         dictionaries.push(dictionary);
-        infos.push(DictionaryInfo {
-            id: (*id).to_string(),
-            name: (*name).to_string(),
-        });
     }
     if dictionaries.is_empty() {
         return Err(format!(
