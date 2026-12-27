@@ -522,6 +522,7 @@ impl Converter {
             });
         lattice.add_imported(&self.imported(), &|_| true);
         lattice.isolate_runs(self.number_id, self.unknown);
+        crate::emphatic::add_nodes(&mut lattice, self.unknown);
         // 辞書にない英単語を、かなと英字に分けない(日本語と英語の見分けの一部。オフなら、しない)
         let english = self.english_enabled.load(Ordering::Relaxed);
         if english {

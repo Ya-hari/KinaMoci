@@ -74,19 +74,34 @@ impl TypoCorrector {
     ///
     /// 直した並びのほうが良いときだけ `Some`。何もしないほうが良いときや、入力が ASCII でない・長すぎるときは `None`
     /// (呼び出し側は、いまの変換をそのまま使う)。
-    pub fn correct(&self, converter: &Converter, typed: &str) -> Option<Correction> {
+    ///
+    /// `doubted` は、語に関わらず怪しい、打った字の位置(短い英単語とみなさなかった所。`shit|iinda`)。
+    pub fn correct(
+        &self,
+        converter: &Converter,
+        typed: &str,
+        doubted: &[usize],
+    ) -> Option<Correction> {
         if typed.is_empty() || !typed.is_ascii() || typed.len() > MAX_TYPED {
             return None;
         }
         let base = converter.best(&self.kana(typed));
-        let allow = self.allowed(converter, typed, &base);
+        let mut allow = self.allowed(converter, typed, &base);
+        for &at in doubted {
+            allow[at.saturating_sub(MARGIN)..(at + MARGIN).min(typed.len())].fill(true);
+        }
+        for range in small_vowels(typed) {
+            allow[range].fill(false);
+        }
         if !allow.iter().any(|&a| a) {
             return None;
         }
         let base_score = graph::score(converter, &base);
         // まず 1 か所まで。見つからなければ 2 か所まで
         for level in 1..=MAX_EDITS {
-            let graph = self.fuzzy.graph(converter, typed, PENALTY, &allow, level);
+            let graph = self
+                .fuzzy
+                .graph(converter, typed, PENALTY, &allow, level, doubted);
             if let Some(found) = graph
                 .search(converter)
                 .into_iter()
@@ -153,6 +168,28 @@ impl TypoCorrector {
     }
 }
 
+/// 前の音を伸ばす小さい母音を打った所(`naggele` の `ggele`)。前の 1 音(「っげ」)も含む。
+/// 前の母音と違うもの(`kotolurai`)は、`k` と `l` などの打ち間違いかもしれないので、含めない。
+///
+/// わざわざ打ったものなので、打ち間違いとして直さない(「なっげぇ」を「投げぇ」にしない)。
+fn small_vowels(typed: &str) -> Vec<std::ops::Range<usize>> {
+    let b = typed.as_bytes();
+    let vowel = |c: u8| b"aiueo".contains(&c);
+    (1..b.len().saturating_sub(1))
+        .filter(|&i| matches!(b[i], b'l' | b'x') && vowel(b[i - 1]) && b[i - 1] == b[i + 1])
+        .map(|i| {
+            let mut start = i;
+            while start > 0 && vowel(b[start - 1]) {
+                start -= 1;
+            }
+            while start > 0 && b[start - 1].is_ascii_lowercase() && !vowel(b[start - 1]) {
+                start -= 1;
+            }
+            start..i + 2
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -164,7 +201,7 @@ mod tests {
 
     fn text(converter: &Converter, typed: &str) -> Option<String> {
         corrector()
-            .correct(converter, typed)
+            .correct(converter, typed, &[])
             .map(|c| c.conversion.text())
     }
 
@@ -191,6 +228,44 @@ mod tests {
     fn japanese_typos_are_still_fixed_with_the_english_dictionary() {
         let c = mini_with_english("english", WORDS);
         assert_eq!(text(&c, "kyouhaiitwnki").as_deref(), Some("今日はいい天気"));
+    }
+
+    #[test]
+    fn small_vowels_typed_on_purpose_are_not_typos() {
+        let ranges = |s: &str| {
+            small_vowels(s)
+                .into_iter()
+                .map(|r| s[r].to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ranges("naggele"), ["ggele"]);
+        assert_eq!(ranges("sugexe"), ["gexe"]);
+        assert_eq!(ranges("nemuili"), ["muili"]);
+        assert!(ranges("hitokotolurai").is_empty() && ranges("yukixarou").is_empty());
+        assert!(ranges("kakunin").is_empty() && ranges("la").is_empty());
+        // 「っ」の 1 打を、余計な字として消さない
+        let c = mini_with(&[("なげ", 1, 1, 3000, "投げ")]);
+        assert_eq!(text(&c, "naggele"), None);
+    }
+
+    #[test]
+    fn a_missing_vowel_is_fixed_only_near_a_doubted_word() {
+        let c = mini_with(&[
+            ("し", 1, 1, 2000, "し"),
+            ("て", 1, 1, 0, "て"),
+            ("いい", 1, 1, 2000, "いい"),
+            ("しち", 1, 1, 8000, "質"),
+        ]);
+        let fixed = |doubted: &[usize]| {
+            corrector()
+                .correct(&c, "shitii", doubted)
+                .map(|x| x.conversion.text())
+        };
+        assert!(fixed(&[]).is_none_or(|t| t.chars().count() < 4));
+        // 母音のどれか(この小さな辞書では「と」)を補って、「し・て・いい」の形にする
+        let text = fixed(&[4]).unwrap_or_default();
+        assert!(text.starts_with('し') && text.ends_with("いい"), "{text}");
+        assert_eq!(text.chars().count(), 4, "{text}");
     }
 
     #[test]
@@ -248,7 +323,7 @@ mod tests {
 
     #[test]
     fn spans_replace_only_the_edited_words() {
-        let correction = corrector().correct(&mini(), "kyouhaiitwnki").unwrap();
+        let correction = corrector().correct(&mini(), "kyouhaiitwnki", &[]).unwrap();
         // 直したのは「てんき」(typed の 7..13 の "itwnki" ではなく、語の範囲)だけ
         assert_eq!(correction.spans.len(), 1);
         let span = &correction.spans[0];
@@ -282,7 +357,7 @@ mod tests {
 
     #[test]
     fn result_segments_carry_their_readings() {
-        let correction = corrector().correct(&mini(), "kyouhaiitwnki").unwrap();
+        let correction = corrector().correct(&mini(), "kyouhaiitwnki", &[]).unwrap();
         let conversion = correction.conversion;
         let reading: String = conversion
             .segments

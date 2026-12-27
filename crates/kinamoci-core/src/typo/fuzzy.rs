@@ -29,6 +29,10 @@ fn plausible_extra(c: u8, prev: Option<u8>, next: Option<u8>) -> bool {
         .any(|x| x == c || adjacent(c, x))
 }
 
+/// 短い英単語とみなさなかった所の、母音の打ち忘れのコスト。英単語と重なるつづりになるのは、打ち忘れのしるしなので、
+/// ほかの直しより軽い。
+const FORGOTTEN_VOWEL: i16 = 3000;
+
 /// キーボードで隣り合うキーか(QWERTY)。
 pub fn adjacent(a: u8, b: u8) -> bool {
     let pos = |c: u8| -> Option<(f32, f32)> {
@@ -195,6 +199,7 @@ impl Fuzzy {
         penalty: i16,
         allow: &[bool],
         max_edits: u8,
+        doubted: &[usize],
     ) -> Graph {
         let typed = typed.as_bytes();
         let len = typed.len();
@@ -356,7 +361,9 @@ impl Fuzzy {
         let mut edited_nodes: HashMap<(usize, usize), Vec<(Node, String)>> = HashMap::new();
         for ((start, end, d, group), (edits, reading)) in words {
             let edited = edits > 0;
-            if edited && reading.chars().count() < 1 + usize::from(edits) {
+            // 1 字の語は直さない。ただし、短い英単語とみなさなかった所(`shit|iinda`)の、母音の打ち忘れ(「て」)は直す
+            let forgotten = doubted.iter().any(|&p| p == start + 1 && end == p);
+            if edited && reading.chars().count() < 1 + usize::from(edits) && !forgotten {
                 continue;
             }
             // 打ち間違いを直した語は、英単語にしない(英語の打ち間違いは直さない)
@@ -371,7 +378,8 @@ impl Fuzzy {
                     left_id: entry.left_id,
                     right_id: entry.right_id,
                     cost: entry.cost,
-                    penalty: penalty.saturating_mul(i16::from(edits)),
+                    penalty: if forgotten { FORGOTTEN_VOWEL } else { penalty }
+                        .saturating_mul(i16::from(edits)),
                     origin: Origin::Dictionary {
                         dictionary: d,
                         source: entry.source,
