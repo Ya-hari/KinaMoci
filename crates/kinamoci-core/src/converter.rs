@@ -132,6 +132,20 @@ impl Conversion {
 /// これより短いと、日本語の一部と重なりやすい(`got` の `ごｔ`、`sir` の `しｒ`、`hiker` の `ひけｒ`)。
 const LONG_ENGLISH_READING: usize = 4;
 
+/// 設定(`packs.<名前>`)でオンオフできる辞書パックの名前(META の `name`)と、既定で使うか。
+/// 基本の辞書はいつも使い、英単語の辞書は [`Converter::set_english_enabled`] で決める。
+pub const SWITCHABLE_PACKS: [(&str, bool); 3] =
+    [("sudachi", true), ("zipcode", true), (LITERATURE, false)];
+
+/// 文学パックの名前。
+const LITERATURE: &str = "literature";
+
+/// オンオフできる辞書パックの、辞書の番号(渡されていなければ `None`)と、使うかどうか。
+struct PackSwitch {
+    index: Option<usize>,
+    enabled: AtomicBool,
+}
+
 /// 変換器。辞書と連接表を持つ。
 pub struct Converter {
     dictionaries: Vec<Dictionary>,
@@ -149,10 +163,8 @@ pub struct Converter {
     english: Option<usize>,
     /// 英単語の辞書を使うか(設定 `conversion.english_detect`。サーバーが切り替える)
     english_enabled: AtomicBool,
-    /// 文学パックの番号(辞書パックの名前が `literature`)
-    literature: Option<usize>,
-    /// 文学パックを使うか(設定 `packs.literature`。サーバーが切り替える)。既定は使わない
-    literature_enabled: AtomicBool,
+    /// 設定でオンオフできる辞書パック([`SWITCHABLE_PACKS`] の順)
+    packs: [PackSwitch; SWITCHABLE_PACKS.len()],
     /// 並べ替えに使う言語モデルと重み。あとから 1 度だけ付ける(`crate::rerank`)
     pub(crate) language_model: OnceLock<(NgramModel, f64)>,
     /// 1 文字の予測に使う語(`crate::predict`)。予測の索引と一緒に作る
@@ -211,8 +223,10 @@ impl Converter {
             user_dictionary: OnceLock::new(),
             english: named("english"),
             english_enabled: AtomicBool::new(true),
-            literature: named("literature"),
-            literature_enabled: AtomicBool::new(false),
+            packs: SWITCHABLE_PACKS.map(|(name, enabled)| PackSwitch {
+                index: named(name),
+                enabled: AtomicBool::new(enabled),
+            }),
             dictionaries,
             connection,
             unknown,
@@ -246,12 +260,22 @@ impl Converter {
 
     /// 文学パック(辞書パックの名前が `literature`)が、辞書の何番目か。なければ `None`。
     pub fn literature_dictionary(&self) -> Option<usize> {
-        self.literature
+        self.switch_of(LITERATURE)?.index
     }
 
-    /// 文学パックを使うか決める(既定は使わない)。オフなら、変換は、パックがないときと同じになる。
-    pub fn set_literature_enabled(&self, enabled: bool) {
-        self.literature_enabled.store(enabled, Ordering::Relaxed);
+    /// 辞書パック `name` を使うか決める(既定は [`SWITCHABLE_PACKS`])。オフなら、変換は、パックがないときと同じになる。
+    /// オンオフできないパックの名前なら、何もせずに `false`。
+    pub fn set_pack_enabled(&self, name: &str, enabled: bool) -> bool {
+        let Some(switch) = self.switch_of(name) else {
+            return false;
+        };
+        switch.enabled.store(enabled, Ordering::Relaxed);
+        true
+    }
+
+    fn switch_of(&self, name: &str) -> Option<&PackSwitch> {
+        let at = SWITCHABLE_PACKS.iter().position(|(n, _)| *n == name)?;
+        Some(&self.packs[at])
     }
 
     /// 読みの末尾が、英単語の辞書の語で終わるか(見出しの読みか、打ったキー `keys` の末尾で引く)。
@@ -323,7 +347,10 @@ impl Converter {
     /// `index` 番目の辞書を、設定で使わないことにしているか。
     pub(crate) fn is_disabled(&self, index: usize) -> bool {
         (self.english == Some(index) && !self.english_enabled.load(Ordering::Relaxed))
-            || (self.literature == Some(index) && !self.literature_enabled.load(Ordering::Relaxed))
+            || self
+                .packs
+                .iter()
+                .any(|p| p.index == Some(index) && !p.enabled.load(Ordering::Relaxed))
     }
 
     /// 辞書にない読みに使う品詞とコスト。
@@ -825,9 +852,9 @@ mod tests {
         assert_eq!(converter.convert("きょう").text(), "今日");
     }
 
-    /// 文学パックがオフなら、パックを渡していない変換器と、節点から候補まで、まったく同じになる。
+    /// オフにしたパックは、渡していない変換器と、節点から候補まで、まったく同じになる。
     #[test]
-    fn the_literature_pack_changes_nothing_while_it_is_off() {
+    fn a_pack_changes_nothing_while_it_is_off() {
         use crate::more_candidates::dictionary_words;
         use crate::romaji::RomajiTable;
         use crate::session::{Key, KeyEvent, Session};
@@ -836,8 +863,6 @@ mod tests {
 
         let words = [("きょう", "此日"), ("は", "葉端"), ("てんき", "天機")];
         let without = mini();
-        let with = mini_with_english("literature", &words);
-        assert_eq!(with.literature_dictionary(), Some(1));
         let everything = |c: &Converter| -> Vec<String> {
             let mut out = Vec::new();
             for reading in [
@@ -870,15 +895,24 @@ mod tests {
             out
         };
         let expected = everything(&without);
-        // 既定はオフ
-        assert_eq!(everything(&with), expected);
-        // オンにすると、パックの語が候補に出る
-        with.set_literature_enabled(true);
-        assert!(with.nbest("きょう", 50).iter().any(|c| c.text() == "此日"));
-        assert!(dictionary_words(&with, "きょう").contains(&"此日".to_string()));
-        // オフに戻すと、元どおり
-        with.set_literature_enabled(false);
-        assert_eq!(everything(&with), expected);
+        for (name, default) in SWITCHABLE_PACKS {
+            let with = mini_with_english(name, &words);
+            // 何もしなければ、既定のとおり
+            assert_eq!(everything(&with) == expected, !default, "{name}");
+            assert!(with.set_pack_enabled(name, false));
+            assert_eq!(everything(&with), expected);
+            // オンにすると、パックの語が候補に出る
+            assert!(with.set_pack_enabled(name, true));
+            assert!(with.nbest("きょう", 50).iter().any(|c| c.text() == "此日"));
+            assert!(dictionary_words(&with, "きょう").contains(&"此日".to_string()));
+            // オフに戻すと、元どおり
+            with.set_pack_enabled(name, false);
+            assert_eq!(everything(&with), expected);
+        }
+        // 基本の辞書・英単語の辞書・知らないパックは、ここでは切れない
+        for name in ["base-mozc", "english", "later"] {
+            assert!(!without.set_pack_enabled(name, false));
+        }
     }
 
     /// 配る辞書は 5 つ。打ち間違いを直す処理が、辞書の数で止まらない。
@@ -895,7 +929,9 @@ mod tests {
             ("literature", &[("ほげ", "帆影")]),
         ]);
         for enabled in [false, true] {
-            converter.set_literature_enabled(enabled);
+            for (name, _) in SWITCHABLE_PACKS {
+                converter.set_pack_enabled(name, enabled);
+            }
             let mut session = Session::new(std::sync::Arc::new(RomajiTable::builtin()));
             session.set_typo_absorption(true);
             for k in "kyouhaiitenkk".chars() {

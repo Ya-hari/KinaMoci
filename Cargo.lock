@@ -4086,6 +4086,7 @@ dependencies = [
  "csv",
  "kinamoci-core",
  "kinamoci-dict",
+ "kinamoci-ipc",
  "regex",
  "serde",
  "serde_json",

@@ -419,7 +419,7 @@ fn open_converter(engine: &EngineArgs) -> Result<Converter, Box<dyn Error>> {
         Connection::open(&engine.connection).map_err(|e| open_error(&engine.connection, &e))?;
     let converter = Converter::new(dicts, conn)?;
     // 渡した文学パックは使う(アプリでは、設定がオンのときだけ)
-    converter.set_literature_enabled(true);
+    converter.set_pack_enabled("literature", true);
     Ok(converter)
 }
 

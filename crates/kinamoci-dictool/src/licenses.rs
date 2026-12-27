@@ -291,6 +291,51 @@ mod tests {
         assert_eq!(pack.license, "Apache-2.0 AND BSD-3-Clause");
     }
 
+    /// 設定画面の「辞書パック」のページ(サーバーが `DictionaryInfo::from_meta` で読む)と、同じライセンスと出どころになる。
+    #[test]
+    fn the_settings_window_shows_the_same_license() {
+        use crate::sources::{SourcesFile, meta_json};
+        use kinamoci_ipc::protocol::DictionaryInfo;
+
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut all = SourcesFile::load(&root.join("sources.toml")).unwrap();
+        for ids in [
+            vec!["mozc"],
+            vec!["zipcode"],
+            vec!["ejdict", "kinamoci-terms"],
+        ] {
+            for id in &ids {
+                // 文書の本文は、ここでは要らない
+                all.sources.get_mut(*id).unwrap().notices.clear();
+            }
+            let sources: Vec<_> = ids
+                .iter()
+                .map(|id| (*id, all.get(id).unwrap(), root.as_path()))
+                .collect();
+            let meta = meta_json("x", "general", "", &sources).unwrap();
+            let pack = parse_meta(Path::new("x.kmdic"), "辞書", &meta);
+            let shown = DictionaryInfo::from_meta("x", "x", &meta);
+            assert!(!shown.license.is_empty());
+            assert_eq!(shown.license, pack.license);
+            let names = |list: Vec<(&String, &String)>| format!("{list:?}");
+            assert_eq!(
+                names(
+                    shown
+                        .sources
+                        .iter()
+                        .map(|s| (&s.name, &s.homepage))
+                        .collect()
+                ),
+                names(
+                    pack.sources
+                        .iter()
+                        .map(|s| (&s.name, &s.homepage))
+                        .collect()
+                )
+            );
+        }
+    }
+
     #[test]
     fn broken_meta_does_not_panic() {
         let pack = parse_meta(Path::new("x.kmdic"), "辞書", "これは JSON ではない");

@@ -271,13 +271,7 @@ fn type_text(
 fn ime_pipe_conversation_with_the_engine_over_a_real_named_pipe() {
     let (control, ime) = (unique_pipe("ime-conv"), unique_ime_pipe("conv"));
     let state = Arc::new(ServerState::new("0.1.0", None));
-    state.set_engine(
-        mini(),
-        vec![DictionaryInfo {
-            id: "mini".into(),
-            name: "Mini".into(),
-        }],
-    );
+    state.set_engine(mini(), vec![DictionaryInfo::from_meta("mini", "Mini", "")]);
     let (control_thread, ime_thread) = start_both(&control, &ime, &state);
 
     let mut client = ImeClient::connect_to(&ime, Duration::from_secs(3)).unwrap();

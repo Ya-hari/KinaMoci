@@ -58,6 +58,49 @@ pub enum EngineState {
 pub struct DictionaryInfo {
     pub id: String,
     pub name: String,
+    /// 変換に使っているか(設定でオフにした辞書は `false`)。省かれたら(古いサーバー)、使っている
+    #[serde(default = "enabled_by_default")]
+    pub enabled: bool,
+    /// 辞書全体のライセンス(SPDX の式。`kinamoci-dictool licenses` と同じ)。分からなければ空
+    #[serde(default)]
+    pub license: String,
+    /// 出どころ
+    #[serde(default)]
+    pub sources: Vec<DictionarySource>,
+}
+
+/// 辞書の出どころ(`sources.toml` の 1 つ)。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DictionarySource {
+    pub name: String,
+    pub homepage: String,
+}
+
+fn enabled_by_default() -> bool {
+    true
+}
+
+impl DictionaryInfo {
+    /// 辞書のファイルの META(JSON)から、ライセンスと出どころを読む。読めない項目は空にする。
+    pub fn from_meta(id: &str, name: &str, meta_json: &str) -> DictionaryInfo {
+        let meta: Value = serde_json::from_str(meta_json).unwrap_or_default();
+        let text = |value: &Value, key: &str| value[key].as_str().unwrap_or("").to_string();
+        DictionaryInfo {
+            id: id.into(),
+            name: name.into(),
+            enabled: true,
+            license: text(&meta, "license"),
+            sources: meta["sources"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|s| DictionarySource {
+                    name: text(s, "name"),
+                    homepage: text(s, "homepage"),
+                })
+                .collect(),
+        }
+    }
 }
 
 /// 設定ファイルの、読み込みの状態。

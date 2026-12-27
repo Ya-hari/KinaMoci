@@ -119,14 +119,18 @@
 ### 辞書パック
 
 ```json
-{ "packs": { "literature": false } }
+{ "packs": { "sudachi": true, "zipcode": true, "literature": false } }
 ```
 
 | キー | 型・値 | 既定値 |
 |---|---|---|
-| `packs.literature` | 真偽。文学パック(`literature.kmdic`。青空文庫のルビから作った、小説の古い表記。[packs.md](packs.md))を使う。オフなら、パックがないときと同じ変換になる | `false` |
+| `packs.sudachi` | 真偽。Sudachi の名詞(`sudachi.kmdic`)を使う | `true` |
+| `packs.zipcode` | 真偽。地名パック(`zipcode.kmdic`。郵便番号データ)を使う | `true` |
+| `packs.literature` | 真偽。文学パック(`literature.kmdic`。青空文庫のルビから作った、小説の古い表記。[packs.md](packs.md))を使う。小説を書く人向け | `false` |
 
-- 項目の名前は、パックの ID(META の `name`)。設定画面の「辞書」のページで変えられる。次のキーから効く
+- オフにしたパックは、変換器が引かない(パックのファイルがないときと同じ変換になる)。言語モデルと学習は、そのまま使う
+- 基本の辞書(Mozc)は、いつも使う。英単語の辞書は、`conversion.english_detect` で決める。どちらも、ここには書けない
+- 項目の名前は、パックの ID(META の `name`)。設定画面の「辞書パック」のページで変えられる。次のキーから効く
 - 書いていないパックは、既定値で動く(`packs` がない古い設定ファイルも、そのまま読める)。知らないパックの値は、保存しても残す
 
 ### 更新

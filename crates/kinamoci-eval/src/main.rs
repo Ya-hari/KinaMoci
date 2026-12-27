@@ -70,9 +70,9 @@ struct Cli {
     #[arg(long = "dict", default_value = "build/base-mozc.kmdic")]
     dictionaries: Vec<PathBuf>,
 
-    /// `--dict` で渡した文学パック(literature.kmdic)を使わない(アプリで、設定がオフのときと同じ)
-    #[arg(long)]
-    literature_off: bool,
+    /// `--dict` で渡した辞書パックを使わない(アプリで、設定 `packs.<ID>` がオフのときと同じ)。何度でも指定できる
+    #[arg(long = "pack-off", value_name = "ID")]
+    packs_off: Vec<String>,
 
     /// 連接表(.kmcon)
     #[arg(long, default_value = "build/mozc.kmcon")]
@@ -457,8 +457,13 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut converter = Converter::new(dictionaries, connection)?;
     converter.set_penalties(cli.penalties());
     converter.use_candidate_data();
-    // 渡した文学パックは使う(アプリでは、設定がオンのときだけ)。`--literature-off` で、設定がオフのときと同じにする
-    converter.set_literature_enabled(!cli.literature_off);
+    // 渡した文学パックは使う(アプリでは、設定がオンのときだけ)。`--pack-off` で、設定がオフのときと同じにする
+    converter.set_pack_enabled("literature", true);
+    for id in &cli.packs_off {
+        if !converter.set_pack_enabled(id, false) {
+            return Err(format!("オンオフできない辞書パックです: {id}").into());
+        }
+    }
     let p = converter.penalties();
     println!(
         "ペナルティ: 記号 {}、ひらがなとカタカナの混ざり {}、文の終わりの接頭詞 {}",

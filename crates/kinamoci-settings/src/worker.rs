@@ -11,7 +11,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use kinamoci_ipc::client::{ClientError, ControlClient};
-use kinamoci_ipc::protocol::{EngineState, Status, ZenzState};
+use kinamoci_ipc::protocol::{DictionaryInfo, EngineState, Status, ZenzState};
 use kinamoci_ipc::settings::{self, Settings, Voice, Warning};
 use kinamoci_update::Channel;
 use serde_json::Value;
@@ -64,8 +64,7 @@ pub struct StatusView {
     pub engine_text: String,
     pub server_version: String,
     pub uptime: String,
-    /// (id, 名前)
-    pub dictionaries: Vec<(String, String)>,
+    pub dictionaries: Vec<DictionaryInfo>,
     pub learned_words: String,
     /// zenz の補正の状態(止まっている・古いサーバーなら `None`)
     pub zenz: Option<ZenzState>,
@@ -112,11 +111,7 @@ impl StatusView {
             engine_text: engine_text.into(),
             server_version: status.server_version.clone(),
             uptime: format_uptime(status.uptime_secs),
-            dictionaries: status
-                .dictionaries
-                .iter()
-                .map(|d| (d.id.clone(), d.name.clone()))
-                .collect(),
+            dictionaries: status.dictionaries.clone(),
             learned_words: status
                 .learned_words
                 .map_or_else(|| "—".to_string(), |n| n.to_string()),
@@ -759,15 +754,12 @@ mod tests {
 
     #[test]
     fn 状態の表示() {
-        use kinamoci_ipc::protocol::{DictionaryInfo, SettingsStatus};
+        use kinamoci_ipc::protocol::SettingsStatus;
         let status = Status {
             server_version: "0.1.0".into(),
             uptime_secs: 90,
             engine: EngineState::NotConnected,
-            dictionaries: vec![DictionaryInfo {
-                id: "mozc".into(),
-                name: "Mozc".into(),
-            }],
+            dictionaries: vec![DictionaryInfo::from_meta("mozc", "Mozc", "")],
             learned_words: None,
             settings: SettingsStatus {
                 path: "C:\\s.json".into(),
@@ -781,10 +773,7 @@ mod tests {
         };
         let view = StatusView::from_status(&status);
         assert_eq!((view.engine_kind, view.learned_words.as_str()), (1, "—"));
-        assert_eq!(
-            view.dictionaries,
-            vec![("mozc".to_string(), "Mozc".to_string())]
-        );
+        assert_eq!(view.dictionaries, status.dictionaries);
         assert_eq!(
             view.warnings,
             vec!["appearance.accent: 色が読めません".to_string()]

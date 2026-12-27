@@ -656,7 +656,9 @@ impl ServerState {
             let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
             inner.loaded.settings.packs
         };
-        converter.set_literature_enabled(packs.literature);
+        for id in settings::Packs::IDS {
+            converter.set_pack_enabled(id, packs.get(id) == Some(true));
+        }
     }
 
     /// `format`・`version` つきの、いま使っている設定(`GetEffectiveSettings` の `settings`)。
@@ -674,14 +676,18 @@ impl ServerState {
             server_version: self.version.clone(),
             uptime_secs: self.started.elapsed().as_secs(),
             engine: engine.state,
-            // 文学パックは、オフの間は使っていないので、一覧に出さない
             dictionaries: engine
                 .dictionaries
                 .iter()
-                .filter(|d| {
-                    d.id != crate::engine::LITERATURE_ID || inner.loaded.settings.packs.literature
-                })
                 .cloned()
+                .map(|mut d| {
+                    let settings = &inner.loaded.settings;
+                    d.enabled = match d.id.as_str() {
+                        "english" => settings.conversion.english_detect,
+                        id => settings.packs.get(id).unwrap_or(true),
+                    };
+                    d
+                })
                 .collect(),
             learned_words: Some(self.learned_words()),
             settings: SettingsStatus {
@@ -725,43 +731,49 @@ mod tests {
         r#"{"format":"kinamoci-settings","version":1,"appearance":{"theme":"dark"}}"#;
     const LIGHT_BAD: &str = r#"{"format":"kinamoci-settings","version":1,"appearance":{"theme":"light","accent":"red"}}"#;
 
-    /// 文学パックは、設定がオンのときだけ、変換に使い、状態の一覧に出す。
+    /// 辞書パックは、設定がオンのときだけ変換に使う。読み直した設定は、再起動なしで効く。
     #[test]
-    fn the_literature_pack_follows_the_setting() {
-        const ON: &str =
-            r#"{"format":"kinamoci-settings","version":1,"packs":{"literature":true}}"#;
-        let dir = temp_dir("literature");
-        let info = |id: &str| DictionaryInfo {
-            id: id.into(),
-            name: id.into(),
+    fn packs_follow_the_settings_without_a_restart() {
+        let dir = temp_dir("packs");
+        let path = dir.join("settings.json");
+        let write = |packs: &str| {
+            let text = format!(r#"{{"format":"kinamoci-settings","version":1{packs}}}"#);
+            std::fs::write(&path, text).unwrap();
         };
-        // ファイルがない・`packs` がない古いファイルは、オフ
-        const OLD: &str =
-            r#"{"format":"kinamoci-settings","version":1,"conversion":{"live":true}}"#;
-        for (file, expected) in [(None, false), (Some(OLD), false), (Some(ON), true)] {
-            let path = dir.join("settings.json");
-            if let Some(text) = file {
-                std::fs::write(&path, text).unwrap();
-            }
-            let state = ServerState::new("test", Some(path));
-            let converter = kinamoci_core::testutil::mini_with_english(
-                crate::engine::LITERATURE_ID,
-                &[("きょう", "此日")],
-            );
-            state.set_engine(
-                converter,
-                vec![info("mozc"), info(crate::engine::LITERATURE_ID)],
-            );
+        for id in settings::Packs::IDS {
+            // `packs` がない古いファイルは、既定のとおり
+            write("");
+            let state = ServerState::new("test", Some(path.clone()));
+            let converter = kinamoci_core::testutil::mini_with_english(id, &[("きょう", "此日")]);
+            let info = |id: &str| DictionaryInfo::from_meta(id, id, "");
+            state.set_engine(converter, vec![info("mozc"), info(id)]);
             let engine = state.engine().unwrap();
-            let found = engine
-                .nbest("きょう", 50)
-                .iter()
-                .any(|c| c.text() == "此日");
-            assert_eq!(found, expected);
-            let shown = state.status().dictionaries;
-            assert_eq!(shown.len(), if expected { 2 } else { 1 });
+            let used = || {
+                state.apply_packs(&engine);
+                let candidates = engine.nbest("きょう", 50);
+                let found = candidates.iter().any(|c| c.text() == "此日");
+                let shown = state.status().dictionaries;
+                assert!(shown[0].enabled, "基本の辞書は、いつもオン");
+                assert_eq!(shown[1].enabled, found, "{id}");
+                found
+            };
+            let default = settings::Packs::default().get(id).unwrap();
+            assert_eq!(used(), default, "{id}");
+            for on in [!default, default] {
+                write(&format!(r#","packs":{{"{id}":{on}}}"#));
+                state.reload();
+                assert_eq!(used(), on, "{id}");
+            }
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 変換器がオンオフできるパックと既定は、設定と同じ。
+    #[test]
+    fn the_converter_and_the_settings_agree_on_the_packs() {
+        let packs = settings::Packs::default();
+        let expected = settings::Packs::IDS.map(|id| (id, packs.get(id).unwrap()));
+        assert_eq!(kinamoci_core::converter::SWITCHABLE_PACKS, expected);
     }
 
     #[test]
