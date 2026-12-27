@@ -196,3 +196,24 @@ kinamoci-dictool build-pack data/packs/literature.tsv --source aozora --name lit
 ```
 
 作品の一覧(CSV)は、公式サイトに最新のものしかない。一覧が更新されると `aozora.sh` は sha256 の違いで止まる。新しい一覧を使うときは `AOZORA_UPDATE=1` を付け、表の変わり方を見て、測り直す。
+
+### オタク(手で書いた語。2026-12-27)
+
+- 持ち主が手で書いた、アニメ・ゲーム・ネットの言葉だけのパック。ライセンスは CC0。ほかのサイトや辞書から写した語は入れない
+- 語は [data/packs/otaku.tsv](../data/packs/otaku.tsv)。**読みと表記だけの表**で、足し方は [data/packs/otaku/README.md](../data/packs/otaku/README.md)。品詞の ID とコストは、`build-pack --words` が決める
+- **既定はオフ。** 設定 `packs.otaku` をオンにした人だけが使う。オフの間は、変換にも予測にも使わない。打ち間違いを直す処理は、オンでもこのパックを使わない
+- オンの間は、**予測にも出る**([prediction.md](prediction.md#オタクパックの語))
+- 底上げは -5000(印のない語だけに効く)。0 では、普通の語と読みが同じあだ名が、候補の 13 番目より後ろになった。-5000 では、試した 7 つの読みのどれも 1 位は変わらず、多くが候補の 1 ページ目に入った
+
+**順位の印**(`予測1`・`変換2` など)は、このパックだけで使える。
+
+- 順位を決めた語は、パックの META の `ranked` に入れる。変換の順位を決めた語は、辞書のほうには入れない。変換の結果ができたあとに、決めた順位へ差し込む(`crates/kinamoci-core/src/ranked.rs`)。そのため、2 位以下に決めた語は、ライブ変換に出ない
+- 学習・ほかの辞書・zenz の補正より優先する。ユーザー辞書の語だけは、もっと上
+- 決めた語を含む文節は、学習で覚えない(パックをオフにしたあとに残らないように)
+- `変換1` の語は、語の切れ目が合う所だけで使う(「ふくろこうじ」の中の「くろこ」は変えない)
+
+```sh
+kinamoci-dictool build-pack data/packs/otaku.tsv --words --source otaku --name otaku \
+  --sources-dir data/packs --extra-cost -5000 \
+  --base build/base-mozc.kmdic --base build/sudachi.kmdic -o build/otaku.kmdic
+```

@@ -37,6 +37,8 @@ pub enum Origin {
     Unknown,
     /// 利用者がユーザー辞書に登録した語
     User,
+    /// 変換の 1 位に決めた語([`crate::ranked`])。ラティスには入れず、結果に差し込む
+    Ranked,
     /// 辞書にない英単語を、打ったキーそのもの(半角の英字)にした語([`crate::romaji_word`])
     Typed,
 }

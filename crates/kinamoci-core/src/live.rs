@@ -8,6 +8,7 @@
 //! 固定は「変換し直さない」だけで、確定ではない。固定した直後の文節は、左の文脈として
 //! 変換に付けるが、見せる表記は固定したものを使う。
 
+use crate::lattice::Origin;
 use crate::learning::{self, Learning, SharedLearning};
 use crate::{Converter, alnum, bunsetsu, session};
 
@@ -54,6 +55,7 @@ pub fn clauses_with(
     }
     let segments = converter.best(reading).segments;
     let segments = bunsetsu::split_adjective_noun(converter, segments);
+    let segments = converter.place_first(segments);
     let mut shown: Vec<LiveClause> = Vec::new();
     for range in bunsetsu::group(converter.connection(), &segments) {
         let words = &segments[range];
@@ -70,11 +72,15 @@ pub fn clauses_with(
         } else {
             best
         };
-        if let Some(learning) = learning {
+        // 順位を決めた語は、学習より上(2 位より下に決めた語は、覚えていても見せない)
+        let placed = words.iter().any(|w| w.origin == Origin::Ranked);
+        if let Some(learning) = learning.filter(|_| !placed) {
             let prev = shown
                 .last()
                 .map(|c| (c.surface.as_str(), c.reading.as_str()));
-            if let Some(learned) = learning.preferred(prev, &reading) {
+            if let Some(learned) = learning.preferred(prev, &reading)
+                && !converter.holds_ranked(&reading, learned)
+            {
                 surface = learned.to_string();
             }
         }

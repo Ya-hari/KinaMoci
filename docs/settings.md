@@ -119,7 +119,7 @@
 ### 辞書パック
 
 ```json
-{ "packs": { "sudachi": true, "zipcode": true, "literature": false } }
+{ "packs": { "sudachi": true, "zipcode": true, "literature": false, "otaku": false } }
 ```
 
 | キー | 型・値 | 既定値 |
@@ -127,6 +127,7 @@
 | `packs.sudachi` | 真偽。Sudachi の名詞(`sudachi.kmdic`)を使う | `true` |
 | `packs.zipcode` | 真偽。地名パック(`zipcode.kmdic`。郵便番号データ)を使う | `true` |
 | `packs.literature` | 真偽。文学パック(`literature.kmdic`。青空文庫のルビから作った、小説の古い表記。[packs.md](packs.md))を使う。小説を書く人向け | `false` |
+| `packs.otaku` | 真偽。オタクパック(`otaku.kmdic`。手で書いた、アニメ・ゲーム・ネットの言葉。[packs.md](packs.md))を使う。候補のほか、予測にも出る | `false` |
 
 - オフにしたパックは、変換器が引かない(パックのファイルがないときと同じ変換になる)。言語モデルと学習は、そのまま使う
 - 基本の辞書(Mozc)は、いつも使う。英単語の辞書は、`conversion.english_detect` で決める。どちらも、ここには書けない

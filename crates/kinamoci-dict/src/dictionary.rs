@@ -343,6 +343,14 @@ impl Dictionary {
         })
     }
 
+    /// `reading` で始まる、それより長い読みのうち、いちばん短いもの。戻り値は、(残りの読み, グループ番号)。
+    /// 調べる量に上限があるので、ずっと先にしかないときは見つからない。
+    pub fn shortest_completion(&self, reading: &str) -> Option<(String, u32)> {
+        let codes = kana::encode(reading).ok()?;
+        let (rest, group) = self.trie().shortest_completion(&codes)?;
+        Some((kana::decode(&rest)?, group))
+    }
+
     /// 読みにぴったり一致する語を返す。読みに使えない文字があれば空。
     pub fn lookup(&self, reading: &str) -> Vec<EntryRef<'_>> {
         // `let Ok(x) = ... else { ... }` で、Err のときは空の Vec を返して終わる

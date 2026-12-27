@@ -26,6 +26,15 @@ KinaMoci のリポジトリと実行ファイルに含まれる、第三者の�
 - 作品を選ぶのに、青空文庫の「作家別作品一覧」(CSV、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja))を使いました。一覧の中身は含みません
 - 青空文庫の関与や許可を示すものではありません
 
+## オタクパック(KinaMoci の自作)
+
+第三者の著作物ではありませんが、コードとライセンスが違うので、ここに書きます。
+
+- 対象: [data/packs/otaku.tsv](data/packs/otaku.tsv) と、配布するパッケージの `data\otaku.kmdic`
+- 中身: KinaMoci の持ち主(やーはり)が手で書いた、アニメ・ゲーム・ネットの言葉の読みと表記
+- ライセンス: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja)(だれでも自由に使えます)
+- 作品名やキャラクター名などは、それぞれの権利者のものです。権利者の関与や許可を示すものではありません
+
 ## zenz の補正のモデル(`zenz.gguf`)
 
 **このファイルは、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**

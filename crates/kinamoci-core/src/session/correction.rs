@@ -5,7 +5,7 @@
 //!
 //! 補正は、文節ごとに当てはめる。次の文節は、元のまま残す:
 //! - 補正と同じ表記の文節
-//! - ユーザー辞書の語が入っている文節
+//! - ユーザー辞書の語が入っている文節と、変換の順位を決めた語([`crate::ranked`])が入っている文節
 //! - 覚えた表記(学習)を出している文節。元の変換を選び直した人に、同じ補正を出し続けないため
 //!
 //! 変えた文節では、補正が 1 番目、元の変換が 2 番目の候補になる。
@@ -113,10 +113,12 @@ pub(super) fn put_first(clause: &mut Clause, corrected: &str, original: &str) {
     clause.candidates.insert(0, corrected.to_string());
     clause.selected = 0;
     // 補正をやり直して、元の変換に戻ったときは、補正ではない
-    clause.correction = (corrected != original).then(|| {
+    let changed = corrected != original;
+    if changed {
         clause.candidates.insert(1, original.to_string());
-        corrected.to_string()
-    });
+    }
+    clause.correction = changed.then(|| corrected.to_string());
+    clause.uncorrected = changed.then(|| original.to_string());
 }
 
 /// 見直した結果(読み全体の 1 位)に、見せている補正を当てはめる。補正した文節には、迷いを付けない
@@ -410,6 +412,7 @@ impl Session {
                 .as_ref()
                 .is_some_and(|l| l.preferred(prev, reading) == Some(surface))
                 || converter.contains_user_word(reading, surface)
+                || converter.holds_ranked(reading, surface)
         })
     }
 }
@@ -419,10 +422,9 @@ type Part<'a> = (&'a str, &'a str);
 
 /// 補正する前の表記。
 fn uncorrected(clause: &Clause) -> &str {
-    if clause.correction.as_deref() == Some(clause.surface()) {
-        &clause.candidates[1]
-    } else {
-        clause.surface()
+    match &clause.uncorrected {
+        Some(original) if clause.correction.as_deref() == Some(clause.surface()) => original,
+        _ => clause.surface(),
     }
 }
 
@@ -484,6 +486,7 @@ fn corrected_clause(
     let original: String = merged.iter().map(uncorrected).collect();
     let mut clause = clause_with_first(converter, reading, corrected.clone(), whole);
     put_first(&mut clause, &corrected, &original);
+    converter.apply_ranks(&clause.reading, &mut clause.candidates);
     clause
 }
 

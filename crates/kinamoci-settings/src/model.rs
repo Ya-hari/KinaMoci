@@ -66,7 +66,7 @@ pub struct PackRow {
 }
 
 /// 「辞書パック」のページに出す辞書(ID・名前・説明)。
-const PACKS: [(&str, &str, &str); 5] = [
+const PACKS: [(&str, &str, &str); 6] = [
     ("mozc", "Mozc", "基本の辞書"),
     ("sudachi", "Sudachi", "Mozc にない名詞を足す"),
     ("zipcode", "地名", "郵便番号データの町の名前などを足す"),
@@ -75,6 +75,11 @@ const PACKS: [(&str, &str, &str); 5] = [
         "literature",
         "文学",
         "小説の古い表記や当て字(「跫音」「卓子」など)を候補に足す",
+    ),
+    (
+        "otaku",
+        "オタク",
+        "アニメ・ゲーム・ネットの言葉を、候補と予測に足す",
     ),
 ];
 
