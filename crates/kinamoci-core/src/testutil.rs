@@ -24,6 +24,14 @@ pub fn mini_with_packs(packs: &[Pack]) -> Converter {
     build(&[], packs)
 }
 
+/// [`mini_with`] と [`mini_with_packs`] の両方。
+pub fn mini_with_words_and_packs(
+    extra: &[(&str, u16, u16, i16, &str)],
+    packs: &[Pack],
+) -> Converter {
+    build(extra, packs)
+}
+
 /// 辞書パックの名前と、語(読み, 表記)。
 pub type Pack<'a> = (&'a str, &'a [(&'a str, &'a str)]);
 
