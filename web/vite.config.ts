@@ -5,11 +5,12 @@ import { defineConfig } from 'vite'
 import { fontsourceCss, staticFiles } from './build/assets.ts'
 import { documents } from './build/documents.ts'
 import { fonts } from './build/fonts.ts'
+import { sitemap } from './build/sitemap.ts'
 
 const page = (path: string) => resolve(import.meta.dirname, path)
 
 export default defineConfig({
-  plugins: [documents(), fonts(), fontsourceCss(), staticFiles(), react(), cloudflare()],
+  plugins: [documents(), fonts(), fontsourceCss(), staticFiles(), sitemap(), react(), cloudflare()],
   build: {
     // フォントを CSS に埋め込まない(要る字の分だけ読み込ませる)
     assetsInlineLimit: 0,
