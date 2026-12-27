@@ -8,6 +8,13 @@
 /assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+# 日本語を含むので、文字コードを伝える
+/robots.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
+/llms.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
 # 結果のページだけ、Turnstile(ロボットでないかの確認。ページを開いたときに読み込む)を許す
 /typing/result
   ! Content-Security-Policy

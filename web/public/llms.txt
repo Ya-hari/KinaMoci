@@ -1,0 +1,49 @@
+# KinaMoci
+
+> KinaMoci(きなもち、KinaMoci-IME)は、Windows 向けの日本語入力システム(IME)です。Linux(fcitx5)にも実験的に対応しています。Rust で一から書いた、無料のオープンソース(MIT または Apache-2.0)で、変換エンジンも自作です。打った内容は、パソコンの外に送りません。
+
+KinaMoci is a free, open-source Japanese input method (IME) for Windows, with experimental support for Linux (fcitx5), written from scratch in Rust. It is not a fork of Mozc. Conversion runs entirely on your PC, and what you type is never sent anywhere.
+
+主な機能:
+
+- ライブ変換と予測変換: 打った端から変換して見せ、入力中に予測の候補を出す
+- 打ち間違いの吸収: 隣のキー、抜け、余計な 1 文字、入れ替えを、前後の言葉から直して変換する
+- 日本語と英語の見分け: ローマ字のまま打った英単語を、英字のまま残す
+- 送る前の誤変換の知らせ: 間違って変換されていそうな文節を波線で知らせ、「もしかして」の候補を出す
+- zenz の補正: 変換のあと、パソコンの中で動く小さな言語モデルが、直しの候補を出す
+- 学習とユーザー辞書: 選んだ候補を覚える。記録はパソコンの中にだけ残す
+- 音声入力(実験的。はじめはオフ): 話した言葉を、パソコンの中で文字にする
+
+必要なもの:
+
+- Windows: 64 ビット(x64)の Windows 10・11。日本語の言語リストに Microsoft IME があること
+- Linux(実験的): x86_64 の PC と fcitx5。作り済みのアドオンには glibc 2.38 以上
+
+プライバシー:
+
+- IME 本体は、打った文字や利用状況を、パソコンの外に送りません
+- 設定画面のプログラムは、更新を確かめるために、GitHub のリリース一覧を読みます(設定で止められます)
+- 公式サイトのタイピングのページ「急ぎ打ち」だけは、本人が同意して「送る」を押したときに、お手本の文を打ったキーの記録を受け取ります
+
+## ダウンロード
+
+- [最新のリリース](https://github.com/Ya-hari/KinaMoci-ime/releases/latest): Windows のインストーラー(setup.exe)と zip、Linux 版(tar.zst)。ファイルには、まだコード署名がありません
+
+## ドキュメント
+
+- [README](https://github.com/Ya-hari/KinaMoci-ime/blob/main/README.md): 概要、できること、ソースからのビルド(英語の説明もある)
+- [入れ方](https://github.com/Ya-hari/KinaMoci-ime/blob/main/docs/install.md): Windows 版の入れ方、更新、解除
+- [復旧の手順](https://github.com/Ya-hari/KinaMoci-ime/blob/main/docs/recovery.md): 日本語が打てなくなったときの戻し方
+- [Linux 版の説明](https://github.com/Ya-hari/KinaMoci-ime/blob/main/packaging/linux/README.md): fcitx5 での入れ方と、必要なもの
+- [プライバシーポリシー](https://github.com/Ya-hari/KinaMoci-ime/blob/main/PRIVACY.md): サイトの /privacy と同じもの
+
+## リポジトリ
+
+- [Ya-hari/KinaMoci-ime](https://github.com/Ya-hari/KinaMoci-ime): ソースコード
+- [Issue](https://github.com/Ya-hari/KinaMoci-ime/issues): 不具合の報告と提案
+
+## 公式サイト
+
+- [トップ](https://kinamoci.app/): 紹介、ダウンロード、更新情報、よくある質問
+- [使い方](https://kinamoci.app/guide): 入れ方、復旧の手順、Linux 版の説明
+- [急ぎ打ち](https://kinamoci.app/typing): お手本の文を急いで打って、打ち間違いやすいキーを見るページ

@@ -1,4 +1,10 @@
+# AI のクローラーも含めて、だれでも読んでよい。サイトの説明は /llms.txt にある
 User-agent: *
 Allow: /
+# 急ぎ打ちの記録の受け取りと取り消し。人が見るページではない
+Disallow: /api/
 # 検索の巡回が、ダウンロードの回数に入らないように
 Disallow: /download/
+# 急ぎ打ちの結果と取り消しのページは、HTML の noindex で検索から外す。ここで止めると、noindex を読んでもらえない
+
+Sitemap: https://kinamoci.app/sitemap.xml
