@@ -1,118 +1,21 @@
 //! 日本語と英語の自動の見分けを、`Session` に 1 文字ずつ打って測る(`--english-check`)。
 //!
-//! 読みをローマ字(ヘボン式。`--english-kunrei` なら訓令式)にして打ち(半角の英数字は、そのまま打つ)、Enter で確定した文字列を、正解と比べる。
-//! 出すのは数だけで、読みや表記は出さない(自分のテストセットでも、中身が残らないように)。
+//! 読みをローマ字(ヘボン式。`--kunrei` なら訓令式)にして打ち(半角の英数字は、そのまま打つ)、Enter で確定した文字列を、正解と比べる。
+//! 出すのは数だけで、読みや表記は出さない(`--failures` を付けたときだけ、外れた文を出す)。
 //!
 //! - 正解に英字がある問題(英語まじり): 正解どおりに確定した数
 //! - 正解に英字がない問題(日本語だけ): 正解どおりに確定した数と、**偽の英語**(確定した文字列に英字が出た)の数
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use kinamoci_core::Converter;
 use kinamoci_core::romaji::RomajiTable;
 use kinamoci_core::session::{Key, KeyEvent, LiveOptions, Session};
 
-use crate::keystroke::romanize;
+use crate::misses::{Tally, has_letter, letter_runs};
 use crate::testset::Case;
-
-/// ヘボン式で打つかな(英語まじりの文は、`shi` `chi` `tsu` `fu` `ji` と打つ人が多い。`pushした` を `pushshita`)。
-const HEPBURN: [(&str, &str); 14] = [
-    ("しゃ", "sha"),
-    ("しゅ", "shu"),
-    ("しょ", "sho"),
-    ("ちゃ", "cha"),
-    ("ちゅ", "chu"),
-    ("ちょ", "cho"),
-    ("じゃ", "ja"),
-    ("じゅ", "ju"),
-    ("じょ", "jo"),
-    ("し", "shi"),
-    ("ち", "chi"),
-    ("つ", "tsu"),
-    ("ふ", "fu"),
-    ("じ", "ji"),
-];
-
-/// ひらがなを、ヘボン式でキーの並びにする(ほかのかなは [`romanize`] と同じ)。
-fn romanize_hepburn(kana: &str) -> Option<String> {
-    let chars: Vec<char> = kana.chars().collect();
-    let mut out = String::new();
-    let mut i = 0;
-    let mut double = false;
-    while i < chars.len() {
-        if chars[i] == 'っ' && i + 1 < chars.len() {
-            double = true;
-            i += 1;
-            continue;
-        }
-        let two: String = chars[i..(i + 2).min(chars.len())].iter().collect();
-        let one = chars[i].to_string();
-        let (keys, used) = if let Some((_, k)) = HEPBURN.iter().find(|(h, _)| *h == two) {
-            ((*k).to_string(), 2)
-        } else if let Some((_, k)) = HEPBURN.iter().find(|(h, _)| *h == one) {
-            ((*k).to_string(), 1)
-        } else if two.chars().count() == 2 && romanize(&two).is_some_and(|r| r.len() == 3) {
-            // きゃ などの拗音
-            (romanize(&two)?, 2)
-        } else {
-            (romanize(&one)?, 1)
-        };
-        if double {
-            out.extend(keys.chars().next());
-            double = false;
-        }
-        out.push_str(&keys);
-        i += used;
-    }
-    if double {
-        out.push_str("xtu");
-    }
-    Some(out)
-}
-
-/// 読みをキーの並びにする。ひらがな・長音(ヘボン式で打つ)と、半角の英小文字・数字(そのまま打つ)。
-/// `kunrei` なら、かなを訓令式(`tya` `sya` `si`)で打つ。
-fn typed_keys(reading: &str, kunrei: bool) -> Option<String> {
-    let kana_keys = if kunrei { romanize } else { romanize_hepburn };
-    let mut out = String::new();
-    let mut kana = String::new();
-    for c in reading.chars() {
-        if c.is_ascii_lowercase() || c.is_ascii_digit() {
-            if !kana.is_empty() {
-                out.push_str(&kana_keys(&kana)?);
-                kana.clear();
-            }
-            out.push(c);
-        } else {
-            kana.push(c);
-        }
-    }
-    if !kana.is_empty() {
-        out.push_str(&kana_keys(&kana)?);
-    }
-    Some(out)
-}
-
-/// 英字のまとまり(続いた ASCII の英字)。
-fn letter_runs(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut run = String::new();
-    for c in text.chars() {
-        if c.is_ascii_alphabetic() {
-            run.push(c.to_ascii_lowercase());
-        } else if !run.is_empty() {
-            out.push(std::mem::take(&mut run));
-        }
-    }
-    if !run.is_empty() {
-        out.push(run);
-    }
-    out
-}
-
-fn has_letter(text: &str) -> bool {
-    text.chars().any(|c| c.is_ascii_alphabetic())
-}
+use crate::typed_keys::{Style, typed_keys};
 
 #[derive(Default)]
 struct Count {
@@ -150,13 +53,22 @@ fn commit(
         .unwrap_or_default()
 }
 
-pub fn report(converter: &Converter, cases: &[Case], kunrei: bool, failures: bool) -> String {
+pub fn report(
+    converter: &Converter,
+    cases: &[Case],
+    style: Style,
+    failures: bool,
+    miss_kinds: bool,
+) -> String {
     let table = Arc::new(RomajiTable::builtin());
     let (mut english, mut japanese) = (Count::default(), Count::default());
     let mut skipped = 0;
     let mut times: Vec<f64> = Vec::new();
+    // タグごとの(問題の数、正解どおりの数)
+    let mut tags: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    let mut misses = Tally::default();
     for case in cases {
-        let Some(keys) = typed_keys(&case.reading, kunrei) else {
+        let Some(keys) = typed_keys(&case.reading, style) else {
             skipped += 1;
             continue;
         };
@@ -168,6 +80,12 @@ pub fn report(converter: &Converter, cases: &[Case], kunrei: bool, failures: boo
             &mut japanese
         };
         count.total += 1;
+        misses.add(&text, &case.expected, None);
+        for tag in &case.tags {
+            let tag = tags.entry(tag).or_default();
+            tag.0 += 1;
+            tag.1 += usize::from(case.expected.contains(&text));
+        }
         if case.expected.contains(&text) {
             count.matched += 1;
         } else if failures {
@@ -203,7 +121,7 @@ pub fn report(converter: &Converter, cases: &[Case], kunrei: bool, failures: boo
             .copied()
             .unwrap_or(0.0)
     };
-    format!(
+    let mut out = format!(
         "1 打鍵の時間(ms): {} 打鍵  p50 {:.2}  p99 {:.2}  最大 {:.2}(目安は 30 ms 以内)\n\
          打って確定した文字列(ライブ変換・打ち間違いの吸収はオン。ローマ字にできなかった {skipped} 問は除く)\n\
          日本語だけの問題   {:>5} 問  正解どおり {:>5.1}%  偽の英語 {} 問\n\
@@ -218,28 +136,15 @@ pub fn report(converter: &Converter, cases: &[Case], kunrei: bool, failures: boo
         english.total,
         pct(english.matched, english.total),
         english.broken_words,
-    )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn kana_is_typed_in_hepburn_and_letters_as_they_are() {
-        assert_eq!(typed_keys("pushした", false).as_deref(), Some("pushshita"));
-        assert_eq!(
-            typed_keys("きっちゃてん", false).as_deref(),
-            Some("kicchatenn")
-        );
-        assert_eq!(
-            typed_keys("きょうはgithub", false).as_deref(),
-            Some("kyouhagithub")
-        );
-        assert_eq!(typed_keys("ふつう", false).as_deref(), Some("futsuu"));
-        assert_eq!(
-            typed_keys("ごちゃごちゃ", true).as_deref(),
-            Some("gotyagotya")
-        );
+    );
+    for (tag, (total, matched)) in tags {
+        out.push_str(&format!(
+            "  {tag}: {total} 問  正解どおり {:.1}%\n",
+            pct(matched, total)
+        ));
     }
+    if miss_kinds {
+        out.push_str(&misses.render());
+    }
+    out
 }

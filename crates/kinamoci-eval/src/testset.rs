@@ -53,7 +53,7 @@ pub struct Case {
     /// 正解の表記(1つ以上)
     pub expected: Vec<String>,
     pub tags: Vec<String>,
-    /// 直前に確定していた文字列。いまの評価では使わない(将来の並べ替えの評価用)
+    /// 直前に確定していた文字列。まだ変換には渡さない(`--zenz` が、ある問題の数だけを出す)
     pub left_context: String,
     /// 候補に出てほしくない文字列。上位 N 件の候補に、これを含むものがあれば数える
     pub unwanted: Vec<String>,
@@ -237,6 +237,34 @@ mod tests {
         assert!(!files.is_empty());
         for file in files {
             assert!(!load(&file).unwrap().is_empty());
+        }
+    }
+
+    /// 英語まじりと、日本語だけのセット(data/eval/english)の決まり。
+    #[test]
+    fn english_test_sets_can_be_typed() {
+        use crate::misses::has_letter;
+        use crate::typed_keys::{Style, typed_keys};
+
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/eval/english");
+        for (name, english) in [("mixed.tsv", true), ("japanese.tsv", false)] {
+            let cases = load(&dir.join(name)).unwrap();
+            assert!(cases.len() >= 300, "{name}");
+            let mut seen = std::collections::HashSet::new();
+            for case in &cases {
+                assert!(
+                    typed_keys(&case.reading, Style::default()).is_some(),
+                    "打てない: {}",
+                    case.reading
+                );
+                assert!(seen.insert(&case.reading), "2 回ある: {}", case.reading);
+                assert_eq!(has_letter(&case.reading), english, "{}", case.reading);
+                assert!(
+                    case.expected.iter().all(|e| has_letter(e) == english),
+                    "{}",
+                    case.reading
+                );
+            }
         }
     }
 }

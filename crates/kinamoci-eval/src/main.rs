@@ -9,6 +9,8 @@
 //! kinamoci-eval work/eval-private --lm work/lm/wiki.kmlm --lm-search --timing   # 入力ごとの変換時間(1 スレッド。文字は出さない)
 //! kinamoci-eval --oov work/corpus/wiki/aligned/oov-*.tsv  # コーパス全体の、辞書にない語を種類と字種で数える
 //! kinamoci-eval work/eval-private --lm work/lm/L4.kmlm --lm-weight 0.5 --learn   # 学習の効果と害(数字だけを出す)
+//! kinamoci-eval data/eval/english --dict ... --lm lm.kmlm --lm-weight 0.5 --english-check --single-n --miss-kinds   # 英語まじりと偽の英語
+//! kinamoci-eval work/eval-private --dict ... --lm lm.kmlm --lm-weight 0.5 --zenz kinamoci-zenz --zenz-model zenz.gguf --miss-kinds   # Zenz の補正の前後
 //! kinamoci-eval --export-typo-log typo-log.tsv --typo-out work/eval-private/typos/from-log.tsv   # 打ち間違いの記録から、テストセットの材料を書き出す
 //! ```
 //!
@@ -18,17 +20,21 @@ mod coverage;
 mod english_check;
 mod keystroke;
 mod learn;
+mod live_matrix;
 mod memory;
 mod metrics;
+mod misses;
 mod predicting;
 mod review_check;
 mod testset;
 mod timing;
+mod typed_keys;
 mod typing;
 mod typo_absorb;
 mod typo_log;
 mod typo_noise;
 mod typos;
+mod zenz_check;
 
 use std::collections::{BTreeMap, HashMap};
 use std::error::Error;
@@ -151,9 +157,40 @@ struct Cli {
     #[arg(long)]
     english_check: bool,
 
-    /// `--english-check` で、ヘボン式(`cha`)でなく、訓令式(`tya`)で打つ
-    #[arg(long, requires = "english_check")]
-    english_kunrei: bool,
+    /// `--english-check` と `--zenz` で、ヘボン式(`cha`)でなく、訓令式(`tya`)で打つ
+    #[arg(long, alias = "english-kunrei")]
+    kunrei: bool,
+
+    /// `--english-check` と `--zenz` で、「ん」を `nn` でなく、なるべく `n` 1 つで打つ(`kakuninplease`)
+    #[arg(long)]
+    single_n: bool,
+
+    /// 1 位が外れた文を、種類(漢字の選び違い、英単語が崩れた、など)ごとに数える。数だけを出す。
+    /// いつもの評価・`--english-check`・`--zenz` で使える
+    #[arg(long)]
+    miss_kinds: bool,
+
+    /// Zenz の補正の、前と後の 1 位を測る。`kinamoci-zenz` の実行ファイルを渡す(`--zenz-model` も要る)。
+    /// 製品と同じ部品で、打って、Space で変換し、補正を当てはめる。数だけを出す
+    #[arg(long, value_name = "EXE", requires = "zenz_model")]
+    zenz: Option<PathBuf>,
+
+    /// `--zenz` で使うモデル(.gguf。隣に .meta.json が要る)
+    #[arg(long, value_name = "GGUF", requires = "zenz")]
+    zenz_model: Option<PathBuf>,
+
+    /// `--zenz` で、答えを待つ時間の上限(ミリ秒)。既定は製品と同じ
+    #[arg(long, default_value_t = kinamoci_server::zenz::LIMIT.as_millis() as u64)]
+    zenz_limit_ms: u64,
+
+    /// `--zenz` で、ライブ変換と Zenz の補正の、オン・オフの 4 通りで、1 文字ずつ打って確定した文字列を比べる。
+    /// 値は、ライブ変換の途中で手が止まる所(`every`: 1 打鍵ごと、`each`: 1 か所だけ。全部の所を順に試す)
+    #[arg(long, value_enum, value_name = "PAUSE", requires = "zenz")]
+    live_matrix: Option<live_matrix::Pause>,
+
+    /// `--zenz` で、何問おきに測るか(問題の多いテストセットで、早く終わらせるとき)
+    #[arg(long, default_value_t = 1)]
+    zenz_every: usize,
 
     /// 送る前の誤変換の知らせ(0.6)の印を測る。1 位が正解の文に印が付いた割合(誤報)などを、しきい値ごとに出す。
     /// 数だけを出す
@@ -268,6 +305,14 @@ struct Cli {
 }
 
 impl Cli {
+    /// `--english-check` と `--zenz` の、ローマ字の打ち方。
+    fn typing_style(&self) -> typed_keys::Style {
+        typed_keys::Style {
+            kunrei: self.kunrei,
+            single_n: self.single_n,
+        }
+    }
+
     /// 引数から、使うペナルティを決める。
     fn penalties(&self) -> Penalties {
         let mut p = if self.no_penalties {
@@ -518,8 +563,37 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         print!(
             "{}",
-            english_check::report(&converter, &cases, cli.english_kunrei, cli.failures)
+            english_check::report(
+                &converter,
+                &cases,
+                cli.typing_style(),
+                cli.failures,
+                cli.miss_kinds
+            )
         );
+        return Ok(());
+    }
+    if let (Some(exe), Some(zenz_model)) = (&cli.zenz, &cli.zenz_model) {
+        if let Some(model) = model {
+            let weight = cli.lm_weight.last().copied().unwrap_or(1.0);
+            if !converter.attach_language_model(model, weight) {
+                return Err("言語モデルを使えません".into());
+            }
+        }
+        let options = zenz_check::Options {
+            exe: exe.clone(),
+            model: zenz_model.clone(),
+            limit: std::time::Duration::from_millis(cli.zenz_limit_ms),
+            every: cli.zenz_every,
+            style: cli.typing_style(),
+            failures: cli.failures,
+            miss_kinds: cli.miss_kinds,
+        };
+        let report = match cli.live_matrix {
+            Some(pause) => live_matrix::run(&converter, &cases, &options, pause)?,
+            None => zenz_check::run(&converter, &cases, &options)?,
+        };
+        print!("{report}");
         return Ok(());
     }
     if cli.keystroke {
@@ -652,6 +726,13 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     if cli.failures {
         print_failures(&results);
+    }
+    if cli.miss_kinds {
+        let mut tally = misses::Tally::default();
+        for r in &results {
+            tally.add(&r.top1, &r.expected, Some(r.rank.is_some()));
+        }
+        print!("\n{}", tally.render());
     }
 
     if cli.coverage {

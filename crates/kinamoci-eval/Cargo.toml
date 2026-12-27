@@ -11,6 +11,8 @@ publish.workspace = true
 clap = { version = "4.5", features = ["derive"] }
 kinamoci-core.workspace = true
 kinamoci-dict.workspace = true
+# Zenz の補正を、製品と同じ部品で動かす(`--zenz`)
+kinamoci-server = { path = "../kinamoci-server" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
