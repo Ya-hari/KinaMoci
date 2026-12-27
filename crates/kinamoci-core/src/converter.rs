@@ -146,6 +146,16 @@ struct PackSwitch {
     enabled: AtomicBool,
 }
 
+/// 自作の技術用語の一覧の、出典の ID(`sources.toml`)。
+const TERMS_SOURCE: &str = "kinamoci-terms";
+
+/// 辞書の META の `sources` の並びで、出典 `id` が何番目か(エントリの出典の番号)。なければ `None`。
+fn source_number(meta_json: &str, id: &str) -> Option<u8> {
+    let meta = meta_json.replace(' ', "");
+    let at = meta.find(&format!(r#""id":"{id}""#))?;
+    u8::try_from(meta[..at].matches(r#""id":""#).count()).ok()
+}
+
 /// 変換器。辞書と連接表を持つ。
 pub struct Converter {
     dictionaries: Vec<Dictionary>,
@@ -321,6 +331,26 @@ impl Converter {
                         )
                         .is_empty()
             })
+    }
+
+    /// 読みの末尾が、自作の技術用語の一覧(`data/english/terms.txt`)の語で終わるか(`git` の `ぎｔ`)。
+    /// よく打つ語なので、短くても、日本語と重なっただけの語とはみなさない。
+    pub(crate) fn technical_term_ends(&self, reading: &str) -> bool {
+        let Some((dict, source)) = self
+            .english
+            .filter(|_| self.english_enabled.load(Ordering::Relaxed))
+            .and_then(|i| {
+                let dict = &self.dictionaries[i];
+                Some((dict, source_number(dict.meta_json(), TERMS_SOURCE)?))
+            })
+        else {
+            return false;
+        };
+        let chars: Vec<char> = reading.chars().collect();
+        (2..=chars.len().min(24)).any(|k| {
+            let suffix: String = chars[chars.len() - k..].iter().collect();
+            dict.lookup(&suffix).iter().any(|e| e.source == source)
+        })
     }
 
     /// 読み `reading` で始まる英単語が、英単語の辞書にあるか(英単語の頭として読めるか)。
@@ -961,5 +991,13 @@ mod tests {
             let out = session.send_key(&KeyEvent::new(Key::Space), Some(&converter));
             assert!(out.preedit.is_some());
         }
+    }
+
+    #[test]
+    fn the_source_number_is_the_position_in_the_meta() {
+        let meta = r#"{"name":"english","sources":[{"id":"ejdict","name":"EJDict"},{"id": "kinamoci-terms"}]}"#;
+        assert_eq!(source_number(meta, "ejdict"), Some(0));
+        assert_eq!(source_number(meta, "kinamoci-terms"), Some(1));
+        assert_eq!(source_number(meta, "other"), None);
     }
 }

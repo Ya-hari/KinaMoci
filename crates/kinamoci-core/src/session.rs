@@ -305,6 +305,12 @@ const BREAK_AFTER: usize = 6;
 /// 切れ目の良し悪しを比べる読みに含める、切れ目より前の打鍵の数(英単語の長さの目安)。
 const BREAK_CONTEXT: usize = 10;
 
+/// 短い英単語で切るときに、切らない読みより、これだけ点が良くなければ、切らない。
+/// 短い英単語は、日本語のローマ字にも、たまたま入っている(`gotta` の `got`、`goshitsumon` の `gosh`)。
+/// 自作の技術用語の一覧の語(`git`)は、短くても、この差を求めない。
+/// 値は評価で決めた(`docs/accuracy-baseline.md` の英語まじりと、Tatoeba の日本語だけの文)。
+const SHORT_WORD_MARGIN: f64 = 3000.0;
+
 /// `chars` をローマ字にする。`breaks`(`chars` の先頭を `offset` とした添え字)の前で、保留中のローマ字を確定させる。
 fn compose(table: &Arc<RomajiTable>, chars: &[char], breaks: &[usize], offset: usize) -> Composer {
     let mut composer = Composer::new(Arc::clone(table));
@@ -643,7 +649,7 @@ impl InputBuffer {
                 Some(&ends) => ends,
                 None => {
                     let ends = converter.english_word_ends(&word.0, &word.1, youon);
-                    self.english_ends.insert(word, ends);
+                    self.english_ends.insert(word.clone(), ends);
                     ends
                 }
             };
@@ -697,7 +703,15 @@ impl InputBuffer {
                     scored = true;
                     let plain_score = score(self, self.breaks.clone(), &plain);
                     let split_score = score(self, with.clone(), &split);
-                    let better = split_score < plain_score;
+                    // 濁音などの重なり(`tag|ga` の `gg`)は、日本語の「っ」にはまずならないので、疑わない
+                    let sokuon_like = self.raw[p] != self.raw[p - 1]
+                        || matches!(self.raw[p], 'k' | 's' | 't' | 'p' | 'c' | 'h');
+                    // 日本語と見分けのつきにくい短い語か(拗音のときと同じ決まりで見る)
+                    let doubtful = sokuon_like
+                        && !converter.english_word_ends(&word.0, &word.1, true)
+                        && !converter.technical_term_ends(&word.0);
+                    let margin = if doubtful { SHORT_WORD_MARGIN } else { 0.0 };
+                    let better = split_score + margin < plain_score;
                     self.break_scores.insert(key, better);
                     better
                 }
@@ -2892,6 +2906,31 @@ mod tests {
         assert!(!engine.english_word_ends("ごｔ", "got", true));
         // 拗音にならないつながり(`got|de`)も、これまでどおり
         assert!(engine.english_word_ends("ごｔ", "got", false));
+    }
+
+    #[test]
+    fn a_short_english_word_must_be_clearly_better_to_cut_japanese() {
+        use crate::testutil::mini_with_words_and_packs;
+        // 切った読み(`got` + た、`tag` + が)のほうが、少しだけ(3000 より小さい差で)良い
+        let engine = mini_with_words_and_packs(
+            &[
+                ("ごった", 1, 1, 10500, "ごった"),
+                ("た", 1, 1, 4000, "た"),
+                ("たっが", 1, 1, 10500, "たっが"),
+                ("が", 1, 1, 4000, "が"),
+            ],
+            &[("english", &[("ごｔ", "got"), ("たｇ", "tag")])],
+        );
+        let typed = |text: &str| {
+            let mut s = live_session(SpaceClause::Last);
+            type_str(&mut s, text, Some(&engine));
+            key(&mut s, Key::Enter, Some(&engine))
+                .committed
+                .unwrap_or_default()
+        };
+        assert_eq!(typed("gotta"), "ごった");
+        // 「っが」は日本語にまずないので、これまでどおり切る
+        assert_eq!(typed("tagga"), "tagが");
     }
 
     #[test]
