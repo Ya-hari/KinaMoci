@@ -1,0 +1,64 @@
+name: 語の追加の依頼
+description: オタク辞書のパック(準備中)に入れてほしい語を送る
+labels: ["語の追加"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        アニメ・ゲーム・ネットなどの言葉を集めた「オタク辞書のパック」を準備しています。使いたい人だけがオンにする、別の辞書です。
+        **送った語が、すべて入るわけではありません。** 持ち主が見て、選びます。
+        ふつうの言葉が変換で出ないときは、「変換がおかしい報告」を使ってください。
+        Issue は、だれでも読めます。個人の情報や、知り合いの名前・あだ名は、書かないでください。
+  - type: input
+    id: reading
+    attributes:
+      label: 読み
+      description: ひらがなで書いてください。
+      placeholder: "きなもち"
+    validations:
+      required: true
+  - type: input
+    id: surface
+    attributes:
+      label: 表記
+      description: 変換で出てほしい形を、そのまま書いてください。
+      placeholder: "KinaMoci"
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 種類
+      options:
+        - あだ名
+        - キャラや作品の名前
+        - 決まり文句
+        - ネットの言葉
+        - そのほか
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: どの作品や場面の言葉か
+      description: 作品の名前や、使われる場面を書いてください。
+    validations:
+      required: true
+  - type: textarea
+    id: note
+    attributes:
+      label: 補足(任意)
+      description: 意味、使い方、ほかの読みや表記など。自分の言葉で書いてください。
+    validations:
+      required: false
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: 同意と確認
+      options:
+        - label: 送った語を、[CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja)(だれでも自由に使える形)で提供することに同意します
+          required: true
+        - label: ほかのサイトや辞書から写したものではありません
+          required: true
+        - label: 人をおとしめる語ではありません
+          required: true
