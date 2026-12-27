@@ -56,7 +56,7 @@ foreach ($path in $binaries + (Join-Path $OnnxRuntimeDir 'onnxruntime.dll')) {
 # 版の情報(製品名・版・説明・著作権)が入っていること。コード署名の申し込みで要る
 & (Join-Path $PSScriptRoot 'check-version-info.ps1') -Version $Version -Files $binaries
 
-$data = 'base-mozc.kmdic', 'sudachi.kmdic', 'zipcode.kmdic', 'english.kmdic', 'literature.kmdic', 'otaku.kmdic', 'mozc.kmcon', 'lm.kmlm', 'zenz.gguf', 'zenz.gguf.meta.json'
+$data = 'base-mozc.kmdic', 'sudachi.kmdic', 'zipcode.kmdic', 'english.kmdic', 'literature.kmdic', 'otaku.kmdic', 'mozc.kmcon', 'lm.kmlm', 'typed-lang.tsv', 'zenz.gguf', 'zenz.gguf.meta.json'
 foreach ($d in $data) { Add-File (Join-Path $DataDir $d) "data\$d" }
 
 # bin\ と data\ の SHA-256 の一覧。install.ps1 が、入れ直しのとき、260MB の辞書を読み直さずに「同じ内容か」を決めるのに使う
@@ -102,7 +102,7 @@ try {
 }
 $header = @(
     '# 辞書と言語モデルのライセンス', '',
-    '`data\` の辞書・連接表・言語モデル(lm.kmlm)・zenz の補正のモデル(zenz.gguf)の出典です。同梱が必要な文書は、`licenses\data\` にあります。', ''
+    '`data\` の辞書・連接表・言語モデル(lm.kmlm)・英語の見分けの表(typed-lang.tsv)・zenz の補正のモデル(zenz.gguf)の出典です。同梱が必要な文書は、`licenses\data\` にあります。', ''
 )
 [IO.File]::WriteAllLines((Join-Path $pkg 'licenses\DATA-LICENSES.md'), [string[]]($header + $markdown))
 

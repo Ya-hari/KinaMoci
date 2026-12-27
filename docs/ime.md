@@ -472,6 +472,7 @@ Windows の仮想キーコードには、依存しない形で送る(DLL が、`
   <ハッシュ>\kinamoci-server.exe      ← DLL の隣(DLL が、ここから起動する)
   <ハッシュ>\kinamoci-voice.exe・onnxruntime.dll(音声入力)、kinamoci-zenz.exe(zenz の補正)  ← サーバーが、自分の隣から使う
   data\base-mozc.kmdic  sudachi.kmdic  mozc.kmcon   ← 辞書は、ハッシュごとに複製しない(約 120MB)
+  data\typed-lang.tsv   ← 英語の見分けの表(0.3 MB。なくても動く。english-context.md)
   data\lm.kmlm   ← 言語モデル(約 132 MiB。なくても動く。corpus.md の「配るモデル」)
   data\zenz.gguf  zenz.gguf.meta.json   ← zenz の補正のモデル(約 20 MiB)
 ```
