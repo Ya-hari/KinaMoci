@@ -495,7 +495,7 @@ impl ServerState {
     pub fn set_engine(&self, converter: Converter, dictionaries: Vec<DictionaryInfo>) {
         // 登録した語は、変換のたびにラティスへ入る(中身は共有していて、登録のたびに変わる)
         converter.set_user_dictionary(Arc::clone(&self.user_dictionary));
-        converter.set_literature_enabled(self.conversion_settings().literature);
+        self.apply_packs(&converter);
         let mut slot = self.engine.write().unwrap_or_else(|e| e.into_inner());
         *slot = EngineSlot {
             state: EngineState::Running,
@@ -650,6 +650,15 @@ impl ServerState {
         kinamoci_ipc::ime::WindowLook::from_appearance(&inner.loaded.settings.appearance)
     }
 
+    /// 辞書パックのオンオフを、設定に合わせる(打鍵のたびに呼ぶので、読み直した設定が、次のキーから効く)。
+    pub fn apply_packs(&self, converter: &Converter) {
+        let packs = {
+            let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            inner.loaded.settings.packs
+        };
+        converter.set_literature_enabled(packs.literature);
+    }
+
     /// `format`・`version` つきの、いま使っている設定(`GetEffectiveSettings` の `settings`)。
     pub fn effective_settings(&self) -> Value {
         self.settings().to_value()
@@ -670,8 +679,7 @@ impl ServerState {
                 .dictionaries
                 .iter()
                 .filter(|d| {
-                    d.id != crate::engine::LITERATURE_ID
-                        || inner.loaded.settings.conversion.literature
+                    d.id != crate::engine::LITERATURE_ID || inner.loaded.settings.packs.literature
                 })
                 .cloned()
                 .collect(),
@@ -721,13 +729,16 @@ mod tests {
     #[test]
     fn the_literature_pack_follows_the_setting() {
         const ON: &str =
-            r#"{"format":"kinamoci-settings","version":1,"conversion":{"literature":true}}"#;
+            r#"{"format":"kinamoci-settings","version":1,"packs":{"literature":true}}"#;
         let dir = temp_dir("literature");
         let info = |id: &str| DictionaryInfo {
             id: id.into(),
             name: id.into(),
         };
-        for (file, expected) in [(None, false), (Some(ON), true)] {
+        // ファイルがない・`packs` がない古いファイルは、オフ
+        const OLD: &str =
+            r#"{"format":"kinamoci-settings","version":1,"conversion":{"live":true}}"#;
+        for (file, expected) in [(None, false), (Some(OLD), false), (Some(ON), true)] {
             let path = dir.join("settings.json");
             if let Some(text) = file {
                 std::fs::write(&path, text).unwrap();

@@ -90,7 +90,7 @@
 
 ```json
 {
-  "conversion": { "live": true, "live_space": "last", "space_width": "follow", "punctuation": "、。", "prediction": true, "typo_absorption": true, "english_detect": true, "literature": false, "review_notice": true, "review_delay_ms": 800 }
+  "conversion": { "live": true, "live_space": "last", "space_width": "follow", "punctuation": "、。", "prediction": true, "typo_absorption": true, "english_detect": true, "review_notice": true, "review_delay_ms": 800 }
 }
 ```
 
@@ -103,7 +103,6 @@
 | `conversion.prediction` | 真偽。予測変換(入力中に、変換候補と予測を出し、Tab で選ぶ) | `true` |
 | `conversion.typo_absorption` | 真偽。打ち間違いを直して変換する(隣のキー・抜け・余計な 1 文字・入れ替えを直した読みも試す。[ime.md](ime.md)) | `true` |
 | `conversion.english_detect` | 真偽。日本語と英語の自動の見分け(ローマ字のまま打った英単語を、英語のまま残す。英単語の辞書 `english.kmdic` を使う。[ime.md](ime.md)) | `true` |
-| `conversion.literature` | 真偽。文学パック(`literature.kmdic`。青空文庫のルビから作った、小説の古い表記。[packs.md](packs.md))を使う。オフなら、パックがないときと同じ変換になる。設定画面では「変換」のページの「追加の辞書」 | `false` |
 | `conversion.review_notice` | 真偽。送る前の誤変換の知らせ(手が止まったら、間違っていそうな文節の下線を変える。[misconversion-notice-plan.md](misconversion-notice-plan.md)) | `true` |
 | `conversion.review_delay_ms` | 整数 200〜5000。手が止まってから、知らせるまでの時間(ミリ秒) | `800` |
 | `conversion.review_margin` | 整数 0〜5000。知らせる境目(1 位と、近い候補の点の差がこれより小さい文節に印を付ける。小さいほど、印が少ない)。**設定画面には出さない裏の値**で、保存しても書き換えない | `800` |
@@ -116,6 +115,19 @@
 
 - 次のキーから効く
 - 設定画面の「変換」のページで変えられる(`space_width` と `punctuation` は「入力」のページ)。保存の処理(`apply_to`)は、ここに書いたキーだけを書き換える
+
+### 辞書パック
+
+```json
+{ "packs": { "literature": false } }
+```
+
+| キー | 型・値 | 既定値 |
+|---|---|---|
+| `packs.literature` | 真偽。文学パック(`literature.kmdic`。青空文庫のルビから作った、小説の古い表記。[packs.md](packs.md))を使う。オフなら、パックがないときと同じ変換になる | `false` |
+
+- 項目の名前は、パックの ID(META の `name`)。設定画面の「辞書」のページで変えられる。次のキーから効く
+- 書いていないパックは、既定値で動く(`packs` がない古い設定ファイルも、そのまま読める)。知らないパックの値は、保存しても残す
 
 ### 更新
 

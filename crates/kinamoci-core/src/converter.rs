@@ -151,7 +151,7 @@ pub struct Converter {
     english_enabled: AtomicBool,
     /// 文学パックの番号(辞書パックの名前が `literature`)
     literature: Option<usize>,
-    /// 文学パックを使うか(設定 `conversion.literature`。サーバーが切り替える)。既定は使わない
+    /// 文学パックを使うか(設定 `packs.literature`。サーバーが切り替える)。既定は使わない
     literature_enabled: AtomicBool,
     /// 並べ替えに使う言語モデルと重み。あとから 1 度だけ付ける(`crate::rerank`)
     pub(crate) language_model: OnceLock<(NgramModel, f64)>,

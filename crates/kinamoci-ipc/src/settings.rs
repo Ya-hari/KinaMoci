@@ -169,8 +169,6 @@ pub struct Conversion {
     pub typo_absorption: bool,
     /// 日本語と英語の自動の見分け(ローマ字のまま打った英単語を、英語のまま残す)。既定はオン
     pub english_detect: bool,
-    /// 文学パック(青空文庫のルビから作った、小説の古い表記の辞書)を使う。既定はオフ
-    pub literature: bool,
     /// 送る前の誤変換の知らせ(手が止まったら、間違っていそうな文節の下線を変える)。既定はオン
     pub review_notice: bool,
     /// 手が止まってから、知らせるまでの時間(ミリ秒)。200〜5000。既定は 800
@@ -194,7 +192,6 @@ impl Default for Conversion {
             prediction: true,
             typo_absorption: true,
             english_detect: true,
-            literature: false,
             review_notice: true,
             review_delay_ms: 800,
             review_margin: 800,
@@ -246,6 +243,13 @@ impl Default for Keys {
             ctrl_space: KeyAssign::None,
         }
     }
+}
+
+/// 辞書パックごとの、使うかどうか。項目の名前は、パックの ID(META の `name`)と同じ。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Packs {
+    /// 文学パック(青空文庫のルビから作った、小説の古い表記の辞書)。既定はオフ
+    pub literature: bool,
 }
 
 /// 学習(選んだ候補を覚えて、次から上に出す)。
@@ -423,6 +427,8 @@ pub struct Settings {
     pub learning: Learning,
     pub typo_record: TypoRecord,
     pub voice: Voice,
+    /// 辞書パック
+    pub packs: Packs,
     /// 利用者の、アプリごとの最初の入力モード。組み込みの一覧より先に見る
     pub app_modes: Vec<AppModeRule>,
     /// どの一覧にも合わないアプリの、最初の入力モード
@@ -776,9 +782,9 @@ impl Settings {
             &mut warnings,
         );
         flag(
-            "conversion.literature",
-            &["conversion", "literature"],
-            &mut settings.conversion.literature,
+            "packs.literature",
+            &["packs", "literature"],
+            &mut settings.packs.literature,
             &mut warnings,
         );
         flag(
@@ -991,7 +997,6 @@ impl Settings {
             "english_detect".into(),
             json!(self.conversion.english_detect),
         );
-        conversion.insert("literature".into(), json!(self.conversion.literature));
         // 裏の値(`review_margin`)は設定画面が扱わず、`zenz`・`zenz_live` はその欄が別に書くので、ここでは書かない(ファイルに書いた値が残る)
         conversion.insert("review_notice".into(), json!(self.conversion.review_notice));
         conversion.insert(
@@ -1003,6 +1008,7 @@ impl Settings {
             serde_json::to_value(self.conversion.live_space).expect("文字列"),
         );
         child_object(root, "typo_record").insert("enabled".into(), json!(self.typo_record.enabled));
+        child_object(root, "packs").insert("literature".into(), json!(self.packs.literature));
     }
 }
 
@@ -1435,18 +1441,6 @@ mod tests {
         assert!(bad.settings.conversion.english_detect);
         assert_eq!(bad.warnings[0].key, "conversion.english_detect");
 
-        // 文学パックは、書かなければオフ
-        assert!(!Settings::default().conversion.literature);
-        let on = load_json(
-            r#"{"format":"kinamoci-settings","version":1,"conversion":{"literature":true}}"#,
-        );
-        assert!(on.settings.conversion.literature);
-        let bad = load_json(
-            r#"{"format":"kinamoci-settings","version":1,"conversion":{"literature":"yes"}}"#,
-        );
-        assert!(!bad.settings.conversion.literature);
-        assert_eq!(bad.warnings[0].key, "conversion.literature");
-
         let loaded = load_json(
             r#"{"format":"kinamoci-settings","version":1,"conversion":{"live":true,"live_space":"first"}}"#,
         );
@@ -1624,12 +1618,43 @@ mod tests {
                 "prediction": true,
                 "typo_absorption": false,
                 "english_detect": true,
-                "literature": false,
                 "review_notice": true,
                 "review_delay_ms": 800,
                 "later": 1
             })
         );
+    }
+
+    #[test]
+    fn packs_are_read_checked_and_kept_on_save() {
+        // 1.0.0 までの設定ファイル(`packs` がない)は、そのまま読めて、文学パックはオフ
+        let old = load_json(
+            r#"{"format":"kinamoci-settings","version":1,"conversion":{"live":false,"english_detect":true}}"#,
+        );
+        assert!(old.warnings.is_empty());
+        assert!(!old.settings.packs.literature && !old.settings.conversion.live);
+        assert!(!Settings::default().packs.literature);
+        // 全部の項目が書いてある古いファイルでも、同じ
+        let mut full = Settings::default().to_value();
+        full.as_object_mut().unwrap().remove("packs");
+        let full = Settings::from_value(&full);
+        assert!(full.warnings.is_empty());
+        assert_eq!(full.settings, Settings::default());
+        let bad =
+            load_json(r#"{"format":"kinamoci-settings","version":1,"packs":{"literature":"yes"}}"#);
+        assert!(!bad.settings.packs.literature);
+        assert_eq!(bad.warnings[0].key, "packs.literature");
+        // 選んだ値は、保存しても変わらない。知らないパックの値も残す
+        for chosen in [false, true] {
+            let mut raw = json!({"format": FORMAT, "version": 1,
+                "packs": {"literature": chosen, "later": false}});
+            let before = raw["packs"].clone();
+            let loaded = Settings::from_value(&raw);
+            assert!(loaded.warnings.is_empty());
+            assert_eq!(loaded.settings.packs.literature, chosen);
+            loaded.settings.apply_to(&mut raw);
+            assert_eq!(raw["packs"], before);
+        }
     }
 
     #[test]

@@ -761,18 +761,6 @@ impl SettingsView {
                     }),
                 ),
             ),
-            group("追加の辞書"),
-            row(
-                "文学",
-                "青空文庫のルビから作った、小説の古い表記や当て字(「跫音」「卓子」など)を候補に足す",
-                controls::switch(
-                    "literature",
-                    c.literature,
-                    Self::tap(cx, |view, cx| {
-                        view.change_conversion(cx, |v| v.literature = !v.literature)
-                    }),
-                ),
-            ),
             group("送る前の誤変換の知らせ"),
             row(
                 "送る前の誤変換の知らせ",
@@ -823,9 +811,24 @@ impl SettingsView {
         rows
     }
 
-    fn dictionaries(&self) -> Vec<AnyElement> {
+    fn dictionaries(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let s = &self.status;
-        let mut rows = vec![group("読み込み中の辞書パック")];
+        let mut rows = vec![
+            group("追加の辞書"),
+            row(
+                "文学",
+                "青空文庫のルビから作った、小説の古い表記や当て字(「跫音」「卓子」など)を候補に足す",
+                controls::switch(
+                    "literature",
+                    self.settings.packs.literature,
+                    Self::tap(cx, |view, cx| {
+                        view.settings.packs.literature = !view.settings.packs.literature;
+                        view.commit(cx);
+                    }),
+                ),
+            ),
+            group("使っている辞書"),
+        ];
         if s.dictionaries.is_empty() {
             rows.push(row(
                 if s.engine_kind == 0 {
@@ -1242,7 +1245,7 @@ impl Render for SettingsView {
             Page::Input => self.input(cx),
             Page::Conversion => self.conversion(cx),
             Page::Voice => vec![self.voice.clone().into_any_element()],
-            Page::Dictionaries => self.dictionaries(),
+            Page::Dictionaries => self.dictionaries(cx),
             Page::UserWords => vec![self.user_words.clone().into_any_element()],
             Page::Learning => self.learning(cx),
             Page::Update => vec![self.update.clone().into_any_element()],

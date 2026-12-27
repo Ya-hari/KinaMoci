@@ -569,7 +569,7 @@ impl ImeConnection {
                         s.set_typo_absorption(conversion.typo_absorption);
                         if let Some(engine) = engine.as_deref() {
                             engine.set_english_enabled(conversion.english_detect);
-                            engine.set_literature_enabled(conversion.literature);
+                            state.apply_packs(engine);
                         }
                         // 打ち間違いの記録: 設定がオンのときだけ。パスワード欄などでは、Session が溜めない
                         s.set_typo_record(state.typo_record_enabled());

@@ -27,7 +27,7 @@ pub const DICTIONARY_FILES: &[(&str, &str, &str)] = &[
     ("sudachi.kmdic", "sudachi", "Sudachi(名詞)"),
     ("zipcode.kmdic", "zipcode", "地名(郵便番号)"),
     ("english.kmdic", "english", "英単語(EJDict-hand)"),
-    // 設定 `conversion.literature` がオンのときだけ使う(既定はオフ)
+    // 設定 `packs.literature` がオンのときだけ使う(既定はオフ)
     ("literature.kmdic", LITERATURE_ID, "文学(青空文庫のルビ)"),
 ];
 
