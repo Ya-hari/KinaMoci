@@ -169,6 +169,8 @@ pub struct Conversion {
     pub typo_absorption: bool,
     /// 日本語と英語の自動の見分け(ローマ字のまま打った英単語を、英語のまま残す)。既定はオン
     pub english_detect: bool,
+    /// 文学パック(青空文庫のルビから作った、小説の古い表記の辞書)を使う。既定はオフ
+    pub literature: bool,
     /// 送る前の誤変換の知らせ(手が止まったら、間違っていそうな文節の下線を変える)。既定はオン
     pub review_notice: bool,
     /// 手が止まってから、知らせるまでの時間(ミリ秒)。200〜5000。既定は 800
@@ -192,6 +194,7 @@ impl Default for Conversion {
             prediction: true,
             typo_absorption: true,
             english_detect: true,
+            literature: false,
             review_notice: true,
             review_delay_ms: 800,
             review_margin: 800,
@@ -773,6 +776,12 @@ impl Settings {
             &mut warnings,
         );
         flag(
+            "conversion.literature",
+            &["conversion", "literature"],
+            &mut settings.conversion.literature,
+            &mut warnings,
+        );
+        flag(
             "conversion.review_notice",
             &["conversion", "review_notice"],
             &mut settings.conversion.review_notice,
@@ -982,6 +991,7 @@ impl Settings {
             "english_detect".into(),
             json!(self.conversion.english_detect),
         );
+        conversion.insert("literature".into(), json!(self.conversion.literature));
         // 裏の値(`review_margin`)は設定画面が扱わず、`zenz`・`zenz_live` はその欄が別に書くので、ここでは書かない(ファイルに書いた値が残る)
         conversion.insert("review_notice".into(), json!(self.conversion.review_notice));
         conversion.insert(
@@ -1425,6 +1435,18 @@ mod tests {
         assert!(bad.settings.conversion.english_detect);
         assert_eq!(bad.warnings[0].key, "conversion.english_detect");
 
+        // 文学パックは、書かなければオフ
+        assert!(!Settings::default().conversion.literature);
+        let on = load_json(
+            r#"{"format":"kinamoci-settings","version":1,"conversion":{"literature":true}}"#,
+        );
+        assert!(on.settings.conversion.literature);
+        let bad = load_json(
+            r#"{"format":"kinamoci-settings","version":1,"conversion":{"literature":"yes"}}"#,
+        );
+        assert!(!bad.settings.conversion.literature);
+        assert_eq!(bad.warnings[0].key, "conversion.literature");
+
         let loaded = load_json(
             r#"{"format":"kinamoci-settings","version":1,"conversion":{"live":true,"live_space":"first"}}"#,
         );
@@ -1602,6 +1624,7 @@ mod tests {
                 "prediction": true,
                 "typo_absorption": false,
                 "english_detect": true,
+                "literature": false,
                 "review_notice": true,
                 "review_delay_ms": 800,
                 "later": 1

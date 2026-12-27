@@ -17,6 +17,15 @@ KinaMoci のリポジトリと実行ファイルに含まれる、第三者の�
 - ライセンス: Creative Commons 表示-継承 4.0 国際(CC BY-SA 4.0)。<https://creativecommons.org/licenses/by-sa/4.0/deed.ja>
 - 無保証です。条件は、上のライセンスのとおりです
 
+## 青空文庫(文学パック)
+
+- 対象: [data/packs/literature.tsv](data/packs/literature.tsv) と、配布するパッケージの `data\literature.kmdic`
+- 中身: 青空文庫の、著作権の切れた作品のルビから取り出した、読みと表記の組。作品の文章は含みません。KinaMoci が選び、差別的な語などを除いています
+- 出典: 青空文庫(<https://www.aozora.gr.jp/>)。入力・校正は、青空文庫のボランティアの皆さん。本文は <https://github.com/aozorahack/aozorabunko_text>(0984f7dc18a2270bdfd2ff99bf14fd1b3ebb4f65)から取得しました
+- 条件: [青空文庫収録ファイルの取り扱い規準](https://www.aozora.gr.jp/guide/kijyunn.html)(著作権の切れた作品は、自由に複製・再配布・翻案できる)
+- 作品を選ぶのに、青空文庫の「作家別作品一覧」(CSV、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja))を使いました。一覧の中身は含みません
+- 青空文庫の関与や許可を示すものではありません
+
 ## zenz の補正のモデル(`zenz.gguf`)
 
 **このファイルは、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**

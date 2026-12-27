@@ -33,6 +33,8 @@ pub struct ConversionView {
     pub typo_absorption: bool,
     /// 日本語と英語を自動で見分ける
     pub english_detect: bool,
+    /// 文学パックを使う
+    pub literature: bool,
     /// 送る前の誤変換の知らせ
     pub review_notice: bool,
     /// 手が止まってから知らせるまでの時間(ミリ秒)
@@ -46,6 +48,7 @@ pub fn conversion_view_of(settings: &Settings) -> ConversionView {
         prediction: c.prediction,
         typo_absorption: c.typo_absorption,
         english_detect: c.english_detect,
+        literature: c.literature,
         review_notice: c.review_notice,
         review_delay_ms: i32::from(c.review_delay_ms),
         live_space: match c.live_space {
@@ -77,6 +80,7 @@ pub fn apply_conversion(settings: &mut Settings, view: ConversionView) {
     settings.conversion.prediction = view.prediction;
     settings.conversion.typo_absorption = view.typo_absorption;
     settings.conversion.english_detect = view.english_detect;
+    settings.conversion.literature = view.literature;
     settings.conversion.review_notice = view.review_notice;
     settings.conversion.review_delay_ms =
         view.review_delay_ms
@@ -182,6 +186,7 @@ mod tests {
                 prediction: true,
                 typo_absorption: true,
                 english_detect: true,
+                literature: false,
                 review_notice: true,
                 review_delay_ms: 800,
             }
@@ -192,6 +197,7 @@ mod tests {
             prediction: true,
             typo_absorption: false,
             english_detect: false,
+            literature: true,
             review_notice: false,
             review_delay_ms: 1500,
         };

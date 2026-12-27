@@ -149,6 +149,10 @@ pub struct Converter {
     english: Option<usize>,
     /// 英単語の辞書を使うか(設定 `conversion.english_detect`。サーバーが切り替える)
     english_enabled: AtomicBool,
+    /// 文学パックの番号(辞書パックの名前が `literature`)
+    literature: Option<usize>,
+    /// 文学パックを使うか(設定 `conversion.literature`。サーバーが切り替える)。既定は使わない
+    literature_enabled: AtomicBool,
     /// 並べ替えに使う言語モデルと重み。あとから 1 度だけ付ける(`crate::rerank`)
     pub(crate) language_model: OnceLock<(NgramModel, f64)>,
     /// 1 文字の予測に使う語(`crate::predict`)。予測の索引と一緒に作る
@@ -188,6 +192,12 @@ impl Converter {
         {
             return Err(ConvertError::PosSystemMismatch { index });
         }
+        let named = |name: &str| {
+            let key = format!(r#""name":"{name}""#);
+            dictionaries
+                .iter()
+                .position(|d| d.meta_json().replace(' ', "").contains(&key))
+        };
         Ok(Converter {
             pos_kinds: PosKinds::from_connection(&connection),
             number_id: (0..connection.pos_name_count())
@@ -199,12 +209,10 @@ impl Converter {
                 }),
             user_pos: UserPosIds::from_connection(&connection, unknown.left_id),
             user_dictionary: OnceLock::new(),
-            english: dictionaries.iter().position(|d| {
-                d.meta_json()
-                    .replace(' ', "")
-                    .contains(r#""name":"english""#)
-            }),
+            english: named("english"),
             english_enabled: AtomicBool::new(true),
+            literature: named("literature"),
+            literature_enabled: AtomicBool::new(false),
             dictionaries,
             connection,
             unknown,
@@ -234,6 +242,16 @@ impl Converter {
     /// 英単語の辞書を使うか決める(既定は使う)。オフにすると、変換は、辞書がないときと同じになる。
     pub fn set_english_enabled(&self, enabled: bool) {
         self.english_enabled.store(enabled, Ordering::Relaxed);
+    }
+
+    /// 文学パック(辞書パックの名前が `literature`)が、辞書の何番目か。なければ `None`。
+    pub fn literature_dictionary(&self) -> Option<usize> {
+        self.literature
+    }
+
+    /// 文学パックを使うか決める(既定は使わない)。オフなら、変換は、パックがないときと同じになる。
+    pub fn set_literature_enabled(&self, enabled: bool) {
+        self.literature_enabled.store(enabled, Ordering::Relaxed);
     }
 
     /// 読みの末尾が、英単語の辞書の語で終わるか(見出しの読みか、打ったキー `keys` の末尾で引く)。
@@ -302,10 +320,10 @@ impl Converter {
         true
     }
 
-    /// ラティスを作るとき、使わない辞書の番号。
-    fn skipped_dictionary(&self) -> Option<usize> {
-        self.english
-            .filter(|_| !self.english_enabled.load(Ordering::Relaxed))
+    /// `index` 番目の辞書を、設定で使わないことにしているか。
+    pub(crate) fn is_disabled(&self, index: usize) -> bool {
+        (self.english == Some(index) && !self.english_enabled.load(Ordering::Relaxed))
+            || (self.literature == Some(index) && !self.literature_enabled.load(Ordering::Relaxed))
     }
 
     /// 辞書にない読みに使う品詞とコスト。
@@ -349,13 +367,10 @@ impl Converter {
 
     /// 変換に使う、読みのラティスを作る。英数字・記号のまとまりは 1 語にする。節点のペナルティもここで足す。
     pub fn lattice(&self, reading: &str) -> Lattice {
-        let mut lattice = Lattice::build_filtered(
-            reading,
-            &self.dictionaries,
-            self.unknown,
-            &|_| true,
-            self.skipped_dictionary(),
-        );
+        let mut lattice =
+            Lattice::build_filtered(reading, &self.dictionaries, self.unknown, &|_| true, &|i| {
+                self.is_disabled(i)
+            });
         lattice.isolate_runs(self.number_id, self.unknown);
         // 辞書にない英単語を、かなと英字に分けない(日本語と英語の見分けの一部。オフなら、しない)
         let english = self.english_enabled.load(Ordering::Relaxed);
@@ -439,13 +454,10 @@ impl Converter {
 
     /// 表記が `keep` に合う辞書の語だけで、読みのラティスを作る([`Lattice::build_filtered`])。
     pub fn lattice_filtered(&self, reading: &str, keep: &dyn Fn(&str) -> bool) -> Lattice {
-        let mut lattice = Lattice::build_filtered(
-            reading,
-            &self.dictionaries,
-            self.unknown,
-            keep,
-            self.skipped_dictionary(),
-        );
+        let mut lattice =
+            Lattice::build_filtered(reading, &self.dictionaries, self.unknown, keep, &|i| {
+                self.is_disabled(i)
+            });
         self.add_penalties(&mut lattice);
         lattice
     }
@@ -811,5 +823,86 @@ mod tests {
         let mut candidates = vec!["今日".to_string()];
         assert!(!converter.promote_user("きょう", &mut candidates));
         assert_eq!(converter.convert("きょう").text(), "今日");
+    }
+
+    /// 文学パックがオフなら、パックを渡していない変換器と、節点から候補まで、まったく同じになる。
+    #[test]
+    fn the_literature_pack_changes_nothing_while_it_is_off() {
+        use crate::more_candidates::dictionary_words;
+        use crate::romaji::RomajiTable;
+        use crate::session::{Key, KeyEvent, Session};
+        use crate::testutil::mini_with_english;
+        use std::sync::Arc;
+
+        let words = [("きょう", "此日"), ("は", "葉端"), ("てんき", "天機")];
+        let without = mini();
+        let with = mini_with_english("literature", &words);
+        assert_eq!(with.literature_dictionary(), Some(1));
+        let everything = |c: &Converter| -> Vec<String> {
+            let mut out = Vec::new();
+            for reading in [
+                "きょう",
+                "きょうは",
+                "きょうはいいてんき",
+                "てんき",
+                "ほげ",
+                "",
+            ] {
+                out.push(format!("{:?}", c.lattice(reading)));
+                out.push(format!("{:?}", c.lattice_filtered(reading, &|_| true)));
+                out.push(format!("{:?}", c.nbest(reading, 50)));
+                out.push(format!("{:?}", c.ranked(reading, 50)));
+                out.push(format!("{:?}", dictionary_words(c, reading)));
+            }
+            // 打ったとおり・打ち間違い(直す処理も通る)を、1 打鍵ずつ
+            for keys in ["kyouhaiitenki", "kyouhaiitenkk", "kyuohaiitenki"] {
+                let mut session = Session::new(Arc::new(RomajiTable::builtin()));
+                for k in keys.chars() {
+                    out.push(format!(
+                        "{:?}",
+                        session.send_key(&KeyEvent::char(k), Some(c))
+                    ));
+                }
+                let space = KeyEvent::new(Key::Space);
+                out.push(format!("{:?}", session.send_key(&space, Some(c))));
+                out.push(format!("{:?}", session.candidates()));
+            }
+            out
+        };
+        let expected = everything(&without);
+        // 既定はオフ
+        assert_eq!(everything(&with), expected);
+        // オンにすると、パックの語が候補に出る
+        with.set_literature_enabled(true);
+        assert!(with.nbest("きょう", 50).iter().any(|c| c.text() == "此日"));
+        assert!(dictionary_words(&with, "きょう").contains(&"此日".to_string()));
+        // オフに戻すと、元どおり
+        with.set_literature_enabled(false);
+        assert_eq!(everything(&with), expected);
+    }
+
+    /// 配る辞書は 5 つ。打ち間違いを直す処理が、辞書の数で止まらない。
+    #[test]
+    fn all_five_shipped_dictionaries_work_with_typo_absorption() {
+        use crate::romaji::RomajiTable;
+        use crate::session::{Key, KeyEvent, Session};
+        use crate::testutil::mini_with_packs;
+
+        let converter = mini_with_packs(&[
+            ("sudachi", &[("ほげ", "保下")]),
+            ("zipcode", &[("ほげ", "保気")]),
+            ("english", &[("ぷｓｈ", "push")]),
+            ("literature", &[("ほげ", "帆影")]),
+        ]);
+        for enabled in [false, true] {
+            converter.set_literature_enabled(enabled);
+            let mut session = Session::new(std::sync::Arc::new(RomajiTable::builtin()));
+            session.set_typo_absorption(true);
+            for k in "kyouhaiitenkk".chars() {
+                session.send_key(&KeyEvent::char(k), Some(&converter));
+            }
+            let out = session.send_key(&KeyEvent::new(Key::Space), Some(&converter));
+            assert!(out.preedit.is_some());
+        }
     }
 }

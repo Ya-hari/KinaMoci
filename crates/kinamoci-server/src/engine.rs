@@ -18,12 +18,17 @@ use kinamoci_ipc::protocol::DictionaryInfo;
 /// 連接表のファイル名(必須)。
 pub const CONNECTION_FILE: &str = "mozc.kmcon";
 
+/// 文学パックの ID([`DICTIONARY_FILES`])。
+pub const LITERATURE_ID: &str = "literature";
+
 /// 辞書のファイル名と、`GetStatus` に出す ID・名前。最初のものが先に引かれる。1 つ以上、あればよい。
 pub const DICTIONARY_FILES: &[(&str, &str, &str)] = &[
     ("base-mozc.kmdic", "mozc", "Mozc"),
     ("sudachi.kmdic", "sudachi", "Sudachi(名詞)"),
     ("zipcode.kmdic", "zipcode", "地名(郵便番号)"),
     ("english.kmdic", "english", "英単語(EJDict-hand)"),
+    // 設定 `conversion.literature` がオンのときだけ使う(既定はオフ)
+    ("literature.kmdic", LITERATURE_ID, "文学(青空文庫のルビ)"),
 ];
 
 /// 言語モデルのファイル名(なくてもよい)。

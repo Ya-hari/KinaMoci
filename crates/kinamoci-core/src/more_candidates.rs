@@ -147,7 +147,7 @@ pub fn dictionary_words(converter: &Converter, reading: &str) -> Vec<String> {
     let skip = converter.english_dictionary();
     let mut found: Vec<(i16, String)> = Vec::new();
     for (i, dictionary) in converter.dictionaries().iter().enumerate() {
-        if Some(i) == skip {
+        if Some(i) == skip || converter.is_disabled(i) {
             continue;
         }
         for entry in dictionary.lookup(&head.reading) {

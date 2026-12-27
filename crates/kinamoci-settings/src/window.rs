@@ -761,6 +761,18 @@ impl SettingsView {
                     }),
                 ),
             ),
+            group("追加の辞書"),
+            row(
+                "文学",
+                "青空文庫のルビから作った、小説の古い表記や当て字(「跫音」「卓子」など)を候補に足す",
+                controls::switch(
+                    "literature",
+                    c.literature,
+                    Self::tap(cx, |view, cx| {
+                        view.change_conversion(cx, |v| v.literature = !v.literature)
+                    }),
+                ),
+            ),
             group("送る前の誤変換の知らせ"),
             row(
                 "送る前の誤変換の知らせ",

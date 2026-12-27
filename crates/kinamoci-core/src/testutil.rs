@@ -11,18 +11,23 @@ pub fn mini() -> Converter {
 
 /// [`mini`] の辞書に、語(読み, 左 ID, 右 ID, コスト, 表記)を足した変換器。
 pub fn mini_with(extra: &[(&str, u16, u16, i16, &str)]) -> Converter {
-    build(extra, None)
+    build(extra, &[])
 }
 
 /// [`mini`] に、英単語の辞書(読み, 表記)を足した変換器。`name` は辞書の名前(英単語の辞書は `english`)。
 pub fn mini_with_english(name: &str, words: &[(&str, &str)]) -> Converter {
-    build(&[], Some((name, words)))
+    build(&[], &[(name, words)])
 }
 
-fn build(
-    extra: &[(&str, u16, u16, i16, &str)],
-    english: Option<(&str, &[(&str, &str)])>,
-) -> Converter {
+/// [`mini`] に、辞書パック(名前, (読み, 表記) の一覧)を、渡した順に足した変換器。
+pub fn mini_with_packs(packs: &[Pack]) -> Converter {
+    build(&[], packs)
+}
+
+/// 辞書パックの名前と、語(読み, 表記)。
+pub type Pack<'a> = (&'a str, &'a [(&'a str, &'a str)]);
+
+fn build(extra: &[(&str, u16, u16, i16, &str)], packs: &[Pack]) -> Converter {
     let conn_text = include_str!("../../../data/testdict/mini-connection.tsv");
     let conn_bytes = ConnectionBuilder::from_text(conn_text)
         .unwrap()
@@ -50,7 +55,7 @@ fn build(
     }
     let dict = Dictionary::from_bytes(builder.build().unwrap()).unwrap();
     let mut dictionaries = vec![dict];
-    if let Some((name, words)) = english {
+    for &(name, words) in packs {
         let mut b = DictionaryBuilder::new(connection.pos_system_id());
         b.set_meta_json(format!(r#"{{"name":"{name}"}}"#));
         for &(reading, surface) in words {

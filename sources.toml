@@ -74,6 +74,24 @@ notices = ["NOTICE.txt"]
 #   同梱する文書(NOTICE.txt)は、取得するときに、readme からこの文を取り出して作る(scripts/fetch/zipcode.sh)
 # - 取り込むのは、住所の読みと表記(都道府県・市区町村・町域)。事業所の個別番号のデータ(jigyosyo)は使わない
 
+[sources.aozora]
+name = "青空文庫(著作権の切れた作品のルビ)"
+homepage = "https://www.aozora.gr.jp/"
+revision = "0984f7dc18a2270bdfd2ff99bf14fd1b3ebb4f65"  # 本文だけを集めた写し(aozorahack/aozorabunko_text)のコミット(2023-03-22)。作品の一覧(CSV)の sha256 は scripts/fetch/aozora.sha256
+license = "LicenseRef-Aozora-PublicDomain"
+attribution = """
+青空文庫(https://www.aozora.gr.jp/)。入力・校正は、青空文庫のボランティアの皆さん。
+著作権の切れた作品のルビから、読みと表記の組だけを取り出し、選んだもの。"""
+notices = ["NOTICE.txt"]
+# ライセンスの確認メモ(2026-12-27)
+# - 「青空文庫収録ファイルの取り扱い規準」(https://www.aozora.gr.jp/guide/kijyunn.html)に、著作権の切れた作品のファイルは
+#   「有償・無償であるかを問わず、自由に複製・再配布・共有することができます」「翻案など自由に活用することもできます」とある
+# - 標準のライセンス(SPDX)ではないので LicenseRef-Aozora-PublicDomain と書く
+# - 使うのは、作品と、関わった人の全員の著作権がない作品だけ。翻訳作品は使わない(scripts/packs/literature.py)
+# - 規準は、作品名・著者名・入力者名などの情報を消さないことを希望している。文章は配らないが、出どころを NOTICE.txt に書く
+# - 作品を選ぶのに使う一覧(CSV)は CC BY 4.0。中身は配らないが、使ったことを NOTICE.txt に書く
+# - 本文と一覧は、リポジトリに入れない。入れるのは、作った表(data/packs/literature.tsv)だけ
+
 [sources.ejdict]
 name = "EJDict-hand(英和辞書。見出しの英単語だけを使う)"
 homepage = "https://github.com/kujirahand/EJDict"
