@@ -18,8 +18,8 @@ export default defineConfig({
     },
     // 1 時間ごとに、GitHub のリリースを読み、期限の過ぎた急ぎ打ちの記録を消す
     triggers: [triggers.scheduled({ schedule: '17 * * * *' })],
-    // 見た人の記録を残さない(プライバシーポリシーの「公式サイト」)
-    observability: { enabled: false, logs: { enabled: false }, traces: { enabled: false } },
+    // Worker が動いたときのアクセスの記録を残す(IP アドレスも入る)。変えるときは、プライバシーポリシーの「公式サイト」と「急ぎ打ち」も直す
+    observability: { enabled: true, logs: { enabled: true, invocationLogs: true }, traces: { enabled: false } },
     logpush: false,
     env: {
       ASSETS: bindings.assets(),

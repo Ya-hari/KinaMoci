@@ -45,7 +45,7 @@ bun preview          # 公開するものと同じ形で見る(先に build す�
 
 日本語のフォントは、ビルドのときにサイトで使う字だけに絞り(`build/fonts.ts`)、よく使うものを `<head>` で先に読み込む。字はコードと文書から自動で集める。ビルドのあとに出たリリースの説明などで足りない字は、分割したフォントから補う。
 
-見た人の情報は集めない。フォントも自分で配り、ほかの会社のサーバーからは何も読み込まない(`public/_headers` の Content-Security-Policy で、ブラウザにも止めさせる)。Cloudflare がページにスクリプトを差し込まないように、`Cache-Control` に `no-transform` も付ける。
+Worker が動いたときのアクセスの記録(IP アドレスを含む)は、Cloudflare の Workers Logs に最長 7 日残る。Worker を通らない静的なページ(使い方、プライバシー、急ぎ打ち)は残らない。`console.log` に、打ったキーの記録や IP アドレスを出さない。アクセス解析のスクリプトは入れない。フォントも自分で配り、ほかの会社のサーバーからは何も読み込まない(`public/_headers` の Content-Security-Policy で、ブラウザにも止めさせる)。Cloudflare がページにスクリプトを差し込まないように、`Cache-Control` に `no-transform` も付ける。
 
 ## 公開する
 

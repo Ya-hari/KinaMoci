@@ -2,7 +2,7 @@ import { align, mistakesOf } from './align'
 import { buildKeyGraph } from './romaji'
 
 /** 同意の文の版。送るものや使い方を変えたら上げる。古い版の同意で送られたものは受け取らない */
-export const CONSENT_VERSION = '1.0'
+export const CONSENT_VERSION = '1.1'
 
 /** 1 つのキー: [キー, 押した時刻, 離した時刻]。時刻は、その文が始まってからのミリ秒。離す前に終わったら null */
 export type KeyRecord = [key: string, down: number, up: number | null]
