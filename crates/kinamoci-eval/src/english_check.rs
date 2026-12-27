@@ -53,27 +53,65 @@ fn commit(
         .unwrap_or_default()
 }
 
+/// 問題を `threads` 本に分けて打ち、(確定した文字列。ローマ字にできなければ `None`)を問題の順に返す。
+fn commit_all(
+    converter: &Converter,
+    cases: &[Case],
+    style: Style,
+    threads: usize,
+    times: &mut Vec<f64>,
+) -> Vec<Option<String>> {
+    let table = Arc::new(RomajiTable::builtin());
+    let size = cases.len().div_ceil(threads.max(1)).max(1);
+    let mut texts = Vec::with_capacity(cases.len());
+    std::thread::scope(|scope| {
+        let workers: Vec<_> = cases
+            .chunks(size)
+            .map(|cases| {
+                let table = &table;
+                scope.spawn(move || {
+                    let mut times = Vec::new();
+                    let texts: Vec<_> = cases
+                        .iter()
+                        .map(|case| {
+                            let keys = typed_keys(&case.reading, style)?;
+                            Some(commit(converter, table, &keys, true, &mut times))
+                        })
+                        .collect();
+                    (texts, times)
+                })
+            })
+            .collect();
+        for worker in workers {
+            let (part, part_times) = worker.join().expect("測るスレッドが落ちた");
+            texts.extend(part);
+            times.extend(part_times);
+        }
+    });
+    texts
+}
+
 pub fn report(
     converter: &Converter,
     cases: &[Case],
     style: Style,
+    threads: usize,
     failures: bool,
     miss_kinds: bool,
 ) -> String {
-    let table = Arc::new(RomajiTable::builtin());
     let (mut english, mut japanese) = (Count::default(), Count::default());
     let mut skipped = 0;
     let mut times: Vec<f64> = Vec::new();
+    let texts = commit_all(converter, cases, style, threads, &mut times);
     // タグごとの(問題の数、正解どおりの数)
     let mut tags: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
     let mut misses = Tally::default();
-    for case in cases {
-        let Some(keys) = typed_keys(&case.reading, style) else {
+    for (case, text) in cases.iter().zip(texts) {
+        let Some(text) = text else {
             skipped += 1;
             continue;
         };
         let wants_english = case.expected.iter().any(|e| has_letter(e));
-        let text = commit(converter, &table, &keys, true, &mut times);
         let count = if wants_english {
             &mut english
         } else {
