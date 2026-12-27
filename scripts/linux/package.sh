@@ -48,6 +48,7 @@ DATA_FILES=(
     sudachi.kmdic
     zipcode.kmdic
     english.kmdic
+    names.kmdic
     literature.kmdic
     otaku.kmdic
     mozc.kmcon

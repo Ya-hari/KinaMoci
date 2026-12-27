@@ -17,6 +17,18 @@ KinaMoci のリポジトリと実行ファイルに含まれる、第三者の�
 - ライセンス: Creative Commons 表示-継承 4.0 国際(CC BY-SA 4.0)。<https://creativecommons.org/licenses/by-sa/4.0/deed.ja>
 - 無保証です。条件は、上のライセンスのとおりです
 
+## 固有名詞パック(`names.kmdic`)
+
+**このファイルは、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**
+
+- 対象: 配布するパッケージの `data\names.kmdic`(リポジトリには入っていません)
+- 中身: Wikipedia 日本語版の記事の題とよみ、文章に出た回数から作った、人名・地名・組織・作品などの読みと表記。記事の文章は含みません
+- 出典: Wikipedia 日本語版の執筆者(<https://ja.wikipedia.org/>)。2025-12-29 の CirrusSearch のダンプ(content)
+- 変更: 10 回以上出た語から、今の辞書にある語、今の変換で 1 位に出る語、よみが題と合わない語、性に関する語を除き、品詞とコストを付けています
+- ライセンス: Creative Commons 表示-継承 4.0 国際(CC BY-SA 4.0)。<https://creativecommons.org/licenses/by-sa/4.0/deed.ja>。改変して配るときは、同じライセンスで配る必要があります
+- 一部の語の表記とよみは、SudachiDict(Apache-2.0、BSD-3-Clause)のものです。文書は、ファイルの META に入っています
+- 無保証です。Wikipedia や執筆者の関与や許可を示すものではありません
+
 ## 青空文庫(文学パック)
 
 - 対象: [data/packs/literature.tsv](data/packs/literature.tsv) と、配布するパッケージの `data\literature.kmdic`

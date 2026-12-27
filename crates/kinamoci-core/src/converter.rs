@@ -136,9 +136,10 @@ const LONG_ENGLISH_READING: usize = 4;
 
 /// 設定(`packs.<名前>`)でオンオフできる辞書パックの名前(META の `name`)と、既定で使うか。
 /// 基本の辞書はいつも使い、英単語の辞書は [`Converter::set_english_enabled`] で決める。
-pub const SWITCHABLE_PACKS: [(&str, bool); 4] = [
+pub const SWITCHABLE_PACKS: [(&str, bool); 5] = [
     ("sudachi", true),
     ("zipcode", true),
+    ("names", true),
     (LITERATURE, false),
     (OTAKU, false),
 ];
@@ -1039,9 +1040,9 @@ mod tests {
         }
     }
 
-    /// 配る辞書は 6 つ。打ち間違いを直す処理が、辞書の数で止まらない。
+    /// 配る辞書は 7 つ。打ち間違いを直す処理が、辞書の数で止まらない。
     #[test]
-    fn all_six_shipped_dictionaries_work_with_typo_absorption() {
+    fn all_seven_shipped_dictionaries_work_with_typo_absorption() {
         use crate::romaji::RomajiTable;
         use crate::session::{Key, KeyEvent, Session};
         use crate::testutil::mini_with_packs;
@@ -1050,6 +1051,7 @@ mod tests {
             ("sudachi", &[("ほげ", "保下")]),
             ("zipcode", &[("ほげ", "保気")]),
             ("english", &[("ぷｓｈ", "push")]),
+            ("names", &[("ほげ", "保毛")]),
             ("literature", &[("ほげ", "帆影")]),
             ("otaku", &[("ほげ", "ホゲ太郎")]),
         ]);

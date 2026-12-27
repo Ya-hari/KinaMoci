@@ -272,6 +272,18 @@ kinamoci-dictool build-pack data/packs/otaku.tsv --words --source otaku --name o
 - 外したあとの配る版(146,494 語、12,075,921 バイト)を、英語の見分けの表が入ったあとの `main` で測り直した。上の表の「足す 10 回以上」と同じ正解率だった
 - **全部の語は見ていない**(146,569 語のうち、見たのは 1,000 語ほど)
 
+配るファイル(`names-v1`):
+
+| 項目 | 値 |
+|---|---|
+| ファイル名 | `names.kmdic` |
+| 大きさ | 12,075,921 バイト |
+| SHA-256 | `9d39a8d6203e051a798fcd7b65d853d5719fbd87e2ee7a49c45ec04fa8841e68` |
+| 元のデータ | Wikipedia 日本語版の 2025-12-29 のダンプと、SudachiDict(20261015)のよみ |
+| ライセンス | CC BY-SA 4.0(SudachiDict の分は Apache-2.0・BSD-3-Clause。表示は、ファイルの中と [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md)) |
+
+CI では作れないので、言語モデル(`lm-v1`)と同じように、専用の GitHub リリース `names-v1`(プレリリース)に置く。ビルドは、SHA-256 を照合してから入れる。作り直したら `names-v2` にして、同じリリースのファイルは差し替えない。
+
 作り方(Linux の VM。`work/corpus/wiki-names/` が要る):
 
 ```sh
@@ -281,6 +293,6 @@ kinamoci-eval work/packs/all-words.tsv <辞書と言語モデル> --save work/pa
 # 2. その語を外して、パックにする
 python3 -I scripts/packs/wiki_names.py add 10 work/packs/names.tsv --same-reading 3000 --drop work/packs/now.json
 kinamoci-dictool build-pack work/packs/names.tsv --source wikipedia-ja --source sudachi --name names \
-  --description "Wikipedia の固有名詞" --extra-cost 1000 \
+  --description "Wikipedia の固有名詞(人名・地名・組織・作品など)" --extra-cost 1000 \
   --base build/base-mozc.kmdic --base build/sudachi.kmdic --base build/zipcode.kmdic -o build/names.kmdic
 ```

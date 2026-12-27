@@ -119,13 +119,14 @@
 ### 辞書パック
 
 ```json
-{ "packs": { "sudachi": true, "zipcode": true, "literature": false, "otaku": false } }
+{ "packs": { "sudachi": true, "zipcode": true, "names": true, "literature": false, "otaku": false } }
 ```
 
 | キー | 型・値 | 既定値 |
 |---|---|---|
 | `packs.sudachi` | 真偽。Sudachi の名詞(`sudachi.kmdic`)を使う | `true` |
 | `packs.zipcode` | 真偽。地名パック(`zipcode.kmdic`。郵便番号データ)を使う | `true` |
+| `packs.names` | 真偽。固有名詞パック(`names.kmdic`。Wikipedia の人名・地名・作品名など。[packs.md](packs.md))を使う。設定ファイルに書いていなければオン | `true` |
 | `packs.literature` | 真偽。文学パック(`literature.kmdic`。青空文庫のルビから作った、小説の古い表記。[packs.md](packs.md))を使う。小説を書く人向け | `false` |
 | `packs.otaku` | 真偽。オタクパック(`otaku.kmdic`。手で書いた、アニメ・ゲーム・ネットの言葉。[packs.md](packs.md))を使う。候補のほか、予測にも出る | `false` |
 

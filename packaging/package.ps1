@@ -7,6 +7,7 @@
 #   gh release download onnxruntime-1.32.0 --dir build\onnxruntime   (音声入力の onnxruntime.dll。docs\voice-input.md)
 #   (build\ に辞書を作る。README の「辞書を作る」)
 #   gh release download lm-v1 --pattern lm.kmlm --dir build   (言語モデル。docs\corpus.md の「配るモデル」)
+#   gh release download names-v1 --pattern names.kmdic --dir build   (固有名詞パック。docs\packs.md)
 #   gh release download zenz-v1 --pattern 'zenz.gguf*' --dir build   (zenz の補正のモデル)
 #   cargo about generate --workspace --locked -o THIRD-PARTY-LICENSES.html packaging/about.hbs
 #   cargo about generate --manifest-path crates/kinamoci-zenz/Cargo.toml -c about.toml --locked -o THIRD-PARTY-LICENSES-zenz.html packaging/about.hbs
@@ -56,10 +57,10 @@ foreach ($path in $binaries + (Join-Path $OnnxRuntimeDir 'onnxruntime.dll')) {
 # 版の情報(製品名・版・説明・著作権)が入っていること。コード署名の申し込みで要る
 & (Join-Path $PSScriptRoot 'check-version-info.ps1') -Version $Version -Files $binaries
 
-$data = 'base-mozc.kmdic', 'sudachi.kmdic', 'zipcode.kmdic', 'english.kmdic', 'literature.kmdic', 'otaku.kmdic', 'mozc.kmcon', 'lm.kmlm', 'typed-lang.tsv', 'zenz.gguf', 'zenz.gguf.meta.json'
+$data = 'base-mozc.kmdic', 'sudachi.kmdic', 'zipcode.kmdic', 'english.kmdic', 'names.kmdic', 'literature.kmdic', 'otaku.kmdic', 'mozc.kmcon', 'lm.kmlm', 'typed-lang.tsv', 'zenz.gguf', 'zenz.gguf.meta.json'
 foreach ($d in $data) { Add-File (Join-Path $DataDir $d) "data\$d" }
 
-# bin\ と data\ の SHA-256 の一覧。install.ps1 が、入れ直しのとき、260MB の辞書を読み直さずに「同じ内容か」を決めるのに使う
+# bin\ と data\ の SHA-256 の一覧。install.ps1 が、入れ直しのとき、270MB の辞書を読み直さずに「同じ内容か」を決めるのに使う
 $manifest = foreach ($f in (Get-ChildItem -LiteralPath (Join-Path $pkg 'bin'), (Join-Path $pkg 'data') -File | Sort-Object FullName)) {
     '{0}  {1}' -f (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLower(), $f.FullName.Substring($pkg.Length + 1).Replace('\', '/')
 }
