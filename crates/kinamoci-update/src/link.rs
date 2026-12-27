@@ -66,6 +66,10 @@ mod tests {
             parse_link("kinamoci:later?v=0.6.0-beta.1"),
             Some(Link::Later(v("0.6.0-beta.1")))
         );
+        assert_eq!(
+            parse_link("kinamoci:later?v=1.1.0-rc.1"),
+            Some(Link::Later(v("1.1.0-rc.1")))
+        );
     }
 
     #[test]
@@ -76,7 +80,7 @@ mod tests {
             "kinamoci:open?v=../../x",
             "kinamoci:open?v=0.6.0&x=1",
             "kinamoci:open?url=https://example.com",
-            "kinamoci:later?v=0.6.0-rc.1",
+            "kinamoci:later?v=0.6.0-pre.1",
             "kinamoci://open",
             "https://example.com",
             "kinamoci",
