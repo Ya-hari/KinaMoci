@@ -16,7 +16,7 @@
 | 1 | `reading` | ○ | 読み。ローマ字を変換した後のひらがな |
 | 2 | `expected` | ○ | 正解の表記。正解が複数あるときは `\|` で区切る |
 | 3 | `tags` | | 分類タグ。複数あるときは `,` で区切る |
-| 4 | `left_context` | | この文の直前に確定していた文字列(将来の zenz による並べ替えの評価用) |
+| 4 | `left_context` | | この文の直前に確定していた文字列。読み込むだけで、まだ変換にも Zenz にも渡さない(`--zenz` は、これがある問題の数を出す) |
 | 5 | `unwanted` | | 候補に出てほしくない文字列。複数あるときは `\|` で区切る。上位 N 件の候補のうち、これを**含む**ものを数える |
 | 6 | `note` | | メモ(評価には使いません) |
 
@@ -52,9 +52,23 @@ v1(5列目が `note`)のファイルは、先頭に `# reading	expected	tags	lef
 
 [english-sample.tsv](english-sample.tsv) は、日本語の中に英単語を混ぜた作り話の文です(タグ `english`)。読みの半角の英小文字は、そのまま打ったことにします。日本語と英語の自動の見分けを `kinamoci-eval --english-check` で測るためのものです(英単語の辞書 `english.kmdic` を `--dict` で足して比べる)。
 
-[english-unknown-sample.tsv](english-unknown-sample.tsv) は、辞書にない英単語(`neofetch` `kubectl` など)と、かなとして読める部分で始まる英単語(`netflix` `shift` など)を、日本語の中に混ぜた作り話の文です(タグ `english`)。1 語の途中で、かなと英字に分かれないかを `--english-check` で測ります(「英単語が崩れた」の数)。`--english-check` は、かなをヘボン式(`shi` `chi` `tsu` `fu` `ji`)で打ちます。`--english-kunrei` を足すと、訓令式(`si` `ti` `tya` `sya`)で打ちます。`tya` の `t` のように、英単語の終わりと重なる所が変わるので、両方で測ります。
+[english-unknown-sample.tsv](english-unknown-sample.tsv) は、辞書にない英単語(`neofetch` `kubectl` など)と、かなとして読める部分で始まる英単語(`netflix` `shift` など)を、日本語の中に混ぜた作り話の文です(タグ `english`)。1 語の途中で、かなと英字に分かれないかを `--english-check` で測ります(「英単語が崩れた」の数)。`--english-check` は、かなをヘボン式(`shi` `chi` `tsu` `fu` `ji`)で打ちます。`--kunrei` を足すと、訓令式(`si` `ti` `tya` `sya`)で打ちます。`tya` の `t` のように、英単語の終わりと重なる所が変わるので、両方で測ります。
 
 [english-collide-sample.tsv](english-collide-sample.tsv) は、英単語のすぐあとに日本語を打つとローマ字がつながる文(`discordで` の `dd`、`lintは` の `tha`)と、全部かなとして読めるサービス名(`youtube`)の作り話の文です(`--english-check` で測る)。
+
+[english/](english/) には、英語まじりの文(`mixed.tsv`、397 文)と、日本語だけの文(`japanese.tsv`、323 文)があります。どちらも自作の文です。ディレクトリを渡したときは直下しか読まないので、`data/eval` の評価には入りません。`data/eval/english` を渡して測ります。タグは次のとおりです。
+
+| タグ | 意味 |
+|---|---|
+| `chat` `it` `game` `daily` | 場面 |
+| `n-end` | 「ん」で終わる語のすぐあとに英単語(`かくにんplease`) |
+| `joint` | 英単語の終わりと、次のかなのローマ字がつながる(`lintは` の `tha`、`discordで` の `dd`) |
+| `unknown` | 辞書にないと思われる技術用語・サービス名・ゲームの名前 |
+| `proper` | 正解に大文字がある(GitHub、YouTube)。小文字で打って、大文字で出ることを正解にする |
+| `readable` | 綴り全部が、ローマ字としてかなに読める英単語がある(`cache` は `かちぇ`)。**0.5 の決定で、日本語のままにしている綴り**なので、`proper` のサービス名のほかは、外れるのが今の仕様 |
+| `multi` `head` `tail` | 英単語が 2 つ以上ある・文の頭にある・文の終わりにある |
+| `homonym` `loanword` `youon` `long` | 日本語だけの文: 同音の語・カタカナ語・拗音・長い文 |
+| `like-english` | 日本語だけの文: ローマ字が英単語と同じ綴りになる語がある(`だめ` は `dame`、`まけ` は `make`) |
 
 [sudachi-sample.tsv](sudachi-sample.tsv) は、SudachiDict にあって Mozc の辞書にない名詞から無作為に選んだ 100 語です(タグ `sudachi`)。SudachiDict の取り込みの効果を測るためのもので、語は SudachiDict(Apache-2.0)から取っています。
 
@@ -68,7 +82,7 @@ Wikipedia の文から作る評価セット(2000 文、タグ `wiki`)は CC BY-S
 - **平均順位:** 正解が N 位以内に入った問題だけで計算
 - **不要な候補:** `unwanted` を書いた問題で、上位 N 件の候補のうち `unwanted` の文字列を含むものの数の合計(少ないほどよい)。`unwanted` を書いた問題がなければ「-」
 
-全体のほか、タグごとにも出します。`left_context` は、いまの評価では使いません。
+全体のほか、タグごとにも出します。`left_context` は、まだ変換に渡しません。
 
 ## 評価のしかた
 
@@ -83,6 +97,22 @@ cargo run --release -p kinamoci-eval -- --save work/eval-result.json            
 - `--no-penalties` で、不自然な候補を出にくくするペナルティ(記号・ひらがなとカタカナの混ざり・文の終わりの接頭詞)を使わずに測れます。`--symbol-penalty 3000` のように、1つずつ値を変えることもできます
 - `--compare` では、全体の指標の差と、順位がよくなった問題・悪くなった問題を出します。問題は「読みと正解」の組で見分けます
 - **`--save` の JSON には、問題の文章がそのまま入ります。** 自分のテストセットの結果は `work/` の下に書いてください
+
+### 英語まじり・Zenz・外れの種類
+
+```sh
+# 打って、Enter で確定した文字列を比べる。偽の英語の数も出る。`--single-n` は「ん」を n 1 つで打つ(kakuninplease)
+kinamoci-eval data/eval/english <辞書> --lm lm.kmlm --lm-weight 0.5 --english-check --single-n --miss-kinds
+# Zenz の補正の前と後(Space で変換したあと)。kinamoci-zenz は crates/kinamoci-zenz でビルドする。モデルの隣に .meta.json が要る
+kinamoci-eval work/eval-private/my.tsv <辞書> --lm lm.kmlm --lm-weight 0.5 --zenz kinamoci-zenz --zenz-model zenz.gguf --miss-kinds
+```
+
+- `--zenz` に `--live-matrix every`(1 打鍵ごとに手が止まる)か `each`(止まる所を 1 か所ずつ、全部試す。遅いので少ない問題で)を足すと、ライブ変換と Zenz のオン・オフの 4 通りで、確定した文字列を比べます
+- `<辞書>` は、製品と同じ `--dict base-mozc.kmdic --dict sudachi.kmdic --dict zipcode.kmdic --dict english.kmdic --connection mozc.kmcon`
+- `--miss-kinds` は、1 位が外れた文を、いちばん近い正解との文字の違いから、種類ごとに数えます。意味は見ない目安です。数だけを出すので、自分のテストセットでも使えます
+- **`--failures` は、文がそのまま出ます。** 自分のテストセットには付けないでください
+- `--zenz` は、答えを 300 ms まで待ちます(製品と同じ。`--zenz-limit-ms` で変えられる)。間に合う数は、測る PC の速さで変わります。大文字など、打ち方の決まらない文字のある問題は飛ばします
+- 今の基準の数字は [docs/accuracy-baseline.md](../../docs/accuracy-baseline.md) にあります
 
 ## 基準値
 

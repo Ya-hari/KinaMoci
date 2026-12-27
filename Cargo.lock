@@ -4101,6 +4101,7 @@ dependencies = [
  "clap",
  "kinamoci-core",
  "kinamoci-dict",
+ "kinamoci-server",
  "serde",
  "serde_json",
 ]
