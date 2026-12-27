@@ -307,9 +307,20 @@ const BREAK_CONTEXT: usize = 10;
 
 /// 短い英単語で切るときに、切らない読みより、これだけ点が良くなければ、切らない。
 /// 短い英単語は、日本語のローマ字にも、たまたま入っている(`gotta` の `got`、`goshitsumon` の `gosh`)。
-/// 自作の技術用語の一覧の語(`git`)は、短くても、この差を求めない。
+/// 自作の技術用語の一覧の語(`git`)と、よく使う IT の語([`COMMON_IT_WORDS`])は、短くても、この差を求めない。
 /// 値は評価で決めた(`docs/accuracy-baseline.md` の英語まじりと、Tatoeba の日本語だけの文)。
 const SHORT_WORD_MARGIN: f64 = 3000.0;
+
+/// よく使う IT の英単語(`root` `set`)の一覧。英単語の辞書に、もとからある語。
+const COMMON_IT_WORDS: &str = include_str!("../../../data/english/common-it.txt");
+
+/// 打ったキーが、よく使う IT の英単語で終わるか。
+fn ends_with_common_it_word(keys: &str) -> bool {
+    COMMON_IT_WORDS
+        .lines()
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .any(|word| keys.ends_with(word))
+}
 
 /// `chars` をローマ字にする。`breaks`(`chars` の先頭を `offset` とした添え字)の前で、保留中のローマ字を確定させる。
 fn compose(table: &Arc<RomajiTable>, chars: &[char], breaks: &[usize], offset: usize) -> Composer {
@@ -709,7 +720,8 @@ impl InputBuffer {
                     // 日本語と見分けのつきにくい短い語か(拗音のときと同じ決まりで見る)
                     let doubtful = sokuon_like
                         && !converter.english_word_ends(&word.0, &word.1, true)
-                        && !converter.technical_term_ends(&word.0);
+                        && !converter.technical_term_ends(&word.0)
+                        && !ends_with_common_it_word(&word.1);
                     let margin = if doubtful { SHORT_WORD_MARGIN } else { 0.0 };
                     let better = split_score + margin < plain_score;
                     self.break_scores.insert(key, better);
@@ -2915,11 +2927,15 @@ mod tests {
         let engine = mini_with_words_and_packs(
             &[
                 ("ごった", 1, 1, 10500, "ごった"),
+                ("せった", 1, 1, 10500, "せった"),
                 ("た", 1, 1, 4000, "た"),
                 ("たっが", 1, 1, 10500, "たっが"),
                 ("が", 1, 1, 4000, "が"),
             ],
-            &[("english", &[("ごｔ", "got"), ("たｇ", "tag")])],
+            &[(
+                "english",
+                &[("ごｔ", "got"), ("せｔ", "set"), ("たｇ", "tag")],
+            )],
         );
         let typed = |text: &str| {
             let mut s = live_session(SpaceClause::Last);
@@ -2931,6 +2947,8 @@ mod tests {
         assert_eq!(typed("gotta"), "ごった");
         // 「っが」は日本語にまずないので、これまでどおり切る
         assert_eq!(typed("tagga"), "tagが");
+        // よく使う IT の語は、短くても疑わない
+        assert_eq!(typed("setta"), "setた");
     }
 
     #[test]
