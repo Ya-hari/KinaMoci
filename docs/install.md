@@ -76,4 +76,4 @@ gh attestation verify .\KinaMoci-<版>-windows-x64.zip --repo Ya-hari/KinaMoci-i
 
 ## ライセンス
 
-KinaMoci は MIT OR Apache-2.0 です。辞書は元データごとのライセンスです。言語モデル(`data\lm.kmlm`。Wikipedia から作った統計)と zenz の補正のモデル(`data\zenz.gguf`。作者は Keita Miwa)は CC BY-SA 4.0 です。音声入力で使う ONNX Runtime は MIT で、中の Eigen だけが MPL-2.0 です(ソースは、リリースのページの `eigen-*.tar.gz`)。全文は `%ProgramFiles%\KinaMoci\licenses`(zip では `licenses` フォルダ)、ソースコードの場所は `SOURCE.txt` にあります。
+KinaMoci は MIT OR Apache-2.0 です。辞書は元データごとのライセンスです。英語の見分けの表(`data\typed-lang.tsv`。Tatoeba の文から数えた統計)は CC BY 2.0 FR です。言語モデル(`data\lm.kmlm`。Wikipedia から作った統計)と zenz の補正のモデル(`data\zenz.gguf`。作者は Keita Miwa)は CC BY-SA 4.0 です。音声入力で使う ONNX Runtime は MIT で、中の Eigen だけが MPL-2.0 です(ソースは、リリースのページの `eigen-*.tar.gz`)。全文は `%ProgramFiles%\KinaMoci\licenses`(zip では `licenses` フォルダ)、ソースコードの場所は `SOURCE.txt` にあります。

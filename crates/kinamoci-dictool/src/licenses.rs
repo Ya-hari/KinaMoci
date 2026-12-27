@@ -109,11 +109,21 @@ pub fn read_pack(path: &Path) -> Result<PackInfo, Box<dyn Error>> {
             let model = NgramModel::open(path).map_err(|e| open_error(&e))?;
             parse_meta(path, "語のつながりの統計", model.meta_json())
         }
+        // 英語の見分けの表の META は、先頭の行にある
+        "tsv" => {
+            let text = std::fs::read_to_string(path).map_err(|e| open_error(&e))?;
+            let meta = text
+                .lines()
+                .next()
+                .and_then(|line| line.strip_prefix("#meta "))
+                .ok_or_else(|| format!("{}: 先頭の行に META がありません", path.display()))?;
+            parse_meta(path, "英語の見分けの表", meta)
+        }
         // モデルの META は、隣のファイルにある。中身が META と違えば、エラーになる
         "gguf" => parse_meta(path, "かな漢字変換のモデル", &model::read_meta(path)?),
         _ => {
             return Err(format!(
-                "{}: 拡張子が .kmdic・.kmcon・.kmlm・.gguf のどれでもありません",
+                "{}: 拡張子が .kmdic・.kmcon・.kmlm・.tsv・.gguf のどれでもありません",
                 path.display()
             )
             .into());

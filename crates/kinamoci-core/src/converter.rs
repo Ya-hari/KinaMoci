@@ -16,6 +16,7 @@ use crate::candidate_data::CandidateData;
 use crate::lattice::{Lattice, Node, Origin, UnknownWord};
 use crate::penalty::{Penalties, PosKinds};
 use crate::ranked::RankedWord;
+use crate::typed_lang::TypedLang;
 use crate::userdict::{Pos, SharedUserDictionary};
 
 /// 文の始め・終わり(BOS/EOS)の品詞 ID。Mozc の id.def でも 0。
@@ -193,6 +194,8 @@ pub struct Converter {
     pub(crate) first_words: OnceLock<crate::predict::FirstWords>,
     /// 候補に足す記号・絵文字などの表。付けなければ使わない
     candidate_data: OnceLock<CandidateData>,
+    /// 打ったキーが英語か日本語かを見分ける表。付けなければ、見分けない
+    typed_lang: OnceLock<TypedLang>,
 }
 
 impl Converter {
@@ -262,6 +265,7 @@ impl Converter {
             language_model: OnceLock::new(),
             first_words: OnceLock::new(),
             candidate_data: OnceLock::new(),
+            typed_lang: OnceLock::new(),
         })
     }
 
@@ -273,6 +277,18 @@ impl Converter {
     /// 候補に足す記号・絵文字などの表([`Converter::use_candidate_data`] を呼んだときだけ)。
     pub(crate) fn candidate_data(&self) -> Option<&CandidateData> {
         self.candidate_data.get()
+    }
+
+    /// 打ったキーが英語か日本語かを見分ける表を付ける(1 度だけ)。付けたら `true`。
+    pub fn attach_typed_lang(&self, table: TypedLang) -> bool {
+        self.typed_lang.set(table).is_ok()
+    }
+
+    /// 打ったキーが英語か日本語かを見分ける表。付けていないときと、英単語を使わない設定のときは `None`。
+    pub(crate) fn typed_lang(&self) -> Option<&TypedLang> {
+        self.typed_lang
+            .get()
+            .filter(|_| self.english_enabled.load(Ordering::Relaxed))
     }
 
     /// 英単語の辞書(辞書パックの名前が `english`)が、辞書の何番目か。なければ `None`。

@@ -122,6 +122,10 @@ struct Cli {
     #[arg(long)]
     lm: Option<PathBuf>,
 
+    /// 打ったキーが英語か日本語かを見分ける表(data/english/typed-lang.tsv)。渡すと、英語の文を見分ける
+    #[arg(long)]
+    typed_lang: Option<PathBuf>,
+
     /// 言語モデルの重み。カンマで区切って複数渡すと、それぞれで評価する(dev で重みを決めるとき)。
     /// 最後の重みだけは、`言語モデルの重み` の行ではなく、そのあとの表(`全体` の行)に出る。
     /// 全部を同じ形の行で見たいときは、最後の重みをもう一度渡す
@@ -492,6 +496,10 @@ fn main() -> Result<(), Box<dyn Error>> {
         .map_err(|e| format!("{} を開けません: {e}", cli.connection.display()))?;
     data.push(DataInfo::from_meta(&cli.connection, connection.meta_json()));
     let mut converter = Converter::new(dictionaries, connection)?;
+    if let Some(path) = &cli.typed_lang {
+        let table = kinamoci_core::typed_lang::TypedLang::parse(&std::fs::read_to_string(path)?)?;
+        converter.attach_typed_lang(table);
+    }
     converter.set_penalties(cli.penalties());
     converter.use_candidate_data();
     // 渡したパックは、既定がオフのものも使う(アプリでは、設定がオンのときだけ)。`--pack-off` で、設定がオフのときと同じにする

@@ -1,7 +1,8 @@
 //! 英語だけの文を、日本語入力のまま打ったとき、英語のまま出るかを測る(`--english-only`)。
 //!
-//! 文を、本物と同じキー(大文字・記号・空白)で `Session` に打ち、最後に Enter で確定する。入力中の空白は「変換」のキーなので、
-//! 語ごとに変換して、次の語の 1 文字目で確定することになる。**空白そのものは、出力に残らない**ので、比べるときは数えない。
+//! 文を、本物と同じキー(大文字・記号・空白)で `Session` に打ち、最後に Enter で確定する。英語の語とみなした語は、Space で
+//! 打ったとおりに確定して、半角の空白が入る(`--typed-lang`)。みなさなかった語は「変換」になり、次の語の 1 文字目で確定して、
+//! 空白は残らない。語ごとの数は、空白を見ない。文ごとに、空白まで全部同じかも数える。
 //!
 //! 語ごとに、2 つの見方で数える。
 //! - 英字のまま: 英字の並びが同じ(大文字・小文字と、記号・数字の違いは見ない)
@@ -18,13 +19,13 @@ use kinamoci_core::session::{Key, KeyEvent, LiveOptions, Session};
 use crate::misses::{has_letter, letter_runs};
 use crate::testset::Case;
 
-/// 語ごとに、確定した文字列を返す。
+/// 語ごとに、確定した文字列(両端の空白を除く)と、つなげた全体を返す。
 fn type_words(
     converter: &Converter,
     table: &Arc<RomajiTable>,
     words: &[&str],
     times: &mut Vec<f64>,
-) -> Vec<String> {
+) -> (Vec<String>, String) {
     let mut session = Session::new(Arc::clone(table));
     session.set_live(LiveOptions {
         enabled: true,
@@ -33,6 +34,7 @@ fn type_words(
     session.set_prediction(false);
     session.set_typo_absorption(true);
     let mut out = vec![String::new(); words.len()];
+    let mut whole = String::new();
     let mut press = |key: Key, plain: Option<char>| {
         let started = std::time::Instant::now();
         let result = session.send_key(&KeyEvent::new(key), Some(converter));
@@ -46,15 +48,21 @@ fn type_words(
     for (i, word) in words.iter().enumerate() {
         for (at, c) in word.chars().enumerate() {
             let text = press(Key::Char(c), Some(c));
+            whole.push_str(&text);
             // 語の 1 文字目で出るのは、前の語の変換を確定した文字
             out[if at == 0 { i.saturating_sub(1) } else { i }].push_str(&text);
         }
         let last = i + 1 == words.len();
-        let text = press(if last { Key::Enter } else { Key::Space }, None);
-        // 入力中でないときの空白(全角)は、語ではない
-        out[i].push_str(text.trim_matches('\u{3000}'));
+        let text = if last {
+            press(Key::Enter, None)
+        } else {
+            press(Key::Space, Some(' '))
+        };
+        whole.push_str(&text);
+        // 空白は、語ではない
+        out[i].push_str(text.trim_matches([' ', '\u{3000}']));
     }
-    out
+    (out, whole)
 }
 
 #[derive(Default, Clone, Copy)]
@@ -167,6 +175,8 @@ fn miss_kinds(out: &str, word: &str) -> Vec<&'static str> {
 #[derive(Default)]
 struct Totals {
     sentences: BTreeMap<String, Count>,
+    /// 空白まで全部同じだった文の数と、全部の文の数
+    whole: (usize, usize),
     words: BTreeMap<&'static str, Count>,
     kinds: BTreeMap<&'static str, usize>,
     /// 英字のままにならなかった語(小文字)→ (数, 出た文字列ごとの数)
@@ -175,7 +185,9 @@ struct Totals {
 }
 
 impl Totals {
-    fn add(&mut self, case: &Case, words: &[&str], out: &[String]) {
+    fn add(&mut self, case: &Case, words: &[&str], out: &[String], whole: &str) {
+        self.whole.0 += usize::from(whole == words.join(" "));
+        self.whole.1 += 1;
         let (mut all_letters, mut all_exact) = (true, true);
         for (word, out) in words.iter().zip(out) {
             let (letters, exact) = (letter_runs(out) == letter_runs(word), out == word);
@@ -211,6 +223,8 @@ impl Totals {
             a.letters += b.letters;
             a.exact += b.exact;
         };
+        self.whole.0 += other.whole.0;
+        self.whole.1 += other.whole.1;
         for (k, v) in other.sentences {
             join(self.sentences.entry(k).or_default(), v);
         }
@@ -235,6 +249,12 @@ impl Totals {
         for (name, count) in &self.sentences {
             out.push_str(&count.line(name));
         }
+        out.push_str(&format!(
+            "  空白まで全部同じ文: {} / {}({:.1}%)\n",
+            self.whole.0,
+            self.whole.1,
+            self.whole.0 as f64 * 100.0 / self.whole.1.max(1) as f64
+        ));
         out.push_str("語ごと\n");
         for (name, count) in &self.words {
             out.push_str(&count.line(name));
@@ -299,8 +319,8 @@ pub fn report(converter: &Converter, cases: &[Case], lowercase: bool, threads: u
                             case.reading.clone()
                         };
                         let words: Vec<&str> = text.split_whitespace().collect();
-                        let out = type_words(converter, &table, &words, &mut totals.times);
-                        totals.add(case, &words, &out);
+                        let (out, whole) = type_words(converter, &table, &words, &mut totals.times);
+                        totals.add(case, &words, &out, &whole);
                     }
                     totals
                 })
