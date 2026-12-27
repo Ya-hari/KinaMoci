@@ -21,6 +21,35 @@ pub const DEFAULT_WEIGHT: f64 = 0.5;
 /// 対話の変換で、並べ替える候補の数。
 pub const CANDIDATES: usize = 50;
 
+/// 言語モデルを引くときだけ、読みを置き換える語(表記、読み、言語モデルでの読み)。
+///
+/// 言語モデルの語は「表記 + 読み」の組で、読みは Sudachi がコーパスに付けたもの。Sudachi は、いくつかの語に
+/// いつも同じ読みを付ける(「私」は、いつも「わたくし」)。そのままだと「私 / わたし」の確率がとても小さくなり、
+/// かな書きの「わたし」に負ける。入れるのは、**意味が同じで、読み方だけが違う**語に限る
+/// (「市」の「いち」と「し」のような、意味の違う読みは入れない)。
+const LM_READINGS: [(&str, &str, &str); 11] = [
+    ("私", "わたし", "わたくし"),
+    ("何", "なに", "なん"),
+    ("明日", "あした", "あす"),
+    ("日本", "にほん", "にっぽん"),
+    ("昨夜", "ゆうべ", "さくや"),
+    ("描か", "かか", "えがか"),
+    ("描き", "かき", "えがき"),
+    ("描く", "かく", "えがく"),
+    ("描け", "かけ", "えがけ"),
+    ("描こ", "かこ", "えがこ"),
+    ("描い", "かい", "えがい"),
+];
+
+/// 言語モデルでの語の番号。読みの付け方の違い([`LM_READINGS`])をそろえてから引く。
+pub(crate) fn word_id(model: &NgramModel, surface: &str, reading: &str) -> u32 {
+    let reading = LM_READINGS
+        .iter()
+        .find(|(s, r, _)| *s == surface && *r == reading)
+        .map_or(reading, |(_, _, lm)| lm);
+    model.word_id(surface, reading)
+}
+
 /// 並べ替えの設定。
 pub struct Rerank<'a> {
     pub model: &'a NgramModel,
@@ -46,7 +75,7 @@ impl Rerank<'_> {
         let ids: Vec<u32> = conversion
             .segments
             .iter()
-            .map(|s| self.model.word_id(&s.surface, &s.reading))
+            .map(|s| word_id(self.model, &s.surface, &s.reading))
             .collect();
         self.model.sentence_log10(&ids)
     }
@@ -155,6 +184,23 @@ pub(crate) mod tests {
         assert_eq!(converter.convert("はし").text(), "橋");
         assert!(!converter.attach_language_model(model(), 0.0));
         assert_eq!(converter.best("はし").text(), "箸");
+    }
+
+    #[test]
+    fn a_word_is_looked_up_with_the_reading_used_in_the_corpus() {
+        let vocab = ["<unk>", "<s>", "</s>"].map(String::from).to_vec();
+        let words = [("私", "わたくし"), ("わたし", "わたし"), ("市", "し")];
+        let vocab = vocab
+            .into_iter()
+            .chain(words.map(|(s, r)| vocab_key(s, r)))
+            .collect();
+        let model =
+            NgramModel::from_bytes(NgramBuilder::new(vocab).unwrap().build().unwrap()).unwrap();
+        assert_eq!(word_id(&model, "私", "わたし"), 3);
+        assert_eq!(word_id(&model, "私", "わたくし"), 3);
+        assert_eq!(word_id(&model, "わたし", "わたし"), 4);
+        // 意味の違う読みは、そのまま引く
+        assert_eq!(word_id(&model, "市", "いち"), UNK);
     }
 
     #[test]
