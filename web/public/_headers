@@ -1,8 +1,8 @@
-# no-transform は、Cloudflare がページにスクリプト(アクセス解析など)を差し込まないようにするため
+# no-transform は、Cloudflare がページにスクリプトを差し込まないようにするため。Google のドメインは、Google アナリティクス(worker/analytics.ts)のために許す
 /*
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate, no-transform
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: https://www.googletagmanager.com https://*.google-analytics.com; connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff
 /assets/*
@@ -15,6 +15,13 @@
 /llms.txt
   ! Content-Type
   Content-Type: text/plain; charset=utf-8
+# 急ぎ打ちのページでは、Google アナリティクスを使わないので、Google のドメインを許さない
+/typing
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+/typing/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 # 結果のページだけ、Turnstile(ロボットでないかの確認。ページを開いたときに読み込む)を許す
 /typing/result
   ! Content-Security-Policy

@@ -1,9 +1,11 @@
 import { buildDownloads, buildSiteData, findDownload, REPOSITORY, REPOSITORY_URL, type GitHubRelease } from '../shared/releases'
+import { analyticsScript } from './analytics'
 import { purge, typingApi, type TypingEnv } from './typing'
 
 interface Env extends TypingEnv {
   ASSETS: Fetcher
   SITE_DATA: KVNamespace
+  GA_MEASUREMENT_ID: string
   /** あれば使う(公開の情報を読むだけのトークン)。なくても動くが、GitHub の回数の制限にかかりやすい */
   GITHUB_TOKEN?: string
 }
@@ -63,11 +65,12 @@ async function download(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  // トップと /download/ と /api/ だけがここに来る(cloudflare.config.ts の runWorkerFirst)
+  // トップと /download/ と /api/ と /analytics.js だけがここに来る(cloudflare.config.ts の runWorkerFirst)
   async fetch(request, env, ctx) {
     const { pathname } = new URL(request.url)
     if (pathname.startsWith('/download/')) return download(request, env)
     if (pathname.startsWith('/api/')) return typingApi(request, env)
+    if (pathname === '/analytics.js') return analyticsScript(request, env.GA_MEASUREMENT_ID)
 
     // トップ。保存してある情報を HTML に入れて返す
     // HTML が同じでも中の情報は変わるので、「変わっていない(304)」を返さないようにする
