@@ -25,6 +25,11 @@ pub const DICTIONARY_FILES: &[(&str, &str, &str)] = &[
     ("sudachi.kmdic", "sudachi", "Sudachi(名詞)"),
     ("zipcode.kmdic", "zipcode", "地名(郵便番号)"),
     ("english.kmdic", "english", "英単語(EJDict-hand)"),
+    (
+        "english-wiki.kmdic",
+        "english-wiki",
+        "英単語(英語版 Wikipedia)",
+    ),
     ("names.kmdic", "names", "固有名詞(Wikipedia)"),
     ("literature.kmdic", "literature", "文学(青空文庫のルビ)"),
     ("otaku.kmdic", "otaku", "オタク"),

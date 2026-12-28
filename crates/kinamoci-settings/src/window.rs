@@ -836,7 +836,7 @@ impl SettingsView {
                         }),
                     )
                 }
-                None => controls::value_text(if pack.id == "english" {
+                None => controls::value_text(if pack.id.starts_with("english") {
                     if self.settings.conversion.english_detect {
                         "オン(「変換」のページで決める)"
                     } else {

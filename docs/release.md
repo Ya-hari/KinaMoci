@@ -98,6 +98,8 @@ scripts/release/insert-contributors.sh notes.md contributors.md > notes-new.md
 
 英単語の辞書パック(`english.kmdic`)は、リリースのビルドで、EJDict-hand を取得して作る(`scripts/fetch/ejdict.sh` → `kinamoci-dictool import-ejdict` → `build-pack`)。活用形と、自作の技術用語(`data/english/terms.txt`)も入るので、`build-pack` には `--source ejdict --source kinamoci-terms` の 2 つを渡す。版は `sources.toml` のコミットの SHA で固定し、sha256 を確かめるので、毎回同じものになる。作り方は [english-pack.md](english-pack.md)。
 
+英語版 Wikipedia の語(`english-wiki.kmdic`)は、リポジトリの `data/english/wikipedia-words.tsv` から作る(ネットワークなし。[english-pack.md](english-pack.md))。
+
 英語の見分けの表(`typed-lang.tsv`)は、リポジトリの `data/english/typed-lang.tsv` を、そのまま `build/` に写して入れる([english-context.md](english-context.md))。
 
 固有名詞パック(`names.kmdic`)も、ここでは作らない(Wikipedia のコーパスが要る)。専用のリリース `names-v1` から取得して、SHA-256 を照合してから入れる([packs.md](packs.md) の「固有名詞」)。

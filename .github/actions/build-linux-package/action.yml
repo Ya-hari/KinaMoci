@@ -66,6 +66,10 @@ runs:
           --source ejdict --source kinamoci-terms --name english \
           --description "EJDict-hand(CC0)の見出しの英単語と活用形、自作の技術用語" \
           -o build/english.kmdic
+        target/release/kinamoci-dictool import-ejdict --words data/english/wikipedia-words.tsv -o work/packs/english-wiki.tsv
+        target/release/kinamoci-dictool build-pack work/packs/english-wiki.tsv \
+          --source wikipedia-en --name english-wiki --description "英語版 Wikipedia でよく使われる語(名前など)" \
+          --extra-cost 1500 -o build/english-wiki.kmdic
     # 英語の文の見分けの表(typed-lang.tsv)は、リポジトリにあるものを、そのまま入れる(作り方は docs/english-context.md)
     - name: 英語の見分けの表を置く
       shell: bash

@@ -130,6 +130,10 @@ impl Conversion {
     }
 }
 
+/// 英語版 Wikipedia から作った語(名前など)の辞書パックの名前。CC BY-SA なので、英単語の辞書とは分ける。
+/// 語が多いので、打っている途中の英単語かどうか([`Converter::english_prefix`])には使わない(打ち間違いの直しが止まるため)。
+const ENGLISH_WIKI: &str = "english-wiki";
+
 /// 続くキーとつながると拗音になるときも、英単語の終わりとみなす読みの長さ(最後の英字を含む)。
 /// これより短いと、日本語の一部と重なりやすい(`got` の `ごｔ`、`sir` の `しｒ`、`hiker` の `ひけｒ`)。
 const LONG_ENGLISH_READING: usize = 4;
@@ -183,6 +187,8 @@ pub struct Converter {
     imported: RwLock<Arc<[Arc<Dictionary>]>>,
     /// 英単語の辞書の番号(辞書パックの名前が `english`)
     english: Option<usize>,
+    /// 英語版 Wikipedia の語の辞書の番号([`ENGLISH_WIKI`])。英単語の辞書と一緒にオン・オフする
+    english_wiki: Option<usize>,
     /// 英単語の辞書を使うか(設定 `conversion.english_detect`。サーバーが切り替える)
     english_enabled: AtomicBool,
     /// 設定でオンオフできる辞書パック([`SWITCHABLE_PACKS`] の順)
@@ -254,6 +260,7 @@ impl Converter {
             user_dictionary: OnceLock::new(),
             imported: RwLock::new(Arc::new([])),
             english: named("english"),
+            english_wiki: named(ENGLISH_WIKI),
             english_enabled: AtomicBool::new(true),
             packs: SWITCHABLE_PACKS.map(|(name, enabled)| PackSwitch {
                 index: named(name),
@@ -290,6 +297,21 @@ impl Converter {
         self.typed_lang
             .get()
             .filter(|_| self.english_enabled.load(Ordering::Relaxed))
+    }
+
+    /// `index` 番目が、英単語の辞書か(足した [`ENGLISH_WIKI`] も含む)。
+    pub fn is_english_dictionary(&self, index: usize) -> bool {
+        self.english == Some(index) || self.english_wiki == Some(index)
+    }
+
+    /// 使っている英単語の辞書(足したものも含む)。
+    fn english_dictionaries(&self) -> impl Iterator<Item = &Dictionary> {
+        let enabled = self.english_enabled.load(Ordering::Relaxed);
+        [self.english, self.english_wiki]
+            .into_iter()
+            .flatten()
+            .filter(move |_| enabled)
+            .map(|i| &self.dictionaries[i])
     }
 
     /// 英単語の辞書(辞書パックの名前が `english`)が、辞書の何番目か。なければ `None`。
@@ -352,12 +374,9 @@ impl Converter {
     /// 読みで引く語は、最後の字のほかにも、かなにならない英字が残るもの(`test` の `てｓｔ`)か、
     /// 読みが [`LONG_ENGLISH_READING`] 字からのもの(`commit` の `こっみｔ`)だけにする。
     pub(crate) fn english_word_ends(&self, reading: &str, keys: &str, youon: bool) -> bool {
-        let Some(dict) = self
-            .english
-            .filter(|_| self.english_enabled.load(Ordering::Relaxed))
-            .map(|i| &self.dictionaries[i])
-        else {
-            return false;
+        let found = |word: &str| {
+            self.english_dictionaries()
+                .any(|d| !d.lookup(word).is_empty())
         };
         let chars: Vec<char> = reading.chars().collect();
         let by_reading = (2..=chars.len().min(24)).any(|k| {
@@ -368,7 +387,7 @@ impl Converter {
             {
                 return false;
             }
-            !dict.lookup(&suffix.iter().collect::<String>()).is_empty()
+            found(&suffix.iter().collect::<String>())
         });
         // 打ったキーは、文字で数える(変換から読みに戻すと、かなが入る。バイトで切ると、かなの途中で切れる)
         let keys: Vec<char> = keys.chars().collect();
@@ -376,14 +395,12 @@ impl Converter {
             || (3..=keys.len().min(16)).any(|k| {
                 let suffix = &keys[keys.len() - k..];
                 suffix.iter().all(|c| c.is_ascii_lowercase())
-                    && !dict
-                        .lookup(
-                            &suffix
-                                .iter()
-                                .map(|&c| char::from_u32(c as u32 + 0xFEE0).unwrap_or(c))
-                                .collect::<String>(),
-                        )
-                        .is_empty()
+                    && found(
+                        &suffix
+                            .iter()
+                            .map(|&c| char::from_u32(c as u32 + 0xFEE0).unwrap_or(c))
+                            .collect::<String>(),
+                    )
             })
     }
 
@@ -409,9 +426,8 @@ impl Converter {
 
     /// 読み `reading`(かなにならない英字は、そのまま)が、英単語の辞書の語か。使わないときは `false`。
     pub(crate) fn is_english_word(&self, reading: &str) -> bool {
-        self.english
-            .filter(|_| self.english_enabled.load(Ordering::Relaxed))
-            .is_some_and(|i| !self.dictionaries[i].lookup(reading).is_empty())
+        self.english_dictionaries()
+            .any(|d| !d.lookup(reading).is_empty())
     }
 
     /// 読み `reading` が、`iPhone` のように、小文字の `i` と大文字で始まる表記の、英単語の辞書の語か。
@@ -453,7 +469,7 @@ impl Converter {
 
     /// `index` 番目の辞書を、設定で使わないことにしているか。
     pub(crate) fn is_disabled(&self, index: usize) -> bool {
-        (self.english == Some(index) && !self.english_enabled.load(Ordering::Relaxed))
+        (self.is_english_dictionary(index) && !self.english_enabled.load(Ordering::Relaxed))
             || self
                 .packs
                 .iter()
@@ -528,7 +544,7 @@ impl Converter {
         let english = self.english_enabled.load(Ordering::Relaxed);
         if english {
             crate::romaji_word::add_nodes(&mut lattice, self.unknown);
-            if let Some(index) = self.english {
+            for index in [self.english, self.english_wiki].into_iter().flatten() {
                 crate::romaji_word::add_keyed_words(&mut lattice, &self.dictionaries[index], index);
             }
         }
@@ -1041,9 +1057,33 @@ mod tests {
         }
     }
 
-    /// 配る辞書は 7 つ。打ち間違いを直す処理が、辞書の数で止まらない。
+    /// 英語版 Wikipedia の語は、英単語として切るが、打ち間違いの直しを止める「英単語の頭」には数えない。
+    /// 英語の見分けをオフにすると、使わない。
     #[test]
-    fn all_seven_shipped_dictionaries_work_with_typo_absorption() {
+    fn wikipedia_words_are_english_words_but_not_prefixes() {
+        use crate::testutil::mini_with_packs;
+
+        let converter = mini_with_packs(&[
+            ("english", &[("ぷｓｈ", "push")]),
+            ("english-wiki", &[("ぢｓこｒｄ", "discord")]),
+        ]);
+        for index in 0..converter.dictionaries().len() {
+            assert_eq!(converter.is_english_dictionary(index), index > 0);
+        }
+        assert!(converter.is_english_word("ぷｓｈ") && converter.is_english_word("ぢｓこｒｄ"));
+        assert!(converter.english_word_ends("ぢｓこｒｄ", "discord", false));
+        assert!(converter.english_prefix("ぷｓ"));
+        assert!(!converter.english_prefix("ぢｓ"));
+        assert_eq!(converter.convert("ぢｓこｒｄ").text(), "discord");
+        converter.set_english_enabled(false);
+        assert!(!converter.is_english_word("ぢｓこｒｄ"));
+        assert!(converter.is_disabled(1) && converter.is_disabled(2));
+        assert_ne!(converter.convert("ぢｓこｒｄ").text(), "discord");
+    }
+
+    /// 配る辞書は 8 つ。打ち間違いを直す処理が、辞書の数で止まらない。
+    #[test]
+    fn all_eight_shipped_dictionaries_work_with_typo_absorption() {
         use crate::romaji::RomajiTable;
         use crate::session::{Key, KeyEvent, Session};
         use crate::testutil::mini_with_packs;
@@ -1052,6 +1092,7 @@ mod tests {
             ("sudachi", &[("ほげ", "保下")]),
             ("zipcode", &[("ほげ", "保気")]),
             ("english", &[("ぷｓｈ", "push")]),
+            ("english-wiki", &[("ぢｓこｒｄ", "discord")]),
             ("names", &[("ほげ", "保毛")]),
             ("literature", &[("ほげ", "帆影")]),
             ("otaku", &[("ほげ", "ホゲ太郎")]),

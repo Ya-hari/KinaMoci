@@ -61,6 +61,20 @@ notices = []
 #   base とは別のパックにしてライセンスを分け、コーパスと評価セットはリポジトリに入れない
 # - 文を取り出すツールとスクリプト自体は、コードのライセンス(MIT OR Apache-2.0)
 
+[sources.wikipedia-en]
+name = "Wikipedia 英語版(pages-articles のダンプの一部。語の一覧だけを使う)"
+homepage = "https://dumps.wikimedia.org/enwiki/"
+revision = "20261201"  # ダンプの日付
+license = "CC-BY-SA-4.0"
+attribution = """
+Wikipedia 英語版の執筆者(https://en.wikipedia.org/)
+Text is available under the Creative Commons Attribution-ShareAlike 4.0 License."""
+notices = []
+# メモ(2026-12-28)
+# - 本文の約 1 割(692,823 記事)から、語ごとの、出た記事の数と書き方を数えた。文章は含まない
+# - 英語版 Wikipedia の語の一覧(data/english/wikipedia-words.tsv)と、そこから作る辞書パック(english-wiki.kmdic)に使う。どちらも CC BY-SA 4.0
+# - EJDict-hand(CC0)・自作の一覧の辞書や、Tatoeba(CC BY)の表とは、ファイルを分ける。作り方は scripts/corpus/enwiki.py
+
 [sources.zipcode]
 name = "日本郵便 郵便番号データ(KEN_ALL、UTF-8 版)"
 homepage = "https://www.post.japanpost.jp/service/search/zipcode/download/"

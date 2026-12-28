@@ -17,6 +17,17 @@ KinaMoci のリポジトリと実行ファイルに含まれる、第三者の�
 - ライセンス: Creative Commons 表示-継承 4.0 国際(CC BY-SA 4.0)。<https://creativecommons.org/licenses/by-sa/4.0/deed.ja>
 - 無保証です。条件は、上のライセンスのとおりです
 
+## 英語版 Wikipedia の語(`english-wiki.kmdic`)
+
+**このファイルと、もとの一覧は、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**
+
+- 対象: [data/english/wikipedia-words.tsv](data/english/wikipedia-words.tsv) と、そこから作った、配布するパッケージの `data\english-wiki.kmdic`
+- 中身: 英語版 Wikipedia の記事でよく使われる英単語や名前の一覧。記事の文章は含みません
+- 出典: Wikipedia 英語版の執筆者(<https://en.wikipedia.org/>)。2026-12-01 のダンプの一部(約 69 万記事)
+- 変更: 100 記事以上に出た語から、今の英単語の辞書にある語、日本語のローマ字と見分けにくい語、知っている語を打つ途中で切る所がずれる語を除き、読みと品詞とコストを付けています
+- ライセンス: Creative Commons 表示-継承 4.0 国際(CC BY-SA 4.0)。<https://creativecommons.org/licenses/by-sa/4.0/deed.ja>。改変して配るときは、同じライセンスで配る必要があります
+- 無保証です。Wikipedia や執筆者の関与や許可を示すものではありません
+
 ## 固有名詞パック(`names.kmdic`)
 
 **このファイルは、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**
