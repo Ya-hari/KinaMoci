@@ -36,6 +36,7 @@ RUNS = [            # (名前, 分)。同じ名前をもう一度書くと、前
     ("S0", 5),
 ]
 TOTAL_TOKENS = 500_000_000   # 学習率の下げ方の基準(大きさの比べの量)。試しでは、ここまでは回らない
+MICRO_BATCH = 0              # 1 回に流す件数。0 なら、始める前に試して自動で決める(1 step は 256 件のまま)
 
 import json
 SIZES = {json.dumps(SIZES)}
@@ -45,6 +46,7 @@ def config(name, minutes):
         **SIZES[name],
         "out_dir": f"/kaggle/working/{{name}}",
         "total_tokens": TOTAL_TOKENS,
+        "micro_batch_size": MICRO_BATCH,
         "time_limit_hours": minutes / 60,
         "save_every_min": 10,
         "export_every_min": 600,
@@ -65,17 +67,30 @@ if r.returncode != 0:
     raise RuntimeError("データセットに足りないファイルがあります(上の一覧)。学習は始めていません")
 """
 
-RUN = """import torch, subprocess, time
+RUN = """# 1 つの大きさが落ちても、止めずに次へ進む。止まったまま終わらないときは、時間の上限 + 15 分で止める
+import os, signal, subprocess, time, torch
 n = torch.cuda.device_count()
 print("GPU:", n)
 !nvidia-smi --query-gpu=name,memory.total --format=csv
+RESULTS = []
 for name, minutes in RUNS:
     path = config(name, minutes)
     t0 = time.time()
-    r = subprocess.run(["torchrun", "--standalone", f"--nproc_per_node={n}", "/kaggle/working/train.py", path])
-    print(f"== {name}({minutes} 分): 終わりのコード {r.returncode}、{time.time() - t0:.0f} 秒", flush=True)
-    if r.returncode != 0:
-        break
+    p = subprocess.Popen(
+        ["torchrun", "--standalone", f"--nproc_per_node={n}", "/kaggle/working/train.py", path],
+        start_new_session=True,  # 止めるときに、この回で起動したものだけを、まとめて止めるため
+    )
+    try:
+        code = p.wait(timeout=minutes * 60 + 15 * 60)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
+        code = "時間切れで止めた"
+    RESULTS.append((name, minutes, code, round(time.time() - t0)))
+    print(f"== {name}({minutes} 分): 終わりのコード {code}、{time.time() - t0:.0f} 秒", flush=True)
+print()
+for name, minutes, code, sec in RESULTS:
+    print(f"{name}({minutes} 分): {'OK' if code == 0 else '落ちた(' + str(code) + ')'}、{sec} 秒")
 """
 
 SUMMARY = """# 結果のまとめ(VM に持っていくのは、各フォルダの export/ の一番新しいもの)
@@ -87,7 +102,7 @@ for log in sorted(glob.glob("/kaggle/working/*/log.jsonl")):
         r = json.loads(line)
         if "tok_s" in r:
             speeds.append(r["tok_s"])
-        if r.get("event") in ("start", "resume", "fresh", "val", "time_limit", "end", "export") or "params" in r:
+        if r.get("event") in ("start", "resume", "fresh", "micro_batch", "val", "time_limit", "memory", "oom", "end", "export") or "params" in r:
             r.pop("cfg", None)
             print(r)
     if speeds:

@@ -15,6 +15,7 @@ experiments/zenz-train/train.py(A)をもとに、次を変えたもの:
 チェックポイント・時間の上限・書き出しは A と同じ。
 """
 
+import contextlib
 import glob
 import gzip
 import hashlib
@@ -26,6 +27,9 @@ import shutil
 import sys
 import time
 from pathlib import Path
+
+# GPU のメモリの切れ端を減らす。torch を読み込む前に決める必要がある
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 import numpy as np
 import torch
@@ -50,7 +54,12 @@ DEFAULTS = {
     "save_every_min": 30,
     "export_every_min": 120,
     "keep_ckpt": 2,
-    "batch_size": 128,  # GPU 1 枚あたり
+    "batch_size": 128,  # GPU 1 枚あたり(1 step は batch_size × GPU の数)
+    # 1 回に流す件数。batch_size より小さければ、何回かに分けて流し、勾配をためて 1 step にする。
+    # 0 なら batch_size。始める前に一番長い文の長さで試し、メモリに収まらなければ半分にしていく
+    "micro_batch_size": 0,
+    "memory_margin": 0.9,  # 試しのときのメモリの最大が、GPU のメモリのこの割合を超えたら、件数を半分にする
+    "attn_implementation": "sdpa",  # 注意の計算。sdpa は、長さ×長さの表をメモリに持たない
     "pool_batches": 50,  # これだけのバッチ分を一度に引いて、長さの近いものをまとめる
     "lr": 1e-3,
     "min_lr_ratio": 0.1,
@@ -277,6 +286,84 @@ def collate(splits, items, device):
     return x.to(device, non_blocking=True), y.to(device, non_blocking=True), mask.to(device, non_blocking=True)
 
 
+def loss_sum(logits, y):
+    """表記と </s> の部分の損失の合計(平均ではない)。勾配をためるときに、件数ではなくトークンの数で割るため。"""
+    return torch.nn.functional.cross_entropy(
+        logits[:, :-1].float().reshape(-1, logits.size(-1)), y[:, 1:].reshape(-1), ignore_index=-100, reduction="sum"
+    )
+
+
+def gib(n):
+    return round(n / 2**30, 2)
+
+
+def memory_stats(device):
+    """この GPU の、学習を始めてからのメモリの最大(GiB)。"""
+    if not CUDA:
+        return None
+    return {
+        "max_allocated_gib": gib(torch.cuda.max_memory_allocated(device)),
+        "max_reserved_gib": gib(torch.cuda.max_memory_reserved(device)),
+        "total_gib": gib(torch.cuda.get_device_properties(device).total_memory),
+    }
+
+
+def all_memory(run, device):
+    """すべての GPU の memory_stats を、rank の順に集める。"""
+    mine = memory_stats(device)
+    if mine is None or run.world == 1:
+        return [mine]
+    out = [None] * run.world
+    dist.all_gather_object(out, mine)
+    return out
+
+
+def fit_micro_batch(run, model, cfg, vocab_size, max_len, n_params, device):
+    """1 回に流す件数を決める。一番長い文の長さで、前向きと後ろ向きを試し、収まらなければ半分にする。
+
+    GPU ごとに結果が違っても困らないように、どれか 1 枚でも収まらなければ、全部で半分にする。
+    最大のメモリに、AdamW の状態(パラメータの 2 倍、fp32)を足して、memory_margin を超えないことも見る。
+    """
+    micro = min(cfg["micro_batch_size"] or cfg["batch_size"], cfg["batch_size"])
+    if not CUDA:
+        return micro
+    limit = torch.cuda.get_device_properties(device).total_memory * cfg["memory_margin"]
+    while True:
+        torch.cuda.empty_cache()
+        torch.cuda.reset_peak_memory_stats(device)
+        ok, err = 1, ""
+        try:
+            x = torch.randint(4, vocab_size, (micro, max_len), device=device)
+            with amp():
+                logits = model(input_ids=x, attention_mask=torch.ones_like(x)).logits
+            loss_sum(logits, x).backward()
+            peak = torch.cuda.max_memory_allocated(device) + 2 * 4 * n_params
+            if peak > limit:
+                ok, err = 0, f"最大 {gib(peak)} GiB(AdamW の分を含む)が上限 {gib(limit)} GiB を超える"
+        except torch.OutOfMemoryError:
+            ok, err = 0, "メモリ不足"
+        x = logits = None
+        model.zero_grad(set_to_none=True)
+        torch.cuda.empty_cache()
+        flag = torch.tensor([ok], device=device)
+        if run.world > 1:
+            dist.all_reduce(flag, op=dist.ReduceOp.MIN)
+        if flag.item():
+            run.log(
+                f"1 回に流す件数: {micro}({max_len} トークンで試した。最大 {gib(torch.cuda.max_memory_allocated(device))} GiB)",
+                event="micro_batch",
+                micro_batch=micro,
+                probe_len=max_len,
+                probe_max_allocated_gib=gib(torch.cuda.max_memory_allocated(device)),
+            )
+            torch.cuda.reset_peak_memory_stats(device)
+            return micro
+        run.log(f"  {micro} 件では収まらない({err or 'ほかの GPU'})。半分にする")
+        if micro == 1:
+            sys.exit("1 件でもメモリに収まりません")
+        micro //= 2
+
+
 def lr_at(step, total, cfg):
     if step < cfg["warmup_steps"]:
         return cfg["lr"] * (step + 1) / cfg["warmup_steps"]
@@ -299,7 +386,7 @@ def latest_checkpoint(cfg):
 
 
 @torch.no_grad()
-def val_loss(run, model, val, cfg, device):
+def val_loss(run, model, val, cfg, device, micro):
     """材料ごとの検証用の loss(表記と </s> の部分だけ)。"""
     out = {}
     model.eval()
@@ -307,13 +394,11 @@ def val_loss(run, model, val, cfg, device):
         n = min(cfg["val_loss_samples"], len(val[name]))
         ids = list(range(run.rank, n, run.world))
         total = torch.zeros(2, device=device)
-        for k in range(0, len(ids), cfg["batch_size"]):
-            x, y, m = collate(val, [(name, i) for i in ids[k : k + cfg["batch_size"]]], device)
+        for k in range(0, len(ids), micro):
+            x, y, m = collate(val, [(name, i) for i in ids[k : k + micro]], device)
             with amp():
                 logits = model(input_ids=x, attention_mask=m).logits
-            total[0] += torch.nn.functional.cross_entropy(
-                logits[:, :-1].float().reshape(-1, logits.size(-1)), y[:, 1:].reshape(-1), ignore_index=-100, reduction="sum"
-            )
+            total[0] += loss_sum(logits, y)
             total[1] += (y[:, 1:] != -100).sum()
         if run.world > 1:
             dist.all_reduce(total)
@@ -423,6 +508,7 @@ def main():
         torch=torch.__version__,
         transformers=transformers.__version__,
         world=run.world,
+        alloc_conf=os.environ.get("PYTORCH_CUDA_ALLOC_CONF", ""),
         cfg=cfg,
     )
     used = sorted({n for p in cfg["phases"] for n in p["weights"]})
@@ -457,10 +543,16 @@ def main():
         bos_token_id=2,
         eos_token_id=3,
         pad_token_id=PAD_ID,
+        attn_implementation=cfg["attn_implementation"],
     )
     model = GPT2LMHeadModel(mcfg).to(device)
     nparams = sum(q.numel() for q in model.parameters())
-    run.log(f"モデル: {cfg['n_layer']} 層 × {cfg['n_embd']}、{nparams / 1e6:.1f}M パラメータ", params=nparams)
+    attn = getattr(model.config, "_attn_implementation", "?")
+    run.log(
+        f"モデル: {cfg['n_layer']} 層 × {cfg['n_embd']}、{nparams / 1e6:.1f}M パラメータ、注意の計算 {attn}",
+        params=nparams,
+        attn=attn,
+    )
     decay = [q for _, q in model.named_parameters() if q.dim() >= 2]
     no_decay = [q for _, q in model.named_parameters() if q.dim() < 2]
     opt = torch.optim.AdamW(
@@ -499,15 +591,18 @@ def main():
                 exact_rows[n] = read_jsonl(data_dir / n, "val.jsonl.gz", cfg["val_exact_samples"])
 
     raw = model
+    model.train()
+    max_len = max(int(s.lengths.max()) for s in list(train.values()) + list(val.values()))
+    micro = fit_micro_batch(run, model, cfg, manifest["vocab_size"], max_len, nparams, device)
+    run.log(f"1 step {gb} 件 = GPU {run.world} 枚 × {cfg['batch_size']} 件(1 回 {micro} 件ずつ流して、勾配をためる)")
     if run.world > 1:
         model = DDP(model, device_ids=[run.local] if CUDA else None)
-    model.train()
 
     info = {"name": cfg["name"], "params": nparams, "data": manifest}
     mixer = Mixer(cfg, train, run.world)
 
     def evaluate(tag):
-        vl = val_loss(run, model, val, cfg, device)
+        vl = val_loss(run, model, val, cfg, device, micro)
         ex = val_exact(raw, tok, exact_rows, eos, device) if run.main else None
         run.log(f"  {tag} val loss {vl} 一致 {ex}", event="val", step=state["step"], val_loss=vl, exact=ex)
         if run.world > 1:
@@ -522,34 +617,48 @@ def main():
         batches, after, drawn = mixer.pool(state, state["pool_start"] / total)
         while state["pos"] < len(batches):
             gbatch = batches[state["pos"]]
-            x, y, m = collate(train, gbatch[run.rank :: run.world], device)
+            mine = gbatch[run.rank :: run.world]
+            chunks = [collate(train, mine[k : k + micro], device) for k in range(0, len(mine), micro)]
+            # この GPU の 1 step 分の、損失を数えるトークンの数。これで割ると、分けずに流したときの平均と同じになる
+            n_target = max(1, sum(int((y[:, 1:] != -100).sum()) for _, y, _ in chunks))
             for g in opt.param_groups:
                 g["lr"] = lr_at(state["step"], total, cfg)
-            with amp():
-                loss = model(input_ids=x, attention_mask=m, labels=y).loss
             opt.zero_grad(set_to_none=True)
-            scaler.scale(loss).backward()
+            loss = torch.zeros((), device=device)
+            for j, (x, y, m) in enumerate(chunks):
+                # 最後の回だけ、GPU どうしで勾配を合わせる
+                sync = model.no_sync() if run.world > 1 and j < len(chunks) - 1 else contextlib.nullcontext()
+                with sync:
+                    with amp():
+                        logits = model(input_ids=x, attention_mask=m).logits
+                    part = loss_sum(logits, y) / n_target
+                    scaler.scale(part).backward()
+                loss += part.detach()
+                logits = part = None
             scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(model.parameters(), cfg["grad_clip"])
             scaler.step(opt)
             scaler.update()
             state["step"] += 1
             state["pos"] += 1
-            n_tok = int(m.sum()) * run.world
+            n_tok = sum(int(m.sum()) for _, _, m in chunks) * run.world
             state["tokens"] += n_tok
             tok_log += n_tok
 
             if state["step"] % cfg["log_every"] == 0:
                 dt = time.time() - t_log
+                mem = memory_stats(device)
                 run.log(
                     f"step {state['step']}/{total} loss {loss.item():.4f} lr {opt.param_groups[0]['lr']:.2e} "
-                    f"{tok_log / dt:.0f} tok/s {state['tokens'] / 1e6:.0f}M tok {run.hours():.2f} h",
+                    f"{tok_log / dt:.0f} tok/s {state['tokens'] / 1e6:.0f}M tok {run.hours():.2f} h"
+                    + (f" メモリ最大 {mem['max_allocated_gib']} GiB" if mem else ""),
                     step=state["step"],
                     loss=round(loss.item(), 5),
                     lr=opt.param_groups[0]["lr"],
                     tok_s=round(tok_log / dt),
                     tokens=state["tokens"],
                     hours=round(run.hours(), 3),
+                    mem=mem,
                 )
                 t_log, tok_log = time.time(), 0
 
@@ -589,6 +698,15 @@ def main():
             state["cursors"] = {k: list(v) for k, v in after.items()}
 
     evaluate("終わり:")
+    mems = all_memory(run, device)
+    if mems[0]:
+        run.log(
+            "GPU のメモリの最大: "
+            + "、".join(f"GPU {r} {m['max_allocated_gib']} GiB(確保 {m['max_reserved_gib']} / {m['total_gib']} GiB)" for r, m in enumerate(mems)),
+            event="memory",
+            micro_batch=micro,
+            gpus=mems,
+        )
     run.log(f"終わり: step {state['step']}、{state['tokens'] / 1e6:.0f}M トークン", event="end", step=state["step"], tokens=state["tokens"])
     if run.main:
         save_checkpoint(run, raw, opt, scaler, state, cfg)
@@ -600,4 +718,16 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except torch.OutOfMemoryError:
+        # どこで、どれだけ使っていたかを残してから落ちる(ノートブックのまとめで見る)
+        rank = int(os.environ.get("RANK", 0))
+        mem = memory_stats(torch.device("cuda", int(os.environ.get("LOCAL_RANK", 0))))
+        rec = {"event": "oom", "rank": rank, "mem": mem}
+        print(f"GPU のメモリ不足(rank {rank}): {mem}", flush=True)
+        if rank == 0 and len(sys.argv) > 1 and not sys.argv[1].startswith("--"):
+            out = Path(json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")).get("out_dir", DEFAULTS["out_dir"]))
+            with open(out / "log.jsonl", "a", encoding="utf-8") as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        raise
