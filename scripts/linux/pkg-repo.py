@@ -7,8 +7,10 @@
   pkg-repo.py sign-rpm   --public-key ASC --signing-key FPR FILE...
   pkg-repo.py publish    --store STORE --channel stable|rc --public-key ASC --signing-key FPR
                          --repo-file FILE [--attest-repo OWNER/REPO] DEB RPM
+  pkg-repo.py check-trial --store STORE/test/<名前> --public-key ASC DEB
+  pkg-repo.py clean-trial --store STORE/test/<名前>
 
-STORE は s3://<バケット>(AWS CLI を使う。R2 の鍵は、AWS の環境変数で渡す)か、手元のフォルダ(検査用)。
+STORE は s3://<バケット>[/<場所>](AWS CLI を使う。R2 の鍵は、AWS の環境変数で渡す)か、手元のフォルダ(検査用)。
 GPG は GNUPGHOME の鍵を使う。秘密鍵とパスフレーズは PKG_GPG_SUBKEY と PKG_GPG_PASSPHRASE で渡す。
 
 守ること:
@@ -106,29 +108,30 @@ class S3Store:
     TYPES = {".gz": "application/gzip", ".xml": "application/xml", ".asc": "text/plain", ".repo": "text/plain; charset=utf-8"}
 
     def __init__(self, url):
-        self.bucket = url.removeprefix("s3://").rstrip("/")
+        self.bucket, _, path = url.removeprefix("s3://").strip("/").partition("/")
+        self.prefix = f"{path}/" if path else ""
 
     def api(self, operation, *args, **kwargs):
         return run("aws", "s3api", operation, "--bucket", self.bucket, *args, **kwargs)
 
     def list(self, prefix):
         # 1,000 件を超えても、AWS CLI が続きを読む
-        out = self.api("list-objects-v2", "--prefix", prefix, "--output", "json", stdout=subprocess.PIPE).stdout
+        out = self.api("list-objects-v2", "--prefix", self.prefix + prefix, "--output", "json", stdout=subprocess.PIPE).stdout
         objects = json.loads(out or b"{}").get("Contents") or []
-        return {o["Key"]: datetime.datetime.fromisoformat(o["LastModified"]).timestamp() for o in objects}
+        return {o["Key"].removeprefix(self.prefix): datetime.datetime.fromisoformat(o["LastModified"]).timestamp() for o in objects}
 
     def get(self, key, path):
-        self.api("get-object", "--key", key, path, stdout=subprocess.DEVNULL)
+        self.api("get-object", "--key", self.prefix + key, path, stdout=subprocess.DEVNULL)
 
     def put(self, key, path, cache, new_only=False):
-        args = ["--key", key, "--body", path, "--cache-control", cache]
+        args = ["--key", self.prefix + key, "--body", path, "--cache-control", cache]
         args += ["--content-type", self.TYPES.get(Path(key).suffix, "application/octet-stream")]
         if new_only:
             args += ["--if-none-match", "*"]  # 同じ名前があれば、R2 が断る
         self.api("put-object", *args, stdout=subprocess.DEVNULL)
 
     def delete(self, key):
-        self.api("delete-object", "--key", key, stdout=subprocess.DEVNULL)
+        self.api("delete-object", "--key", self.prefix + key, stdout=subprocess.DEVNULL)
 
 
 def open_store(url):
@@ -436,6 +439,47 @@ def publish(args):
     print(f"公開しました: {args.channel}")
 
 
+# ---- 試し(test/ の下だけ) ----
+
+
+def open_trial(url):
+    if not re.search(r"/test/[0-9A-Za-z-]+$", url):
+        raise Error(f"試しの場所は、test/<名前> だけです: {url}")
+    return open_store(url)
+
+
+def check_trial(args):
+    """公開した名前のファイルの差し替えを、置き場所が断ること"""
+    store = open_trial(args.store)
+    key = f"{POOL}/{Path(args.deb).name}"
+    if key not in store.list(POOL + "/"):
+        raise Error(f"試しのファイルが見つかりません: {key}")
+    try:
+        store.put(key, args.public_key, IMMUTABLE, new_only=True)
+    except (Error, subprocess.CalledProcessError):
+        pass
+    with tempfile.TemporaryDirectory() as tmp:
+        got = Path(tmp) / "got"
+        store.get(key, got)
+        if sha256(got) != sha256(args.deb):
+            raise Error("同じ名前のファイルを差し替えられました")
+    print("差し替えを断る: OK")
+
+
+def clean_trial(args):
+    store = open_trial(args.store)
+    keys = store.list("")
+    for key in keys:
+        store.delete(key)
+    left = store.list("")
+    if left:
+        raise Error(f"試しのファイルが残っています: {sorted(left)}")
+    print(f"試しのファイルを消しました: {len(keys)} 個")
+    root = open_store(args.store[: args.store.rindex("/test/")])
+    for prefix in ("apt/", "rpm/", "keys/", "test/"):
+        print(f"{prefix}: {len(root.list(prefix))} 個")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -455,6 +499,9 @@ def main():
     p.add_argument("--attest-repo")
     p.add_argument("deb")
     p.add_argument("rpm")
+
+    command("check-trial", check_trial, "--store", "--public-key").add_argument("deb")
+    command("clean-trial", clean_trial, "--store")
 
     args = parser.parse_args()
     try:

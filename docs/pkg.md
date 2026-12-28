@@ -310,6 +310,8 @@ gpgkey=https://pkg.kinamoci.app/keys/kinamoci-archive-keyring.asc
 
 作ったもの: [pkg.yml](../.github/workflows/pkg.yml)、目次と署名は `scripts/linux/pkg-repo.py`(検査は `test-pkg-repo.sh`。CI の `linux-repo` が動かす)。シークレットか公開鍵が足りないときは、公開の手順だけを飛ばし、警告を出して成功で終わる。そろえてから、同じタグでもう一度動かせばよい。
 
+公開せずに試すときは、`trial` を付けて `main` で動かす。本物の鍵で署名し、R2 の `test/<実行の番号>/` の下だけに置き、`pkg.kinamoci.app` から 3 つのコンテナに入れて確かめ、最後に消す。リリースと、`apt/`・`rpm/`・`keys/` には書き込まない。
+
 1. `release.yml`(RC は `prerelease.yml`)が、最後に `pkg.yml` を別の実行として動かす。R2 が止まっていても、Windows 版のリリースは失敗にならない。`pkg.yml` だけをやり直せる
 2. リリースから `.tar.zst` を取り、来歴の証明を確かめる
 3. `.deb` と `.rpm` に詰め、`.rpm` に署名する
