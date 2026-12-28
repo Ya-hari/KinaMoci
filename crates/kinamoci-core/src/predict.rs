@@ -10,6 +10,7 @@ use std::collections::HashMap;
 use kinamoci_dict::ngram::{BOS, EOS, NgramModel, UNK};
 
 use crate::learning::Learning;
+use crate::ranked::prediction_key;
 use crate::{Converter, Segment};
 
 /// 読みを区切って続きを補うのに要る、末尾の文字数。1 文字だけの入力は、[`predict_first`] で扱う。
@@ -58,6 +59,9 @@ pub const CHAIN: f64 = 0.7;
 /// 打ったままの変換より、確率(常用対数)がこれより多く低い続きは、出さない(2.0 は 100 分の 1)。
 /// 「〜がしない」と打ち終えた所で、「しない」を「市内」の始まりと読んだ続きを出さないため。
 const MARGIN: f64 = 2.0;
+
+/// 前に選んだ予測を、確率の順の何番目まで探すか。
+const PICK_SEARCH: usize = 30;
 
 /// オタクパックの語を予測に出すのは、読みをこの文字数まで打ってから(短いと、関係のない語が出やすい)。
 pub(crate) const PACK_PREFIX: usize = 3;
@@ -131,6 +135,18 @@ impl Converter {
 ///
 /// `chain` より高い確率で次の語が決まるときは、つなげて 1 件にする(1.0 以上なら、つなげない)。
 pub fn predict(converter: &Converter, reading: &str, limit: usize, chain: f64) -> Vec<Prediction> {
+    predict_with(converter, reading, None, limit, chain)
+}
+
+/// [`predict`] に、覚えたもの(`learned`)を使う。使うのは、順位を決めた語([`crate::ranked`])が当てはまるときだけで、
+/// 利用者が前に選んだ予測を、その語より上にする。
+pub fn predict_with(
+    converter: &Converter,
+    reading: &str,
+    learned: Option<&Learning>,
+    limit: usize,
+    chain: f64,
+) -> Vec<Prediction> {
     let Some((model, _)) = converter.language_model.get() else {
         return Vec::new();
     };
@@ -181,8 +197,19 @@ pub fn predict(converter: &Converter, reading: &str, limit: usize, chain: f64) -
     }
     candidates.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.id.cmp(&b.id)));
 
+    // 順位を決めた語が当てはまるとき: 前に選んだ予測。件数に入らなくても、見つけたら出す
+    let picks: Vec<&str> = learned.map_or_else(Vec::new, |learned| {
+        let words = converter.predicted_ranks(reading, &offsets);
+        words
+            .iter()
+            .filter_map(|(_, w)| learned.preferred(None, &prediction_key(&w.reading)))
+            .collect()
+    });
+    let mut picked: Option<Prediction> = None;
+
     let mut out: Vec<Prediction> = Vec::new();
     let mut texts: Vec<String> = Vec::new();
+    let search = if picks.is_empty() { limit } else { PICK_SEARCH };
     for c in candidates {
         let head: String = segments[..c.segment]
             .iter()
@@ -202,8 +229,13 @@ pub fn predict(converter: &Converter, reading: &str, limit: usize, chain: f64) -
         };
         let (_, v) = context(&ids, c.segment);
         extend(model, (v, c.id), chain, &mut prediction);
-        out.push(prediction);
-        if out.len() == limit {
+        if out.len() < limit {
+            out.push(prediction);
+        } else if picks.contains(&prediction.word.as_str()) {
+            picked = Some(prediction);
+            break;
+        }
+        if texts.len() >= search.max(limit) {
             break;
         }
     }
@@ -214,13 +246,27 @@ pub fn predict(converter: &Converter, reading: &str, limit: usize, chain: f64) -
         out.truncate(limit - 1);
         out.push(prediction);
     }
-    place_ranked(converter, reading, &segments, &offsets, limit, &mut out);
+    // 前に選んだ予測は、順位を決めた語より上。先に抜いておく(順位を決めた語を差し込むと、押し出されることがある)
+    let is_picked = |p: &Prediction| picks.contains(&p.word.as_str());
+    if let Some(at) = out.iter().position(is_picked) {
+        picked = Some(out.remove(at));
+    }
+    place_ranked(
+        converter, reading, &segments, &offsets, learned, limit, &mut out,
+    );
+    if let Some(at) = out.iter().position(is_picked) {
+        picked = Some(out.remove(at));
+    }
+    if let Some(prediction) = picked {
+        out.insert(0, prediction);
+        out.truncate(limit);
+    }
     // 変換の 1 位に決めた語は、予測より前の部分でも、その語にする
     if out.iter().any(|p| !p.head.is_empty()) {
         for p in &mut out {
             let before = offsets.iter().take_while(|&&at| at < p.start).count();
             p.head = converter
-                .place_first(segments[..before].to_vec())
+                .place_first(segments[..before].to_vec(), learned)
                 .iter()
                 .map(|s| s.surface.as_str())
                 .collect();
@@ -230,17 +276,23 @@ pub fn predict(converter: &Converter, reading: &str, limit: usize, chain: f64) -
 }
 
 /// 予測の順位を決めた語([`crate::ranked`])を、その順位に置く。打った読みと同じ読みの語も出す。
+/// 利用者が、変換でその読みに別の表記を選んでいれば、最後に置く。
 fn place_ranked(
     converter: &Converter,
     reading: &str,
     segments: &[Segment],
     offsets: &[usize],
+    learned: Option<&Learning>,
     limit: usize,
     out: &mut Vec<Prediction>,
 ) {
     let mut found: Vec<(u8, usize, usize, Prediction)> = Vec::new();
     for (i, word) in converter.predicted_ranks(reading, offsets) {
         if let Some(rank) = word.predict {
+            let rank = match word.preferred_instead(learned) {
+                Some(_) => u8::MAX,
+                None => rank,
+            };
             let start = offsets[i];
             let prediction = Prediction {
                 reading: format!("{}{}", &reading[..start], word.reading),
@@ -322,9 +374,13 @@ pub fn predict_first(
         word: word.to_string(),
     };
     let mut out: Vec<Prediction> = learned.map_or_else(Vec::new, |learned| {
+        // 覚えていても出さない語(パックがオフのときの、順位を決めた語など)を除く
+        let more = converter.all_ranked_words().len();
         learned
-            .words_starting_with(reading, LEARNED.min(limit))
+            .words_starting_with(reading, LEARNED.min(limit) + more)
             .into_iter()
+            .filter(|(reading, surface)| !converter.only_when_chosen(reading, surface))
+            .take(LEARNED.min(limit))
             .map(|(reading, surface)| whole(reading, surface))
             .collect()
     });
@@ -496,7 +552,7 @@ pub(crate) mod tests {
                 .map(Prediction::text)
                 .collect()
         };
-        // 既定はオフ
+        converter.set_pack_enabled("otaku", false);
         assert!(shown(&converter, "てんき").is_empty());
         converter.set_pack_enabled("otaku", true);
         // 短く終わるほうを 1 つだけ。2 文字までと、打ち終えた語は出さない
