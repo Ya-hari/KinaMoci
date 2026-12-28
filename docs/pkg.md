@@ -2,7 +2,7 @@
 
 **状態: 設計だけ(2026-12-28)。まだ何も作っていない。** 1.1.0 に入れる予定で、1.1.0 のリリース([#355](https://github.com/Ya-hari/KinaMoci-ime/pull/355))は、これがそろうまで出さない。
 
-`pkg.kinamoci.app` は、Cloudflare R2 のバケット `kinamoci-pkg` に置いた静的なファイルを、そのまま出すだけの場所。プログラム(Workers)は動かさない。配るのは次の 2 つ。
+`pkg.kinamoci.app` は、Cloudflare R2 のバケット `kinamoci-pkg` に置いた静的なファイルを、そのまま出すだけの場所。動かすプログラムは、[落とされた回数を数える小さな Worker](#6-落とされた回数を数える)だけ。配るのは次の 2 つ。
 
 - **辞書パック**(Windows の設定画面から入れる)
 - **Linux のパッケージ**(apt と dnf)
@@ -17,8 +17,9 @@
 | .deb と .rpm | 今の `.tar.zst` の中身を詰め直す。ビルドは 1 回だけ |
 | 署名の鍵 | apt と dnf のためだけの GPG の鍵を新しく作る。Actions に置くのは副鍵だけ |
 | R2 に上げる所 | 専用のワークフロー 2 つ。コードのビルドはせず、出来上がったものを置く |
+| 落とされた回数 | 本体のファイルの前だけに小さな Worker を置き、名前と回数だけを D1 に残す |
 
-決めてほしいことは、[最後の一覧](#7-持ち主が決めること)にある。
+決めてほしいことは、[最後の一覧](#8-持ち主が決めること)にある。
 
 ## 1. 置き場所の作り
 
@@ -37,7 +38,7 @@ apt/
   pool/main/k/kinamoci-ime/kinamoci-ime_1.1.0-1_amd64.deb
 rpm/
   stable/x86_64/repodata/repomd.xml, repomd.xml.asc, …
-  stable/x86_64/kinamoci-ime-1.1.0-1.x86_64.rpm
+  stable/x86_64/Packages/kinamoci-ime-1.1.0-1.x86_64.rpm
   rc/x86_64/…
   kinamoci.repo                     dnf の設定ファイル
 keys/
@@ -345,7 +346,7 @@ GitHub の環境(environment)`pkg` を作り、`main` からだけ使えるよ�
 
 - **IME から送るのは「このファイルをください」という頼みだけ。** 入力の内容、学習、ユーザー辞書、設定、利用状況、利用者を見分ける番号は送らない。URL にも、それらを付けない
 - 今のパックの一覧や版も送らない。新しいかどうかは、一覧を受け取ったあとに、パソコンの中で比べる
-- 運営者は、`pkg` のアクセスを 1 件ずつ残す設定(Logpush など)をしない。Cloudflare の管理画面には、回数や国などの集計が出る。どこまで見えるか、Cloudflare がどれだけ残すかは**未確認**
+- 運営者は、`pkg` のアクセスを 1 件ずつ残す設定(Workers Logs、Logpush など)をしない。落とされた回数を数えるために残すのは、ファイルの名前と回数だけ([6 章](#6-落とされた回数を数える))。Cloudflare の管理画面には、回数や国などの集計が出る。どこまで見えるか、Cloudflare がどれだけ残すかは**未確認**
 - 利用者の数を数える仕組み(dnf の `countme` など)は使わない
 
 ### ポリシーの直し方の案
@@ -360,17 +361,122 @@ GitHub の環境(environment)`pkg` を作り、`main` からだけ使えるよ�
 
 **「3. 公式サイト」の「アクセスの記録」** — 最後に次を足す。
 
-> pkg.kinamoci.app では、運営者は、アクセスを 1 件ずつの記録として残しません。Cloudflare の管理画面で、回数などの集計を見ることがあります。
+> pkg.kinamoci.app では、落とされた回数を知るために、辞書パックと Linux のパッケージのファイルの名前と、その回数の合計だけを、Cloudflare のデータベースに残します。この回数は、公式サイトの累計ダウンロード数に入れます。IP アドレスや時刻、利用者を見分けられるものは残さず、アクセスを 1 件ずつの記録としても残しません。回数の合計は、消さずに残します。このほかに、Cloudflare の管理画面で、回数などの集計を見ることがあります。
 
 この文は、上の「未確認」を管理画面で確かめてから確定する。
 
 **「改定の履歴」**
 
-> - 版 2.5(日付): 辞書パックと Linux のパッケージを pkg.kinamoci.app から配ることを足した
+> - 版 2.5(日付): 辞書パックと Linux のパッケージを pkg.kinamoci.app から配ることと、その回数を数えることを足した
 
 「1. IME 本体」は直さない。IME 本体がネットにつながらないことは、変わらない。
 
-## 6. PR の分け方と順番
+## 6. 落とされた回数を数える
+
+pkg から落とされた回数も、サイトの「累計ダウンロード」に入れる。
+
+### 形
+
+`pkg.kinamoci.app` の前に、小さな Worker(`kinamoci-pkg`)を置く。**全部の前ではなく、本体のファイルがある 4 か所だけ**に置く。
+
+| Worker を通すルート | 中身 |
+|---|---|
+| `pkg.kinamoci.app/apt/pool/*` | `.deb` |
+| `pkg.kinamoci.app/rpm/stable/x86_64/Packages/*` | `.rpm`(正式な版) |
+| `pkg.kinamoci.app/rpm/rc/x86_64/Packages/*` | `.rpm`(RC) |
+| `pkg.kinamoci.app/packs/files/*` | 辞書パック |
+
+- `InRelease`・`Packages`・`repomd.xml`・`index.json`・公開鍵は、Worker を通らず、R2 から直接出る。**数えようがなく、無料枠も使わず、Worker が壊れても影響を受けない**
+- ルートには `*.deb` のような途中の `*` を書けない。そのため、`.rpm` は目次と別の `Packages/` に置く
+
+流れ:
+
+1. Worker は、届いた頼みをそのまま後ろの R2 に渡し、返ってきたものをそのまま利用者に返す。続きからの読み込みやキャッシュは、R2 と Cloudflare に任せる
+2. 下の「数えるとき」に合えば、返したあとに(`waitUntil`)、D1 の数を 1 増やす
+3. 数えるのに失敗しても、ファイルはそのまま届く
+
+**止まったときの備え:** ルートの設定を「Fail open」にする。Workers の 1 日の上限を超えると、Worker を飛ばして R2 から直接出る(その間は数えない)。Worker の中のエラーでも同じになるように、`passThroughOnException` を使う。
+
+R2 のカスタムドメインの前にルートを置く形は、公式の文書にはっきりした例を見つけられず、**動くかは未確認。最初に試す。** 動かないときは、Worker がドメインを受け持ち、R2 を直接読む形にする。その場合は目次も Worker を通り、「Fail open」の備えもなくなる。
+
+### 数えるとき
+
+すべてに合うときだけ、1 回と数える。
+
+| 見るもの | 数える | 数えない |
+|---|---|---|
+| 頼み方 | `GET` | `HEAD` など |
+| 結果 | 200 か 206 | 304(変わっていない)、404、エラー |
+| 読む範囲(`Range`) | 指定なし、または 0 バイト目から | 途中から(続きの読み込み、分けた読み込みの 2 つ目以降) |
+| ファイルの名前 | 決まった形の `.deb`・`.rpm`・`.kmdic` | それ以外 |
+
+- 数えるのは「落とし始めた回数」。途中でやめた分も入り、最初からやり直すと 2 回になる
+- `apt upgrade` や `dnf upgrade` での更新も 1 回と数える。人数ではない
+- 公開のあとの確かめ(4 章)の分も、少し混ざる
+- だれでも何度でも落とせるので、わざと増やすことは防げない
+
+### 残すもの
+
+`kinamoci-typing`(サイトが急ぎ打ちに使っている D1)に、表を 1 つ足す。
+
+```sql
+CREATE TABLE pkg_downloads (
+  file TEXT PRIMARY KEY,      -- 例: kinamoci-ime_1.1.0-1_amd64.deb、packs/names/1
+  count INTEGER NOT NULL
+) WITHOUT ROWID;
+```
+
+```sql
+INSERT INTO pkg_downloads (file, count) VALUES (?1, 1)
+  ON CONFLICT (file) DO UPDATE SET count = count + 1;
+```
+
+- **残すのは、ファイルの名前と回数だけ。** 時刻、IP アドレス、国、プログラムの名前(User-Agent)、利用者を見分けられるものは、書かない
+- 名前は、決まった形から作り直したものを書く。URL をそのまま書かないので、変な行は増えない
+- R2 から古い版を消しても、行は残す(累計が減らないように)
+- **Worker のアクセスの記録(Workers Logs)を、設定で必ずオフにする。** 新しい Worker は最初からオンで、IP アドレスが残ってしまう。サイトの Worker は、記録を残す設定(最長 7 日)なので、**pkg の処理をサイトの Worker に足さず、別の Worker にする**
+
+### 置き場所の比べ方
+
+| 案 | 良い点 | 悪い点 |
+|---|---|---|
+| **1. 今の D1 に表を足す(第 1 案)** | 増えるものが少ない。サイトの Worker は、もうこの D1 につながっている。数が正確で、ずっと残る | pkg の Worker から、急ぎ打ちの記録も読み書きできてしまう(D1 の権限は、表ごとに分けられない) |
+| 1'. pkg 用の D1 を別に作る | 1 と同じで、急ぎ打ちの記録に触れない。無料枠は 10 個まで | サイトの設定に、つなぐ D1 が 1 つ増える |
+| 2. Workers Analytics Engine | 書き込みが軽い(無料枠は 1 日 10 万件) | **3 か月で消える**ので、累計は別に残す必要がある。多いときは標本からの推定になる。読むのに API の鍵が要る |
+| 3. Workers KV | サイトがもう使っている | 書き込みが 1 日 1,000 回、同じ名前には 1 秒 1 回まで。同時に来ると数え落とす |
+| 4. Worker を置かず、R2 の集計を読む | 配る経路に何も足さない。止まる心配がない | 正確ではない(下) |
+
+**案 4 について:** Cloudflare の集計(GraphQL の `r2OperationsAdaptiveGroups`)には、**ファイルの名前ごとの操作の回数がある。** サイトの Worker が毎日読んで足していけば、pkg の Worker は要らない。ただし、読めるのは 31 日分までで、標本からの推定になることがある。分けた読み込みを 1 回にまとめられず、キャッシュから返した分は入らない見込み(未確認)。集計を読む API の鍵も要る。「最初の部分を読んだときだけ数える」を守れないので、第 1 案にはしない。だいたいの数でよければ、いちばん簡単。
+
+**案 1 と 1' は、手間も料金もほとんど同じ。** 急ぎ打ちの記録を守る点では、1' のほうがよい。下の数字と SQL は、どちらでも同じ。
+
+### サイトの側
+
+- サイトの Worker は、今も 1 時間ごとに GitHub のリリースを読み、累計を KV に保存している。そのときに D1 の合計も読み、**GitHub の回数 + pkg の回数**を保存する。トップの表示は変えない
+- D1 を読めなかったときは、前に読めた pkg の回数を使う。急に減って見えないように、また、リリースの情報の更新を止めないようにする
+- 今の累計は、GitHub の `setup.exe`・`.zip`・`.tar.zst` だけを数える。`.deb` と `.rpm` もリリースに添付するので、**GitHub の側でもこの 2 つを数えるように直す**
+- **数の意味が少し変わる:** 今は、辞書だけのリリースを累計に入れていない。辞書パックを足すと、1 人が 3 つ入れれば 3 回増える。回数はファイルごとに残すので、足すかどうかは、あとからでも変えられる
+- 「GitHub から取る」で落とした辞書パック(`packs-*` のリリース)は、今の数え方では入らない。少ない見込みなので、そのままにする
+
+### 無料枠に収まるか
+
+数字は、Cloudflare の公式の文書で 2026-12-28 に確かめた。どれもアカウント全体で分け合い、毎日 0 時(UTC)に戻る。
+
+| 無料枠 | 上限 | 1 回のダウンロードで使う量 |
+|---|---:|---:|
+| Workers の回数 | 1 日 100,000 回 | 1(分けて読むと、その数だけ) |
+| Workers の CPU 時間 | 1 回 10 ミリ秒 | 未確認。ファイルを渡すだけの時間は入らない |
+| D1 に書く行 | 1 日 100,000 行 | 1 |
+| D1 で読む行 | 1 日 5,000,000 行 | 書くときに 1 ほど。ほかに、サイトが 1 時間ごとに表の全部(数十行) |
+| D1 の大きさ | 1 つ 500 MB | 増えない(ファイル 1 つに 1 行) |
+
+- 今の累計は、2026-12-07 からの 3 週間で **168 回**(先行版も含む)。1 日 1,000 回になっても上限の 1% なので、**ふつうに使う分には収まる**
+- サイトの Worker が 1 日に使っている回数は未確認(管理画面で見る)。その残りを使うことになる
+- **心配なのは、わざと何度も落とされたとき。** 上限を超えると、pkg は「Fail open」で配り続けられるが、**同じ枠を使うサイトのトップが、翌日までエラーになるおそれがある。** D1 も同じで、急ぎ打ちの記録を受け取れなくなる。これは、今のサイトにもある弱点
+- 備えとして、Cloudflare の回数の制限(Rate limiting。無料では 1 つだけ、10 秒ごとに IP アドレスで数える)を使える。もう使っているかは未確認
+- 上限の心配をなくすなら、有料の Workers(回数は月 1,000 万回まで込み)がある。今の規模では要らない
+
+## 7. PR の分け方と順番
 
 | 番号 | PR | 前に要るもの | 並行 |
 |---|---|---|---|
@@ -383,8 +489,10 @@ GitHub の環境(environment)`pkg` を作り、`main` からだけ使えるよ�
 | 6 | 設定画面の「辞書パック」に「確かめる」「入れる」「消す」を足す | 2・3 | 4・5 と同時にできる |
 | 7 | 文書(README、install、linux、release、update)とサイトの入れ方 | 4・6 | 8 と同時にできる |
 | 8 | プライバシーポリシー 2.5 | 5 章の未確認を確かめる | 7 と同時にできる |
+| 9 | 回数を数える Worker と、D1 の表 | 0。動かすのは、バケットとドメインのあと | 1〜6 と同時にできる |
+| 10 | サイトの累計に pkg の回数を足す | 9 | 4〜7 と同時にできる |
 
-**持ち主の準備**(4 と 5 の前まで。1〜3 と並行してできる): バケットとドメイン、Bot Fight Mode の確認、GPG の鍵、R2 の鍵、GitHub の環境とシークレット。
+**持ち主の準備**(4 と 5 の前まで。1〜3 と並行してできる): バケットとドメイン、Bot Fight Mode の確認、GPG の鍵、R2 の鍵、GitHub の環境とシークレット。9 を動かすときに、D1 の表を作り、ルートを「Fail open」にする。
 
 **そのあと:** 1.1.0 の RC を出す → `rc` の置き場所から、Windows でパックを、Linux でパッケージを入れて試す → 直す → 3 日使う → #355 をマージする。
 
@@ -392,8 +500,10 @@ GitHub の環境(environment)`pkg` を作り、`main` からだけ使えるよ�
 - 2 は、[#370](https://github.com/Ya-hari/KinaMoci-ime/pull/370) と同じファイル(`engine.rs`、設定画面の `model.rs`、配布の一覧)を変える。#370 を先にマージするほうがよい
 - 2 では、`my.tsv` の 1 位の正解率と打つ速さが変わらないことを測る
 - **間に合わないとき:** Linux(1・4)と辞書パック(2・3・5・6)は、互いに待たない。片方だけを 1.1.0 に入れ、もう片方を次の版に回すこともできる
+- 回数(9・10)は、なくても配れる。ただし、**あとから入れると、それまでの回数は正確には分からない**ので、公開の前に入れたい。数え始めるのは、プライバシーポリシー(8)を公開したあとにする
+- 9 と 10 は `chore:` の見込みで、版は上がらない
 
-## 7. 持ち主が決めること
+## 8. 持ち主が決めること
 
 | 番号 | 決めること | おすすめ |
 |---|---|---|
@@ -408,6 +518,8 @@ GitHub の環境(environment)`pkg` を作り、`main` からだけ使えるよ�
 | 9 | サーバーを全員に自動で登録するか(Linux) | 登録する |
 | 10 | `.deb`・`.rpm` を、プログラムと辞書の 2 つに分けるか | 1.1.0 は 1 つ。分けると更新のダウンロードは減るが、版の組み合わせが増える |
 | 11 | どちらかが間に合わないとき、1.1.0 を待つか、片方を次に回すか | 片方だけでも出す |
+| 12 | 回数の置き場所。今の D1 に表を足すか、pkg 用の D1 を分けるか | 分ける(6 章の 1')。手間は同じで、急ぎ打ちの記録に触れない。第 1 案(今の D1)でも動く |
+| 13 | 辞書パックの回数も、累計に足すか | 足す。ただし、1 人で何回も増えることは、知っておいてほしい |
 
 ## 未確認のことの一覧
 
@@ -417,11 +529,14 @@ GitHub の環境(environment)`pkg` を作り、`main` からだけ使えるよ�
 - `systemctl --global enable` が、Fedora の決まりに合うか
 - dnf で公開鍵を入れ替えるときの動き
 - 辞書を入れたあと、打っている途中に止めずに、サーバーを起動し直す方法
+- R2 のカスタムドメインの前に、Worker のルートを置けるか
+- 数える Worker の CPU 時間と、サイトの Worker が 1 日に使っている回数
 - 1.1.0 の `.deb`・`.rpm` の大きさ(上の 100 MB は見込み)
 
 ## 参考
 
 - Cloudflare: [R2 の公開バケット](https://developers.cloudflare.com/r2/buckets/public-buckets/)、[R2 の料金](https://developers.cloudflare.com/r2/pricing/)、[R2 の鍵の権限](https://developers.cloudflare.com/r2/api/tokens/)、[既定のキャッシュ](https://developers.cloudflare.com/cache/concepts/default-cache-behavior/)、[Bot Fight Mode](https://developers.cloudflare.com/bots/get-started/bot-fight-mode/)
+- Cloudflare(回数): [Workers の上限](https://developers.cloudflare.com/workers/platform/limits/)、[ルート](https://developers.cloudflare.com/workers/configuration/routing/routes/)、[Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/)、[D1 の料金](https://developers.cloudflare.com/d1/platform/pricing/)、[D1 の上限](https://developers.cloudflare.com/d1/platform/limits/)、[Analytics Engine の料金](https://developers.cloudflare.com/analytics/analytics-engine/pricing/)と[上限](https://developers.cloudflare.com/analytics/analytics-engine/limits/)、[KV の上限](https://developers.cloudflare.com/kv/platform/limits/)、[R2 の集計](https://developers.cloudflare.com/r2/platform/metrics-analytics/)、[Rate limiting](https://developers.cloudflare.com/waf/rate-limiting-rules/)
 - Debian: [置き場所の形](https://wiki.debian.org/DebianRepository/Format)、[sources.list](https://manpages.debian.org/trixie/apt/sources.list.5.en.html)
 - dnf: [dnf5.conf](https://dnf5.readthedocs.io/en/latest/dnf5.conf.5.html)
 - このリポジトリ: [packs.md](packs.md)、[update.md](update.md)、[release.md](release.md)、[linux.md](linux.md)、[PRIVACY.md](../PRIVACY.md)
