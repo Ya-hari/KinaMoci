@@ -397,7 +397,12 @@ pkg から落とされた回数も、サイトの「累計ダウンロード」�
 
 **止まったときの備え:** ルートの設定を「Fail open」にする。Workers の 1 日の上限を超えると、Worker を飛ばして R2 から直接出る(その間は数えない)。Worker の中のエラーでも同じになるように、`passThroughOnException` を使う。
 
-R2 のカスタムドメインの前にルートを置く形は、公式の文書にはっきりした例を見つけられず、**動くかは未確認。最初に試す。** 動かないときは、Worker がドメインを受け持ち、R2 を直接読む形にする。その場合は目次も Worker を通り、「Fail open」の備えもなくなる。
+R2 のカスタムドメインの前にルートを置く形は、2026-12-28 に調べた範囲では動く見込み。ただし、**本番では未確認。動かす前に、下の「前に置けるかの試し」をする。** 分かったこと:
+
+- 公式の文書では、ルートは Cloudflare のプロキシを通る名前の前に置け、Worker の中の `fetch()` は DNS の指す先に渡る([ルート](https://developers.cloudflare.com/workers/configuration/routing/routes/))。R2 のカスタムドメインとの組み合わせは書いていない
+- 広いルートが R2 のカスタムドメインより先に動いてしまった、という[報告](https://dev.to/lucian_tudor_303e1e12b9e5/cloudflare-r2-custom-domain-returns-404-a-worker-wildcard-route-was-eating-it-1g35)が 1 つある。前には置けるが、そこから R2 に渡せるかは書いていない
+
+動かないときは、Worker がドメインを受け持ち、R2 を直接読む形にする。その場合は目次も Worker を通り、「Fail open」の備えもなくなる。
 
 ### 数えるとき
 
@@ -417,7 +422,7 @@ R2 のカスタムドメインの前にルートを置く形は、公式の文�
 
 ### 残すもの
 
-`kinamoci-typing`(サイトが急ぎ打ちに使っている D1)に、表を 1 つ足す。
+pkg 用に新しく作る D1(`kinamoci-pkg`)に、表を 1 つ作る(`web/pkg/migrations/`)。
 
 ```sql
 CREATE TABLE pkg_downloads (
@@ -436,7 +441,49 @@ INSERT INTO pkg_downloads (file, count) VALUES (?1, 1)
 - R2 から古い版を消しても、行は残す(累計が減らないように)
 - **Worker のアクセスの記録(Workers Logs)を、設定で必ずオフにする。** 新しい Worker は最初からオンで、IP アドレスが残ってしまう。サイトの Worker は、記録を残す設定(最長 7 日)なので、**pkg の処理をサイトの Worker に足さず、別の Worker にする**
 
+### 動かすとき(持ち主)
+
+コードと設定は [`web/pkg/`](../web/pkg/) にある。`main` に入れても、自動では公開されない。
+
+**前に置けるかの試し**(いつでもできる。数は数えない)
+
+1. R2 のバケット `kinamoci-pkg` に、適当な小さなファイルを `route-test/a.txt` という名前で置く
+2. Workers & Pages で、試すための Worker(`kinamoci-route-test`)を作り、中身を次のものにする。Settings の Observability で、記録をオフにする
+
+   ```js
+   export default {
+     async fetch(request) {
+       const response = await fetch(request)
+       const copy = new Response(response.body, response)
+       copy.headers.set('x-route-test', '1')
+       return copy
+     },
+   }
+   ```
+
+3. その Worker の Settings → Domains & Routes → Add → Route で、`kinamoci.app` を選び、`pkg.kinamoci.app/route-test/*` を付ける
+4. 次の 2 つで確かめる。1 つ目は 200、2 つ目は 206 で、どちらにも `x-route-test: 1` が付いていて、ファイルの中身が出ればよい
+
+   ```sh
+   curl -i https://pkg.kinamoci.app/route-test/a.txt
+   curl -i -H 'Range: bytes=0-3' https://pkg.kinamoci.app/route-test/a.txt
+   ```
+
+5. 終わったら、試すための Worker とファイルを消す
+
+**数え始める**(プライバシーポリシーを直して公開したあと。ファイルを置く前)
+
+1. 管理画面の D1 で、データベース `kinamoci-pkg` を作る
+2. 出てきた ID を、`web/pkg/cloudflare.config.ts` の `bindings.d1({ id: '…', name: 'kinamoci-pkg' })` に書く(ID は秘密ではない)。PR でよい
+3. `web/pkg` で `bunx cf auth login` のあと、`bunx cf d1 migrations apply <ID>` で表を作る
+4. `web` で `bun run deploy:pkg` を実行する。Worker と 4 つのルートができる。ID がないときと、`PRIVACY.md` に `pkg.kinamoci.app` のことがないときは、止まる。終わったら `bunx cf auth logout`
+5. 管理画面の Worker `kinamoci-pkg` → Settings → Domains & Routes で、**4 つのルートを、どれも「Fail open」にする。** 設定のファイルには書けない。もう一度公開したときに戻らないかは未確認なので、公開のたびに見る
+6. 同じ Settings の Observability で、Workers Logs がオフになっているか見る
+
 ### 置き場所の比べ方
+
+**決定: 1'(pkg 用の D1 を別に作る)。**
+
 
 | 案 | 良い点 | 悪い点 |
 |---|---|---|
@@ -529,7 +576,8 @@ INSERT INTO pkg_downloads (file, count) VALUES (?1, 1)
 - `systemctl --global enable` が、Fedora の決まりに合うか
 - dnf で公開鍵を入れ替えるときの動き
 - 辞書を入れたあと、打っている途中に止めずに、サーバーを起動し直す方法
-- R2 のカスタムドメインの前に、Worker のルートを置けるか
+- R2 のカスタムドメインの前に置いた Worker から、R2 にそのまま渡せるか(動く見込み。[試し方](#動かすとき持ち主))
+- もう一度公開したときに、ルートの「Fail open」が残るか
 - 数える Worker の CPU 時間と、サイトの Worker が 1 日に使っている回数
 - 1.1.0 の `.deb`・`.rpm` の大きさ(上の 100 MB は見込み)
 

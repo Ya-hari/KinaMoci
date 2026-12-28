@@ -69,6 +69,12 @@ KV は、最初の公開のときに作られる。
 
 GitHub の API は、トークンなしだと、同じ IP アドレスからの回数の制限(1 時間に 60 回)にかかりやすい。Workers は IP アドレスをほかの人と分け合うので、公開の情報を読むだけのトークンを、`GITHUB_TOKEN` という名前のシークレットに入れておくと確実になる。
 
+## pkg.kinamoci.app の回数を数える Worker
+
+`pkg/` は、サイトとは別の Worker(`kinamoci-pkg`)。`pkg.kinamoci.app` の `.deb`・`.rpm`・辞書パックの前に置き、ファイルの名前と回数だけを D1 に残す。サイトの Worker と違い、アクセスの記録は残さない。設計と動かし方は [docs/pkg.md](../docs/pkg.md) の 6 章。
+
+自動では公開されない。`bun run build:pkg` で確かめ、公開は `bun run deploy:pkg` で、**持ち主が行うか、持ち主に確かめてから行う。**
+
 ## 版
 
 サイトの変更で、IME の版は上げない。
