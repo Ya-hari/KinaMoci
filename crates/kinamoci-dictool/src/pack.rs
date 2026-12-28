@@ -22,6 +22,15 @@ use kinamoci_core::imported::{Cost, MAX_READING_CHARS, MAX_SURFACE_CHARS};
 use kinamoci_core::ranked::RankedWord;
 use kinamoci_dict::{Connection, Dictionary, DictionaryBuilder, Entry, kana};
 
+/// パックの版の一覧(`data/packs/versions.toml`)から、`name` の版を読む。書かれていなければ `None`。
+pub fn version_of(versions: &Path, name: &str) -> Result<Option<u32>, Box<dyn Error>> {
+    let text = std::fs::read_to_string(versions)
+        .map_err(|e| format!("{} を読めません: {e}", versions.display()))?;
+    let versions: HashMap<String, std::num::NonZeroU32> =
+        toml::from_str(&text).map_err(|e| format!("{}: {e}", versions.display()))?;
+    Ok(versions.get(name).map(|v| v.get()))
+}
+
 /// TSV の 1 行から取り出した語。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PackEntry {
@@ -353,6 +362,20 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn pack_versions_are_read_from_the_list() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/packs/versions.toml");
+        for name in ["names", "literature", "otaku"] {
+            assert!(version_of(&path, name).unwrap().is_some(), "{name}");
+        }
+        assert_eq!(version_of(&path, "english").unwrap(), None);
+        let dir = temp_dir("versions");
+        let bad = dir.join("versions.toml");
+        std::fs::write(&bad, "otaku = 0").unwrap();
+        assert!(version_of(&bad, "otaku").is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     fn entry(reading: &str, surface: &str, cost: i16) -> PackEntry {

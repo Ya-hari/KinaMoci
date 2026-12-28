@@ -1,0 +1,7 @@
+# 辞書パックの版。pkg.kinamoci.app から入れられるパックだけを書く(docs/packs.md の「パックの版」)。
+#
+# パックの中身(語・コスト・作り方)を変えたら、1 増やす。同じ版のまま中身を変えない。
+# build-pack が、META の `pack_version` に入れる。書かれていない META は、版 1 と読む(リリース names-v1 の names.kmdic)。
+names = 1
+literature = 1
+otaku = 1

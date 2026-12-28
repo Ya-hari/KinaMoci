@@ -521,6 +521,11 @@ pub fn voice_model_dir() -> Option<PathBuf> {
     data_dir().map(|dir| dir.join("voice-model"))
 }
 
+/// あとから入れた辞書パックの置き場所(`<ID>/<版>/<ID>.kmdic`)。設定画面が置き、サーバーが読む。
+pub fn packs_dir() -> Option<PathBuf> {
+    data_dir().map(|dir| dir.join("packs"))
+}
+
 /// ログなどの状態ファイルを置くディレクトリ(Windows: `%LOCALAPPDATA%\KinaMoci`、Unix: `$XDG_STATE_HOME/kinamoci` または `$HOME/.local/state/kinamoci`)。
 pub fn state_dir() -> Option<PathBuf> {
     #[cfg(windows)]
