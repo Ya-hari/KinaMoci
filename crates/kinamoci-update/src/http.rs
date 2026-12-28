@@ -1,4 +1,4 @@
-//! GitHub から読む(HTTPS の GET だけ)。Windows の WinHTTP を使い、Windows のプロキシの設定に従う。
+//! GitHub と pkg.kinamoci.app から読む(HTTPS の GET だけ)。Windows の WinHTTP を使い、Windows のプロキシの設定に従う。
 //! こちらから送るのは、要求の行と決まった見出し(User-Agent・Accept)だけ。
 
 use std::fmt;
@@ -6,7 +6,7 @@ use std::io::Write;
 
 /// 読んでよい相手。添付のファイルは github.com から別の場所に転送されるが、
 /// 中身はハッシュと来歴で確かめる
-const ALLOWED_HOSTS: &[&str] = &["api.github.com", "github.com"];
+const ALLOWED_HOSTS: &[&str] = &["api.github.com", "github.com", "pkg.kinamoci.app"];
 
 #[derive(Debug)]
 pub enum HttpError {
@@ -31,7 +31,7 @@ impl fmt::Display for HttpError {
         match self {
             Self::BadUrl(u) => write!(f, "読めない URL です: {u}"),
             Self::Network(e) => write!(f, "つながりません: {e}"),
-            Self::Status(s) => write!(f, "GitHub の応答が {s} でした"),
+            Self::Status(s) => write!(f, "相手の応答が {s} でした"),
             Self::NoRange => f.write_str("途中からの続きを、もらえませんでした"),
             Self::TooLarge => f.write_str("ファイルが大きすぎます"),
             Self::Io(e) => write!(f, "書き込めません: {e}"),
@@ -188,7 +188,10 @@ mod imp {
             )
         };
 
-        let mut headers = format!("Accept: {accept}\r\nX-GitHub-Api-Version: 2022-11-28\r\n");
+        let mut headers = format!("Accept: {accept}\r\n");
+        if host == "api.github.com" {
+            headers.push_str("X-GitHub-Api-Version: 2022-11-28\r\n");
+        }
         if from > 0 {
             headers.push_str(&format!("Range: bytes={from}-\r\n"));
         }
@@ -286,6 +289,8 @@ mod tests {
             "https://example.com/x",
             "https://api.github.com.example.com/x",
             "https://github.com:8443/x",
+            "http://pkg.kinamoci.app/x",
+            "https://pkg.kinamoci.app.example.com/x",
             "ftp://github.com/",
         ] {
             assert!(split_url(u).is_err(), "{u}");

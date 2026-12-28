@@ -8,6 +8,7 @@
 //! - [`background::run`]: サインインのときの確かめの流れ(1 日 1 回・同じ版は 1 回)
 //! - [`background::refresh`]: 設定画面の中での確かめ(1 日 1 回かどうかは、呼ぶ側が見る)
 //! - [`Model`]: 使う人だけがダウンロードするモデル(音声入力など。複数のファイルで 1 組)
+//! - [`pack`][]: 辞書パックの一覧と、パックのダウンロード
 //!
 //! 入れる(setup.exe を動かす)のは、画面で持ち主が押したときだけ。この crate は動かさない。
 //! 計画は docs/update.md。
@@ -17,6 +18,7 @@ pub mod channel;
 pub mod http;
 pub mod link;
 pub mod model;
+pub mod pack;
 pub mod release;
 pub mod state;
 pub mod verify;
