@@ -5,6 +5,17 @@
 # 配る対象(Windows)と、CI で検査する Linux の依存を調べる
 targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
 
+[advisories]
+ignore = [
+    # zbus 5(D-Bus)が、知らない見出しの項目があるメッセージを受け取ると、D-Bus から切断される。
+    # - 使うのは Linux の設定画面だけ(GPUI の Linux 部分の accesskit_unix・ashpd・atspi・oo7 から)。
+    #   Windows のビルドと、Linux のサーバー・fcitx5 のアドオンには入らない。設定画面は、Linux の配布物に入れていない
+    # - 直った版は 6.9.0 からで、5 の系統にはない。最新の accesskit_unix 0.24.2 と atspi 0.30.0 も、まだ 5 を使う(2026-12-27)
+    # - この番号の許可は、版を分けられない。zbus 6 のほう(notify-rust から)は、Cargo.lock で 6.9.0 以上にしてある
+    # 見直す時期: GPUI(gpui-pre・gpui-kit)を上げるとき。遅くとも 2027-03-31。zbus 5 がなくなったら、この行を消す
+    { id = "RUSTSEC-2026-0724", reason = "Linux の設定画面だけが使う zbus 5 に、直った版がない。遅くとも 2027-03-31 に見直す" },
+]
+
 [licenses]
 allow = [
     "Apache-2.0",
