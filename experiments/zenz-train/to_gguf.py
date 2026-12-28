@@ -16,10 +16,12 @@
 - `--like` を付けると、できた gguf の設定(general.* 以外)が、公式の gguf と同じかを確かめる
 """
 
+import os
 import sys
 from pathlib import Path
 
-PRE = "gpt2-small-japanese-char"
+# B(experiments/zenz-scratch/to_gguf.sh)は、ZT_PRE=gpt-2 で、llama.cpp が知っている名前を書く
+PRE = os.environ.get("ZT_PRE", "gpt2-small-japanese-char")
 
 
 def metadata(path):
