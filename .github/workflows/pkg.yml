@@ -39,6 +39,7 @@ jobs:
     permissions:
       contents: read
       attestations: read
+      actions: read
     outputs:
       channel: ${{ steps.plan.outputs.channel }}
       version: ${{ steps.plan.outputs.version }}
@@ -66,7 +67,8 @@ jobs:
           state=$(gh release view "$TAG" --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"')
           [ "$state" = "false $prerelease" ] || { echo "::error::リリースの印が、タグと合いません($state)"; exit 1; }
           { echo "channel=$channel"; echo "workflow=$workflow"; echo "version=${TAG#v}"; } >> "$GITHUB_OUTPUT"
-      - name: リリースの .tar.zst を取得して、ハッシュと来歴を確かめる
+      - name: リリースと同じ .tar.zst を成果物から取得して、ハッシュと来歴を確かめる
+        id: archive
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.plan.outputs.version }}
@@ -74,11 +76,19 @@ jobs:
         run: |
           set -euo pipefail
           archive="kinamoci-$VERSION-linux-x86_64.tar.zst"
-          mkdir src
-          gh release download "$TAG" --pattern "$archive" --pattern "$archive.sha256" --dir src
-          (cd src && sha256sum --check --strict "$archive.sha256")
+          python3 scripts/release/get_assets.py "$TAG" src "$archive"
           gh attestation verify "src/$archive" --repo "$GITHUB_REPOSITORY" \
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/$WORKFLOW" --source-ref refs/heads/main
+      - name: リリースと同じファイルを、成果物に残す(次からは、これを使う)
+        if: steps.archive.outputs.from_release == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ inputs.tag }}-linux
+          path: src/*
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
+          overwrite: true
       # older は、更新を試すための、中身が同じで版だけが古いもの。公開しない
       - name: .deb と .rpm を作る
         env:
@@ -140,6 +150,7 @@ jobs:
       contents: write
       id-token: write
       attestations: write
+      actions: read
     outputs:
       published: ${{ steps.r2.outputs.published }}
     env:
@@ -195,7 +206,8 @@ jobs:
           for f in pkg/new/*; do
             name=$(basename "$f")
             if grep -qxF "${name//\~/.}" <<<"$assets"; then
-              gh release download "$TAG" --pattern "${name//\~/.}" --output "out/$name"
+              python3 scripts/release/get_assets.py "$TAG" attached "${name//\~/.}"
+              mv "attached/${name//\~/.}" "out/$name"
               gh attestation verify "out/$name" --repo "$GITHUB_REPOSITORY" \
                 --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/pkg.yml" --source-ref refs/heads/main
               echo "添付したものを使います: $name"
@@ -223,6 +235,21 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: out/*
+      - name: 添付するときの名前にそろえる
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          for f in out/*; do name=$(basename "$f"); cp "$f" "release/${name//\~/.}"; done
+      - name: 添付するファイルを、先に成果物に残す(やり直すときに、リリースから落とさずに済むように)
+        if: steps.ready.outputs.ok == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ inputs.tag }}-packages
+          path: release/*
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
+          overwrite: true
       - name: リリースに添付する
         if: steps.ready.outputs.ok == 'true'
         env:
@@ -231,7 +258,6 @@ jobs:
           NEW_RPM: ${{ steps.attached.outputs.rpm }}
         run: |
           set -euo pipefail
-          for f in out/*; do name=$(basename "$f"); cp "$f" "release/${name//\~/.}"; done
           cd release
           sha256sum -- * > "../kinamoci-ime-packages.sha256"
           cat ../kinamoci-ime-packages.sha256

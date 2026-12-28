@@ -306,6 +306,14 @@ gpgkey=https://pkg.kinamoci.app/keys/kinamoci-archive-keyring.asc
 | 署名 | GPG と来歴の証明 | 来歴の証明 |
 | GitHub に置く | 同じ版のリリースに添付 | `packs-<serial>`(RC は `packs-rc-<serial>`)の先行リリース |
 
+### リリースから落とさない
+
+GitHub は、Actions がリリースから落とした分も、ダウンロード数に入れる。`.tar.zst` の数はサイトの「累計ダウンロード」に出るので、CI の分が混ざってしまう。そこで、リリースと同じファイルを、Actions の成果物 `release-<タグ>-linux` などに 90 日残し、`ci.yml`・`pkg.yml`・`packs.yml` は、[get_assets.py](../scripts/release/get_assets.py) でそれを取る。
+
+- 使う前に、GitHub が出しているリリースのファイルの SHA-256 と照合する(読むだけなら、数は増えない)
+- リリースから落とすのは、成果物がないか、期限が切れたときの 1 回だけ。落としたら、成果物に残し直す
+- **ワークフローに `gh release download` を足すときは、代わりにこれを使う。** 公開したものが取れるかを確かめるところ(`release.yml` と `prerelease.yml` の最後、`packs.yml` の `verify`)は、わざとリリースから落としている
+
 ### `pkg.yml` の流れ
 
 作ったもの: [pkg.yml](../.github/workflows/pkg.yml)、目次と署名は `scripts/linux/pkg-repo.py`(検査は `test-pkg-repo.sh`。CI の `linux-repo` が動かす)。シークレットか公開鍵が足りないときは、公開の手順だけを飛ばし、警告を出して成功で終わる。そろえてから、同じタグでもう一度動かせばよい。
@@ -313,7 +321,7 @@ gpgkey=https://pkg.kinamoci.app/keys/kinamoci-archive-keyring.asc
 公開せずに試すときは、`trial` を付けて `main` で動かす。本物の鍵で署名し、R2 の `test/<実行の番号>/` の下だけに置き、`pkg.kinamoci.app` から 3 つのコンテナに入れて確かめ、最後に消す。リリースと、`apt/`・`rpm/`・`keys/` には書き込まない。
 
 1. `release.yml`(RC は `prerelease.yml`)が、最後に `pkg.yml` を別の実行として動かす。R2 が止まっていても、Windows 版のリリースは失敗にならない。`pkg.yml` だけをやり直せる
-2. リリースから `.tar.zst` を取り、来歴の証明を確かめる
+2. リリースと同じ `.tar.zst` を成果物から取り、SHA-256 と来歴の証明を確かめる
 3. `.deb` と `.rpm` に詰め、`.rpm` に署名する
 4. **公開の前に、コンテナで入れてみる**(Debian 13・Ubuntu 24.04・Fedora)。入る、サーバーが動く、消せる、まで
 5. SHA-256 と来歴の証明を作り、GitHub のリリースに添付する
@@ -325,11 +333,11 @@ gpgkey=https://pkg.kinamoci.app/keys/kinamoci-archive-keyring.asc
 
 動かし方は [packs.md](packs.md#pkgkinamociapp-に出す)。
 
-1. パックを作る(固有名詞は、リリースから取って SHA-256 を照合する)。書き込みの権限は渡さない
+1. パックを作る(固有名詞は、`names-v1` のリリースと同じものを取って SHA-256 を照合する)。書き込みの権限は渡さない
 2. 前の一覧と比べる。**同じ版なのに中身が違えば止める**(版の増やし忘れ)。PR でもここまで動く
 3. 一覧を作り、設定画面と同じ決まりで読んでみる
 4. 証明を付けて、GitHub のリリースを作る
-5. リリースから取り直して証明を確かめ、R2 に上げる。シークレットがなければ、上げずに終わる(失敗にしない)
+5. リリースと同じものを成果物から取って証明を確かめ、R2 に上げる。シークレットがなければ、上げずに終わる(失敗にしない)
 6. Windows で、設定画面と同じ部品を使い、pkg.kinamoci.app と GitHub の両方から実際に入れてみる
 
 **はじめて動かすときの試し**(`action: trial`): 本番の場所には触らず、`test/packs-<実行の番号>/` の下に上げる。公開した URL で読めるか、差し替えを断るか、3 版だけ残るか、証明を付けたものを設定画面の部品で入れられるかを確かめて、最後に全部消す。GitHub のリリースは作らず、回数にも入らない(証明の記録は、GitHub と sigstore に残る)。
