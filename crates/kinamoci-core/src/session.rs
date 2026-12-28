@@ -297,6 +297,9 @@ struct InputBuffer {
     /// ローマ字を切る位置(`raw` の添え字。その文字の前で、保留中のローマ字を確定させる)。
     /// 英単語のすぐあとに日本語を打ったとき、英単語の最後の英字と、続くかなのローマ字をつなげない(`discord|de`)
     breaks: Vec<usize>,
+    /// 日本語にたまたま入っていた短い英単語とみなして、切らなかった位置(`shit|iinda`)。
+    /// 母音の打ち忘れ(`shite`)かもしれないので、その近くは、打ち間違いを調べる
+    doubted: Vec<usize>,
     /// 切れ目の調べの、覚えておく結果
     break_cache: Box<BreakCache>,
     /// 英語の文の続きとして、打ったとおりの英字で見せているか(`literal_from` は先頭になる)
@@ -308,8 +311,8 @@ struct InputBuffer {
 /// 切れ目を調べた結果(打鍵ごとに、変換し直したり、引き直したりしないため)。
 #[derive(Debug, Clone, Default)]
 struct BreakCache {
-    /// 比べた読みの組(切らない読み, 切った読み)と、切ったほうが良かったか(打鍵ごとに変換し直さないため)
-    scores: std::collections::HashMap<(String, String), bool>,
+    /// 比べた読みの組(切らない読み, 切った読み)と、切ったほうが良かったか、短い英単語なので切らなかったか(打鍵ごとに変換し直さないため)
+    scores: std::collections::HashMap<(String, String), (bool, bool)>,
     /// 引いた(読み, 打ったキー, 続くキーとつながると拗音になるか)が、英単語で終わるか
     ends: std::collections::HashMap<(String, String, bool), bool>,
 }
@@ -386,6 +389,7 @@ impl InputBuffer {
             names: Vec::new(),
             after: Vec::new(),
             breaks: Vec::new(),
+            doubted: Vec::new(),
             break_cache: Box::default(),
             english: false,
             english_space: false,
@@ -398,6 +402,7 @@ impl InputBuffer {
             self.literal_from = Some(0);
             self.clear_fix();
             self.breaks.clear();
+            self.doubted.clear();
         } else if self.english {
             self.literal_from = self.raw.iter().position(char::is_ascii_uppercase);
         }
@@ -565,8 +570,14 @@ impl InputBuffer {
             .cloned()
             .collect();
         let typed: String = self.raw[start..settled].iter().collect();
+        let doubted: Vec<usize> = self
+            .doubted
+            .iter()
+            .filter(|&&p| (start..settled).contains(&p))
+            .map(|p| p - start)
+            .collect();
         if typed.len() >= 2
-            && let Some(correction) = corrector.correct(converter, &typed)
+            && let Some(correction) = corrector.correct(converter, &typed, &doubted)
         {
             fix.extend(correction.spans.into_iter().map(|span| Fix {
                 start: start + span.start,
@@ -632,6 +643,7 @@ impl InputBuffer {
         self.clear_fix();
         self.breaks.clear();
         self.names.clear();
+        self.doubted.clear();
         self.raw.clear();
         self.literal_from = self.english.then_some(0);
         for &c in chars {
@@ -722,6 +734,7 @@ impl InputBuffer {
         // 保留中のローマ字を戻しただけなら、直した語は、そのまま
         let len = self.raw.len();
         self.breaks.retain(|&b| b < len);
+        self.doubted.retain(|&b| b < len);
         self.fix.retain(|f| f.end <= len);
         if self.fix_settled > len {
             self.fix_settled = 0;
@@ -753,12 +766,14 @@ impl InputBuffer {
     fn apply_breaks(&mut self, converter: &Converter) {
         if !self.after.is_empty() || self.literal_from.is_some() {
             self.breaks.clear();
+            self.doubted.clear();
             return;
         }
         let before = self.breaks.clone();
         let len = self.raw.len();
         let from = len.saturating_sub(BREAK_WINDOW).max(1);
         self.breaks.retain(|&b| b < from);
+        self.doubted.retain(|&b| b < from);
         // pending[i]: 打った i 字までで、保留中のローマ字があるか(切れ目を足したら、作り直す)
         let pending_of = |this: &InputBuffer| {
             let mut composer = Composer::new(Arc::clone(&this.table));
@@ -851,15 +866,20 @@ impl InputBuffer {
                 score
             };
             let key = (plain.clone(), split.clone());
-            let better = match self.break_cache.scores.get(&key) {
-                Some(&better) => better,
+            let (better, doubted) = match self.break_cache.scores.get(&key) {
+                Some(&found) => found,
                 None => {
                     scored = true;
                     let plain_score = score(self, self.breaks.clone(), &plain);
                     let split_score = score(self, with.clone(), &split);
-                    // 濁音などの重なり(`tag|ga` の `gg`)は、日本語の「っ」にはまずならないので、疑わない
-                    let sokuon_like = self.raw[p] != self.raw[p - 1]
-                        || matches!(self.raw[p], 'k' | 's' | 't' | 'p' | 'c' | 'h');
+                    // 重なり(`team|mo` の `mm`)は、日本語の「っ」にはまずならないので、疑わない。ただし、濁音の重なりは
+                    // 話し言葉にある(`nag|ge` は「っげ」)。助詞の「が」「だ」「で」になる `tag|ga` などは、疑わない
+                    let sokuon_like = match (self.raw[p - 1] == self.raw[p], self.raw[p]) {
+                        (false, _) | (_, 'k' | 's' | 't' | 'p' | 'c' | 'h' | 'z' | 'b') => true,
+                        (_, 'g') => self.raw.get(p + 1) != Some(&'a'),
+                        (_, 'd') => !matches!(self.raw.get(p + 1), Some('a' | 'e')),
+                        _ => false,
+                    };
                     // 日本語と見分けのつきにくい短い語か(拗音のときと同じ決まりで見る)
                     let doubtful = sokuon_like
                         && !converter.english_word_ends(&word.0, &word.1, true)
@@ -867,10 +887,14 @@ impl InputBuffer {
                         && !ends_with_common_it_word(&word.1);
                     let margin = if doubtful { SHORT_WORD_MARGIN } else { 0.0 };
                     let better = split_score + margin < plain_score;
-                    self.break_cache.scores.insert(key, better);
-                    better
+                    let found = (better, !better && split_score < plain_score);
+                    self.break_cache.scores.insert(key, found);
+                    found
                 }
             };
+            if doubted {
+                self.doubted.push(p);
+            }
             if better {
                 self.breaks = with;
                 pending = pending_of(self);

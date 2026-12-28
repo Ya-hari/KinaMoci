@@ -72,6 +72,8 @@ v1(5列目が `note`)のファイルは、先頭に `# reading	expected	tags	lef
 
 `english/capitals.tsv`(493 問)は、大文字の略語や名前のすぐあとに日本語を打つ問題です(`IMEの` `Googleを`)。大文字のある問題は、`--english-check` に `--uppercase` を足したときだけ測ります。タグは `acronym`(略語)、`name`(名前)、`alone`(英字だけの語)です。
 
+`english/spoken.tsv`(120 問)は、話し言葉の小さい字(`naggele` は「なっげぇ」)、「っ」と濁音(`beddo`)、母音の打ち忘れ(`shitiinda` は「していいんだ」)です。ほかと違い、`reading` には**打つキーそのもの**を書きます。小さい字は `l` と `x` の両方の打ち方を入れています。`--english-check` で測ります。タグは `small-l` `small-x` `voiced` `missing-vowel` と、打ち忘れに見える正しい日本語の `looks-missing` です。
+
 [tatoeba/](tatoeba/) には、[Tatoeba](https://tatoeba.org/) の文があります。**ライセンスは CC BY 2.0 FR** で、コードとは別です([THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md))。各行の `note` は「文の ID 作者」です。`english/` と同じで、`data/eval` を渡しても読みません。
 
 - `english.tsv`(5000 文): 英語だけの文。`reading` は打つ文そのまま(空白と大文字を含む)なので、`--english-only` でだけ使います。ふつうの評価では、意味のある数字になりません

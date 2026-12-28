@@ -30,6 +30,7 @@ pub mod app_modes;
 pub mod bunsetsu;
 pub mod candidate_data;
 pub mod converter;
+mod emphatic;
 pub mod imported;
 pub mod lattice;
 pub mod learning;
