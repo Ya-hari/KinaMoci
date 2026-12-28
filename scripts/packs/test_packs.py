@@ -165,31 +165,25 @@ class Publish(unittest.TestCase):
 
 
 class Trial(unittest.TestCase):
-    def run_trial(self, read):
+    def test_up_leaves_the_real_packs_and_clean_removes_all(self):
         store = Fake()
         store.now = datetime.datetime.now(datetime.timezone.utc)
-        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        made = make("rc", [entry("a", 1)])[0]
-        (folder / "index.json").write_text(json.dumps(made), "utf-8")
-        (folder / "a-1.kmdic").write_bytes(body("a", 1))
-        with contextlib.redirect_stdout(io.StringIO()):
-            trial.trial(store, folder, lambda key: read(store, key))
-        return store
-
-    def test_everything_is_checked_and_removed(self):
-        good = lambda store, key: (store.objects[key][0], store.objects[key][2])
-        self.assertEqual(self.run_trial(good).objects, {})
-
-    def test_it_cleans_up_after_a_failure(self):
-        stores = []
-
-        def bad(store, key):
-            stores.append(store)
-            return b"challenge", ""
-
-        with self.assertRaises(SystemExit):
-            self.run_trial(bad)
-        self.assertEqual(stores[0].objects, {})
+        read = lambda key: (store.objects[key][0], store.objects[key][2])
+        for track, place in r2.INDEX.items():
+            folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+            (folder / "index.json").write_text(json.dumps(make(track, [entry("a", 1)])[0]), "utf-8")
+            (folder / "index.sigstore.json").write_text("proof", "utf-8")
+            (folder / "a-1.kmdic").write_bytes(body("a", 1))
+            with contextlib.redirect_stdout(io.StringIO()):
+                trial.up(store, folder, read)
+                names = [place, place.replace("index.json", "index.sigstore.json"), "packs/files/a/1/a.kmdic"]
+                self.assertEqual(sorted(store.objects), sorted(names))
+                self.assertEqual(trial.clean(store), sorted(names))
+                self.assertEqual(store.objects, {})
+                # 公開した URL から、違うもの(人かどうかの確認の画面など)が返ってきたら、止まる
+                with self.assertRaises(SystemExit):
+                    trial.up(store, folder, lambda key: (b"challenge", r2.FRESH))
+                trial.clean(store)
 
     def test_only_the_test_folder_is_accepted(self):
         for root in ("", "packs/", "test/", "test/../", "test/a", "/test/a/"):

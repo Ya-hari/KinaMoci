@@ -85,7 +85,7 @@ pkg.kinamoci.app の一覧を読み、辞書パックを入れる部品。設定
 - `pos_system_id` は、連接表の値を、16 桁の小文字の 16 進で書く
 - 一覧は 1 MiB まで、パックは 1 つ 256 MiB まで
 
-手で試す(公開してから): `cargo run -p kinamoci-update --example pack -- pkg 1.1.0 build/mozc.kmcon <置き場所> [ID]`
+手で試す(公開してから): `cargo run -p kinamoci-update --features trial --example pack -- pkg 1.1.0 build/mozc.kmcon <置き場所> [ID]`
 
 ## 設定画面の引数(`src/update_check.rs`)
 
