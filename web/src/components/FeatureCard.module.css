@@ -1,0 +1,59 @@
+.card {
+  height: 100%;
+  padding: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+  background: var(--card);
+  border: 1px solid var(--card-line);
+  border-radius: 3px;
+}
+
+.text {
+  flex: 1 1 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.text h3 {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.text p {
+  font-size: 14px;
+  line-height: 1.85;
+  color: var(--muted);
+}
+
+.example {
+  flex: none;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.typed {
+  min-height: 1.4em;
+  font-size: 14px;
+  white-space: pre;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+
+.space {
+  position: relative;
+}
+
+.placeholder {
+  visibility: hidden;
+}
+
+.window {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
