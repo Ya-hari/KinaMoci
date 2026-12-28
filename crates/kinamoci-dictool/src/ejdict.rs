@@ -621,6 +621,9 @@ mod tests {
         let ours = parse_terms(include_str!("../../../data/english/terms.txt")).unwrap();
         assert!(ours.iter().any(|t| t.word == "github"));
         assert!(ours.iter().any(|t| t.surface.as_deref() == Some("Netflix")));
+        // 同じ語を、2 回書いていない
+        let words: BTreeSet<&str> = ours.iter().map(|t| t.word.as_str()).collect();
+        assert_eq!(words.len(), ours.len());
     }
 
     /// 配る一覧(英語版 Wikipedia の語)が、形のとおりで、英単語の辞書と重ならない。

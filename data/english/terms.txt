@@ -51,9 +51,10 @@ npm
 pnpm
 yarn
 webpack
-vite
+vite	k
+vitest
 react
-vue
+vue	k
 svelte
 nextjs
 django
@@ -69,11 +70,11 @@ helm
 terraform
 ansible
 nginx
-apache
+apache	k
 linux
-ubuntu
-debian
-fedora
+ubuntu	k
+debian	k
+fedora	k
 arch
 windows
 macos
@@ -138,7 +139,7 @@ udp
 dns
 utf
 ascii
-unicode
+unicode	k
 regex	n
 async
 await
@@ -152,12 +153,13 @@ frontend	n
 server	n
 client	n
 token	n
-login	nv
+login	k
+logins
 logout	nv
 signin
 signout
 email	nv
-wifi
+wifi	k
 bluetooth
 usb
 cpu	n
@@ -205,3 +207,74 @@ outlook		Outlook
 gmail		Gmail
 excel		Excel
 powerpoint		PowerPoint
+#
+# 画面・Web・サーバーの用語
+logon	k
+signup	n
+username	n
+hostname	n
+localhost
+middleware
+namespace	n
+endpoint	n
+webhook	n
+websocket	n
+timestamp	n
+metadata	k
+runtime	k
+dropdown	n
+checkbox
+tooltip	n
+sidebar	n
+navbar	n
+webinar	n
+autocomplete
+codebase	k
+changelog	n
+stacktrace	n
+subnet	n
+firewall	n
+linter	n
+formatter	n
+debugger	n
+devops
+boolean	k
+readme
+systemd
+chatbot	n
+#
+# サービス・道具
+supabase	k
+grafana
+trello
+okta
+wordpress
+laravel
+gradle
+pytorch
+tensorflow
+jupyter
+numpy
+matplotlib
+nvidia	k
+geforce
+radeon	k
+ryzen
+arduino
+cloudflare
+heroku	k
+datadog
+openssl
+virtualbox
+wireshark
+protobuf
+grpc
+vercel
+netlify
+firebase	k
+eslint
+nixos
+evernote
+roblox
+chromebook	n
+airpods
