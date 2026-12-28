@@ -494,10 +494,12 @@ INSERT INTO pkg_downloads (file, count) VALUES (?1, 1)
    curl -i -H 'Range: bytes=0-3' https://pkg.kinamoci.app/packs/files/route-test/a.txt
    ```
 
-3. 管理画面の Worker `kinamoci-pkg` の Metrics で、回数が増えているか見る。増えていなければ、Worker を通っていない
+3. 管理画面の Worker `kinamoci-pkg` の Metrics で、回数が増えているか見る。**作ったばかりの Worker は、通っていても 0 のことがある**(集計に名前が付かず、`__unknown__` に入る)。0 のときは、応答のヘッダーを見る。2026-12-28 には、ルートを通ると `CF-Ray`、通らないと `CF-RAY` と、書き方が違った
 4. 終わったら、ファイルを消す
 
 うまく渡せないときは、4 つのルートを消せば、R2 から直接出る形に戻る。
+
+2026-12-28 に 1 と 2 を行い、ふつうの読み込みで 200、`Range` で 206 が返ることを確かめた。管理画面の Metrics は 0 のままだったが、集計のデータを版の ID で調べ、Worker を通っていることも確かめた。
 
 **3. 数え始める**(ポリシーがサイトに出たあと、RC を出す前)
 
