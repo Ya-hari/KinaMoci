@@ -1,9 +1,10 @@
 //! 手で試す・packs.yml で確かめる: 辞書パックの一覧を読んで確かめ、ID を付けたときは、そのパックを入れる。
 //!
-//! cargo run -p kinamoci-update --example pack -- pkg|github <KinaMoci の版> <mozc.kmcon か、品詞の体系の 16 桁> <置き場所> [ID…]
-//! cargo run -p kinamoci-update --example pack -- check <KinaMoci の版> <同上> <index.json> [ID…](つながない)
+//! cargo run -p kinamoci-update --features trial --example pack -- pkg|github|trial:<名前> <KinaMoci の版> <mozc.kmcon か、品詞の体系の 16 桁> <置き場所> [ID…]
+//! cargo run -p kinamoci-update --features trial --example pack -- check <KinaMoci の版> <同上> <index.json> [ID…](つながない)
 //!
 //! 版が先行版(1.1.0-rc.1)なら、先行版の一覧を読む。付けた ID のどれかが使えなければ、失敗する。
+//! trial:<名前> は、公開の前の試し(https://pkg.kinamoci.app/test/<名前>/)から取る。
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
@@ -15,7 +16,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let [source, version, pos, place, ids @ ..] = &args[..] else {
         return Err(
-            "pkg|github|check <版> <mozc.kmcon か 16 桁> <置き場所か index.json> [ID…]".into(),
+            "pkg|github|trial:<名前>|check <版> <mozc.kmcon か 16 桁> <置き場所か index.json> [ID…]".into(),
         );
     };
     let host = Host {
@@ -31,7 +32,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "pkg" => Index::fetch(Source::Pkg, track, place)?,
         "github" => Index::fetch(Source::GitHub, track, place)?,
         "check" => Index::check(&std::fs::read(place)?, track)?,
-        _ => return Err("pkg か github か check".into()),
+        other => match other.strip_prefix("trial:") {
+            Some(name) => Index::fetch_trial(name, track, place)?,
+            None => return Err("pkg か github か trial:<名前> か check".into()),
+        },
     };
     println!("一覧: {}", index.generated());
     let known: Vec<&str> = match ids {

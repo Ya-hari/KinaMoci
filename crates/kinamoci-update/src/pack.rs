@@ -167,6 +167,8 @@ pub struct Host {
 #[derive(Clone, Debug)]
 pub struct Index {
     source: Source,
+    /// [`Source::Pkg`] の置き場所([`PKG_PREFIX`])
+    root: String,
     body: Body,
 }
 
@@ -212,7 +214,35 @@ impl Index {
         })
     }
 
+    /// 公開の前の試し。`https://pkg.kinamoci.app/test/<name>/packs/` を、本番と同じ決まりで読む
+    #[cfg(feature = "trial")]
+    pub fn fetch_trial(name: &str, track: Track, packs_dir: &Path) -> Result<Self, PackError> {
+        if name.is_empty() || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
+            return Err(PackError::BadIndex(format!("試しの場所の名前: {name:?}")));
+        }
+        let root = format!("https://pkg.kinamoci.app/test/{name}/packs/");
+        Self::fetch_at(
+            &root,
+            Source::Pkg,
+            track,
+            packs_dir,
+            &download,
+            &|sha256, bundle| verify::verify_provenance_by(sha256, bundle, verify::PACK_SIGNERS),
+        )
+    }
+
     fn fetch_with(
+        source: Source,
+        track: Track,
+        packs_dir: &Path,
+        fetch: Fetch<'_>,
+        prove: Prove<'_>,
+    ) -> Result<Self, PackError> {
+        Self::fetch_at(PKG_PREFIX, source, track, packs_dir, fetch, prove)
+    }
+
+    fn fetch_at(
+        root: &str,
         source: Source,
         track: Track,
         packs_dir: &Path,
@@ -224,7 +254,7 @@ impl Index {
             Source::GitHub => Some(newest_release(track, fetch)?),
         };
         let base = match &tag {
-            None => format!("{PKG_PREFIX}{}v{INDEX_VERSION}/", track.dir()),
+            None => format!("{root}{}v{INDEX_VERSION}/", track.dir()),
             Some(tag) => format!("{DOWNLOAD_PREFIX}{tag}/"),
         };
         let text = match fetch_proven(&base, fetch, prove) {
@@ -241,13 +271,18 @@ impl Index {
         }
         fs::create_dir_all(packs_dir)?;
         fs::write(packs_dir.join(track.serial_file()), body.serial.to_string())?;
-        Ok(Self { source, body })
+        Ok(Self {
+            source,
+            root: root.into(),
+            body,
+        })
     }
 
     /// 作った一覧を、公開の前に、設定画面と同じ決まりで読んでみる(`packs.yml`)。証明は確かめない
     pub fn check(json: &[u8], track: Track) -> Result<Self, PackError> {
         Ok(Self {
             source: Source::Pkg,
+            root: PKG_PREFIX.into(),
             body: parse(json, track)?,
         })
     }
@@ -316,7 +351,7 @@ impl Index {
     fn url(&self, pack: &Pack) -> String {
         let (id, version) = (&pack.id, pack.pack_version);
         match self.source {
-            Source::Pkg => format!("{PKG_PREFIX}files/{id}/{version}/{id}.kmdic"),
+            Source::Pkg => format!("{}files/{id}/{version}/{id}.kmdic", self.root),
             Source::GitHub => {
                 format!(
                     "{DOWNLOAD_PREFIX}{}/{id}-{version}.kmdic",
@@ -852,6 +887,27 @@ mod tests {
             site.index(Source::GitHub, &dir),
             Err(PackError::NoRelease)
         ));
+    }
+
+    #[test]
+    fn 試しの場所では_一覧もパックも_そこから取る() {
+        let dir = Dir::new("trial");
+        let root = "https://pkg.kinamoci.app/test/packs-1-1/packs/";
+        let body = dictionary(json!({"name": "otaku"}));
+        let site = Site::new(vec![
+            (
+                format!("{root}v1/index.json"),
+                bytes(&index(1, &[entry("otaku", 1, &body)])),
+            ),
+            (format!("{root}v1/index.sigstore.json"), b"b".into()),
+            (format!("{root}files/otaku/1/otaku.kmdic"), body),
+        ]);
+        let get = |u: &str, f, m, o: &mut dyn io::Write| site.get(u, f, m, o);
+        let prove = |_: &str, _: &str| Ok(());
+        let index =
+            Index::fetch_at(root, Source::Pkg, Track::Stable, &dir.0, &get, &prove).unwrap();
+        site.install(&index, "otaku", &dir).unwrap();
+        assert_eq!(installed_version(&dir.0, "otaku"), Some(1));
     }
 
     #[test]

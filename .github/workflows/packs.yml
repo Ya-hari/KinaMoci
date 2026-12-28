@@ -136,7 +136,7 @@ jobs:
           set -euo pipefail
           version=$(jq -r '[.packs[].ime_min] | max_by(split(".") | map(tonumber))' dist/index.json)
           [ "$TRACK" = stable ] || version="$version-rc.1"
-          cargo run --release --locked -p kinamoci-update --example pack -- check "$version" build/mozc.kmcon dist/index.json \
+          cargo run --release --locked -p kinamoci-update --features trial --example pack -- check "$version" build/mozc.kmcon dist/index.json \
             $(jq -r '.packs[].id' dist/index.json)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -147,12 +147,22 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # 本番と同じ手順で、R2 の test/ の下に上げて、確かめて、消す。リリースも証明も作らない
+  # 本番と同じ手順で証明を付けて、R2 の test/ の下に上げ、設定画面の部品で取ってみて、消す。
+  # リリースは作らず、本番の packs/ には書かない
   trial:
     needs: build
     if: ${{ inputs.action == 'trial' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     environment: pkg
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    outputs:
+      real: ${{ steps.up.outputs.real }}
+      version: ${{ steps.index.outputs.version }}
+      pos: ${{ steps.index.outputs.pos }}
+      ids: ${{ steps.index.outputs.ids }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -160,11 +170,67 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: packs
-      - env:
+      - name: このリポジトリのワークフローで作った証明を付ける
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: 証明を確かめる
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp "$BUNDLE" dist/index.sigstore.json
+          gh attestation verify dist/index.json --repo "$GITHUB_REPOSITORY" --bundle dist/index.sigstore.json \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/packs.yml" --source-ref refs/heads/main
+      - id: index
+        run: bash scripts/packs/index-outputs.sh dist/index.json "$TRACK" >> "$GITHUB_OUTPUT"
+      - name: R2 の test/ に上げて、公開した URL から読む
+        id: up
+        env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        run: python3 scripts/packs/trial.py dist "test/packs-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/"
+        run: python3 scripts/packs/trial.py up dist "test/packs-$GITHUB_RUN_ID-1/"
+
+  trial-verify:
+    needs: trial
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 設定画面と同じ部品で、一覧と証明を確かめて、入れてみる
+        shell: bash
+        env:
+          VERSION: ${{ needs.trial.outputs.version }}
+          POS: ${{ needs.trial.outputs.pos }}
+          IDS: ${{ needs.trial.outputs.ids }}
+        run: |
+          set -euo pipefail
+          rustup update stable --no-self-update
+          rustup default stable
+          read -ra ids <<< "$IDS"
+          cargo run --release --locked -p kinamoci-update --features trial --example pack -- \
+            "trial:packs-$GITHUB_RUN_ID-1" "$VERSION" "$POS" "$RUNNER_TEMP/packs" "${ids[@]}"
+
+  # 途中で失敗しても、止めても、必ず消す
+  trial-clean:
+    needs: [trial, trial-verify]
+    if: ${{ always() && needs.trial.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    environment: pkg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          REAL: ${{ needs.trial.outputs.real }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python3 scripts/packs/trial.py clean "test/packs-$GITHUB_RUN_ID-1/"
 
   release:
     needs: build
@@ -247,14 +313,8 @@ jobs:
             exit 0
           fi
           python3 scripts/packs/r2.py assets
-          version=$(jq -r '[.packs[].ime_min] | max_by(split(".") | map(tonumber))' assets/index.json)
-          [ "$TRACK" = stable ] || version="$version-rc.1"
-          {
-            echo "uploaded=true"
-            echo "version=$version"
-            echo "pos=$(jq -r '.packs[0].pos_system_id' assets/index.json)"
-            echo "ids=$(jq -r '[.packs[].id] | join(" ")' assets/index.json)"
-          } >> "$GITHUB_OUTPUT"
+          bash scripts/packs/index-outputs.sh assets/index.json "$TRACK" >> "$GITHUB_OUTPUT"
+          echo "uploaded=true" >> "$GITHUB_OUTPUT"
 
   # 設定画面と同じ部品で、pkg.kinamoci.app と GitHub から、実際に入れてみる(ダウンロードの部品は Windows だけで動く)
   verify:
@@ -276,5 +336,5 @@ jobs:
           rustup default stable
           read -ra ids <<< "$IDS"
           for source in pkg github; do
-            cargo run --release --locked -p kinamoci-update --example pack -- "$source" "$VERSION" "$POS" "$RUNNER_TEMP/$source" "${ids[@]}"
+            cargo run --release --locked -p kinamoci-update --features trial --example pack -- "$source" "$VERSION" "$POS" "$RUNNER_TEMP/$source" "${ids[@]}"
           done

@@ -7,6 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+# 公開の前の試し(packs.yml の trial)で、pkg.kinamoci.app の test/ の下を読む。配る設定画面には入れない
+trial = []
+
 [dependencies]
 # ダウンロードした辞書パックが、辞書として読めるかを確かめる
 kinamoci-dict = { workspace = true }
@@ -30,6 +34,10 @@ aws-lc-sys = { version = ">=0.39", default-features = false, features = ["prebui
 [target.'cfg(windows)'.dependencies.windows]
 version = "0.62"
 features = ["Win32_Networking_WinHttp"]
+
+[[example]]
+name = "pack"
+required-features = ["trial"]
 
 [lints]
 workspace = true
