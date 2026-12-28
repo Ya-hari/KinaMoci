@@ -21,6 +21,9 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
+  # linux-packages が詰め直す、公開した版
+  LINUX_BASE: 1.0.0
+  LINUX_BASE_SHA256: 7d68713aac20018a5cf78dd47a95b6c4ec7e24cc013d2eb584f3986549e38631
 
 jobs:
   changes:
@@ -215,11 +218,41 @@ jobs:
           cmake --build build-fcitx5 -j"$(nproc)"
           ctest --test-dir build-fcitx5 --output-on-failure
 
+  linux-base:
+    # linux-packages のもとになる .tar.zst を、成果物に用意する。リリースから落とすと、サイトの累計ダウンロードに混ざるので、
+    # 落とすのは、成果物の期限(90 日)が切れたときの 1 回だけにする(scripts/release/get_assets.py)
+    needs: changes
+    if: needs.changes.outputs.linux_packages == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/release/test_get_assets.py
+      - id: get
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release/get_assets.py "v$LINUX_BASE" base "kinamoci-$LINUX_BASE-linux-x86_64.tar.zst"
+      - name: リリースと同じファイルを、成果物に残す(次からは、これを使う)
+        if: steps.get.outputs.from_release == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-v${{ env.LINUX_BASE }}-linux
+          path: base/*
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
+          overwrite: true
+
   linux-packages:
     # .deb と .rpm を作り、コンテナで、入れる・更新する・消すを確かめる(docs/pkg.md の 3 章)。
     # ここではビルドしない。公開した 1.0.0 の .tar.zst を詰め直して、詰め方とスクリプトを確かめる
-    needs: changes
+    needs: [changes, linux-base]
     if: needs.changes.outputs.linux_packages == 'true'
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -230,8 +263,6 @@ jobs:
     name: linux-packages (${{ matrix.name }})
     runs-on: ubuntu-latest
     env:
-      BASE: 1.0.0
-      BASE_SHA256: 7d68713aac20018a5cf78dd47a95b6c4ec7e24cc013d2eb584f3986549e38631
       FORMAT: ${{ matrix.format }}
       IMAGE: ${{ matrix.image }}
     steps:
@@ -240,17 +271,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          archive="kinamoci-$BASE-linux-x86_64.tar.zst"
-          gh release download "v$BASE" --repo "$GITHUB_REPOSITORY" --pattern "$archive" --dir pkg
-          echo "$BASE_SHA256  pkg/$archive" | sha256sum --check --strict -
+          archive="kinamoci-$LINUX_BASE-linux-x86_64.tar.zst"
+          python3 scripts/release/get_assets.py "v$LINUX_BASE" pkg "$archive"
+          echo "$LINUX_BASE_SHA256  pkg/$archive" | sha256sum --check --strict -
           mkdir pkg/tree
           tar --zstd -xpf "pkg/$archive" -C pkg/tree --strip-components=1
       - name: パッケージを作る(先行版と正式な版。更新も試すため)
         run: |
           scripts/linux/get-nfpm.sh "$RUNNER_TEMP/nfpm"
           export PATH="$RUNNER_TEMP/nfpm:$PATH"
-          archive="pkg/kinamoci-$BASE-linux-x86_64.tar.zst"
-          scripts/linux/package-native.sh "$archive" pkg/old --format "$FORMAT" --version "$BASE-rc.1"
+          archive="pkg/kinamoci-$LINUX_BASE-linux-x86_64.tar.zst"
+          scripts/linux/package-native.sh "$archive" pkg/old --format "$FORMAT" --version "$LINUX_BASE-rc.1"
           scripts/linux/package-native.sh "$archive" pkg/new --format "$FORMAT"
           ls -l pkg/old pkg/new
       - name: コンテナで、入れて、更新して、消す
@@ -286,7 +317,7 @@ jobs:
 
   ci-ok:
     # マージの必須条件。飛ばしたジョブは成功と扱い、失敗か中止があれば失敗する
-    needs: [changes, fmt, clippy, test, msrv, scripts, installer, deps, fcitx5, linux-packages, linux-repo]
+    needs: [changes, fmt, clippy, test, msrv, scripts, installer, deps, fcitx5, linux-base, linux-packages, linux-repo]
     if: always()
     runs-on: ubuntu-latest
     steps:

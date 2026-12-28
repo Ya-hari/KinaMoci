@@ -251,6 +251,16 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*.tar.zst
+      - name: 同じファイルを、成果物にも残す(pkg.yml が使う。リリースから落とすと、ダウンロード数に混ざるため)
+        if: needs.release-please.outputs.release_created == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ needs.release-please.outputs.tag_name }}-linux
+          path: dist/*.tar.zst
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
+          overwrite: true
       - name: リリースに添付する
         if: needs.release-please.outputs.release_created == 'true'
         env:

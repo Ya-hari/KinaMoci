@@ -212,6 +212,15 @@ jobs:
             dist/*.zip
             dist/*-setup.exe
             dist/*.tar.zst
+      - name: 同じファイルを、成果物にも残す(pkg.yml が使う。リリースから落とすと、ダウンロード数に混ざるため)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-v${{ needs.plan.outputs.version }}-linux
+          path: dist/*.tar.zst
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
+          overwrite: true
       # 添付がそろうまでは下書きで、そのあと公開される(gh の動き)。「最新のリリース」にはしない
       - name: 先行リリースを作る
         env:
