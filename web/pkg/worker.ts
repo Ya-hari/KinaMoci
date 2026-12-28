@@ -1,6 +1,8 @@
 // pkg.kinamoci.app の本体のファイル(.deb・.rpm・辞書パック)の前に置き、落とされた回数を数える。設計は docs/pkg.md の 6 章
 interface Env {
   DOWNLOADS: D1Database
+  /** 'on' のときだけ数える。ほかのときは、ファイルをそのまま渡すだけ */
+  COUNTING: string
 }
 
 const VERSION = String.raw`\d+\.\d+\.\d+(?:~[a-z]+\.?\d+)?-\d+`
@@ -40,7 +42,7 @@ export default {
     ctx.passThroughOnException()
     const response = await fetch(request)
 
-    const file = isStart(request, response) ? fileName(request.url) : null
+    const file = env.COUNTING === 'on' && isStart(request, response) ? fileName(request.url) : null
     if (file !== null) {
       const add = env.DOWNLOADS.prepare(
         'INSERT INTO pkg_downloads (file, count) VALUES (?1, 1) ON CONFLICT (file) DO UPDATE SET count = count + 1',

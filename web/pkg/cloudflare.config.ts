@@ -19,6 +19,8 @@ export default defineConfig({
     env: {
       // 急ぎ打ちの記録に触れないように、サイトとは別のデータベースにする。作ったら id を足す(ないと check-deploy.ts が公開を止める)
       DOWNLOADS: bindings.d1({ name: 'kinamoci-pkg' }),
+      // 数えるか。プライバシーポリシーの版 2.5 を公開するまでは 'off' にしておく
+      COUNTING: bindings.text('off'),
     },
   },
 })

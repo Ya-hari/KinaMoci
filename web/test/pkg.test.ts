@@ -16,7 +16,7 @@ afterEach(() => void (globalThis.fetch = realFetch))
 const DEB = '/apt/pool/main/k/kinamoci-ime/kinamoci-ime_1.1.0-1_amd64.deb'
 
 /** 後ろの R2 の代わりに status を返し、数は本物の表(SQLite)に入れる */
-function setup(status = 200) {
+function setup(status = 200, counting = 'on') {
   const database = new Database(':memory:')
   database.run(MIGRATION)
   const forwarded: Request[] = []
@@ -33,6 +33,7 @@ function setup(status = 200) {
     passThroughOnException: () => void (failsOpen = true),
   }
   const env = {
+    COUNTING: counting,
     DOWNLOADS: {
       prepare: (sql: string) => ({ bind: (file: string) => ({ run: async () => database.query(sql).run(file) }) }),
     },
@@ -87,6 +88,12 @@ test('HEAD と、ファイルを渡さなかったときは数えない', async 
     await pkg.open(DEB)
     expect(pkg.counts()).toEqual([])
   }
+})
+
+test('オフのときは、ファイルを渡すだけで数えない', async () => {
+  const pkg = setup(200, 'off')
+  expect(await (await pkg.open(DEB)).text()).toBe('file')
+  expect(pkg.counts()).toEqual([])
 })
 
 test('決まった形ではない名前は数えない', async () => {

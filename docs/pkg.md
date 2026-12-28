@@ -469,44 +469,43 @@ INSERT INTO pkg_downloads (file, count) VALUES (?1, 1)
 - R2 から古い版を消しても、行は残す(累計が減らないように)
 - **Worker のアクセスの記録(Workers Logs)を、設定で必ずオフにする。** 新しい Worker は最初からオンで、IP アドレスが残ってしまう。サイトの Worker は、記録を残す設定(最長 7 日)なので、**pkg の処理をサイトの Worker に足さず、別の Worker にする**
 
-### 動かすとき(持ち主)
+### 動かすとき
 
-コードと設定は [`web/pkg/`](../web/pkg/) にある。`main` に入れても、自動では公開されない。
+コードと設定は [`web/pkg/`](../web/pkg/) にある。`main` に入れても、自動では公開されない。**先に「数えない」形で置いて試し、プライバシーポリシーの版 2.5 を公開したあとに数え始める。**
 
-**前に置けるかの試し**(いつでもできる。数は数えない)
+コマンドは、最新の `main` で、`bunx cf auth login` のあとに実行し、終わったら `bunx cf auth logout` でログインの情報を消す。
 
-1. R2 のバケット `kinamoci-pkg` に、適当な小さなファイルを `route-test/a.txt` という名前で置く
-2. Workers & Pages で、試すための Worker(`kinamoci-route-test`)を作り、中身を次のものにする。Settings の Observability で、記録をオフにする
-
-   ```js
-   export default {
-     async fetch(request) {
-       const response = await fetch(request)
-       const copy = new Response(response.body, response)
-       copy.headers.set('x-route-test', '1')
-       return copy
-     },
-   }
-   ```
-
-3. その Worker の Settings → Domains & Routes → Add → Route で、`kinamoci.app` を選び、`pkg.kinamoci.app/route-test/*` を付ける
-4. 次の 2 つで確かめる。1 つ目は 200、2 つ目は 206 で、どちらにも `x-route-test: 1` が付いていて、ファイルの中身が出ればよい
-
-   ```sh
-   curl -i https://pkg.kinamoci.app/route-test/a.txt
-   curl -i -H 'Range: bytes=0-3' https://pkg.kinamoci.app/route-test/a.txt
-   ```
-
-5. 終わったら、試すための Worker とファイルを消す
-
-**数え始める**(プライバシーポリシーを直して公開したあと。ファイルを置く前)
+**1. 先に置く**(数えない。いつでもできる。最初の RC より前に終える)
 
 1. 管理画面の D1 で、データベース `kinamoci-pkg` を作る
 2. 出てきた ID を、`web/pkg/cloudflare.config.ts` の `bindings.d1({ id: '…', name: 'kinamoci-pkg' })` に書く(ID は秘密ではない)。PR でよい
-3. `web/pkg` で `bunx cf auth login` のあと、`bunx cf d1 migrations apply <ID>` で表を作る
-4. `web` で `bun run deploy:pkg` を実行する。Worker と 4 つのルートができる。ID がないときと、`PRIVACY.md` に `pkg.kinamoci.app` のことがないときは、止まる。終わったら `bunx cf auth logout`
-5. 管理画面の Worker `kinamoci-pkg` → Settings → Domains & Routes で、**4 つのルートを、どれも「Fail open」にする。** 設定のファイルには書けない。もう一度公開したときに戻らないかは未確認なので、公開のたびに見る
+3. `web/pkg` で `bunx cf d1 migrations apply <ID>` を実行し、表を作る
+4. `web` で `bun run deploy:pkg` を実行する。Worker と 4 つのルートができる。D1 の ID がないときと、数える設定なのに `PRIVACY.md` に `pkg.kinamoci.app` のことがないときは、止まる
+5. 管理画面の Worker `kinamoci-pkg` → Settings → Domains & Routes で、**4 つのルートを、どれも「Fail open」にする。** 設定のファイルには書けない
 6. 同じ Settings の Observability で、Workers Logs がオフになっているか見る
+
+**2. ルートから R2 に渡せるかの試し**
+
+1. R2 のバケット `kinamoci-pkg` に、小さなファイルを `packs/files/route-test/a.txt` という名前で置く(数える形の名前ではないので、数に入らない)
+2. 次の 2 つで確かめる。1 つ目は 200、2 つ目は 206 で、置いた中身が出ればよい
+
+   ```sh
+   curl -i https://pkg.kinamoci.app/packs/files/route-test/a.txt
+   curl -i -H 'Range: bytes=0-3' https://pkg.kinamoci.app/packs/files/route-test/a.txt
+   ```
+
+3. 管理画面の Worker `kinamoci-pkg` の Metrics で、回数が増えているか見る。増えていなければ、Worker を通っていない
+4. 終わったら、ファイルを消す
+
+うまく渡せないときは、4 つのルートを消せば、R2 から直接出る形に戻る。
+
+**3. 数え始める**(ポリシーがサイトに出たあと、RC を出す前)
+
+1. `web/pkg/cloudflare.config.ts` の `COUNTING` を `'on'` にする PR をマージし、`bun run deploy:pkg` を実行する
+2. ルートの「Fail open」が残っているか見る(もう一度公開したときに戻らないかは未確認なので、公開のたびに見る)
+3. RC が出たら、D1 の `pkg_downloads` に行ができているか見る
+
+止めるときは、`'off'` に戻して、もう一度公開する。
 
 ### 置き場所の比べ方
 
@@ -604,7 +603,7 @@ INSERT INTO pkg_downloads (file, count) VALUES (?1, 1)
 - `systemctl --global enable` が、Fedora の決まりに合うか
 - dnf で公開鍵を入れ替えるときの動き
 - 辞書を入れたあと、打っている途中に止めずに、サーバーを起動し直す方法
-- R2 のカスタムドメインの前に置いた Worker から、R2 にそのまま渡せるか(動く見込み。[試し方](#動かすとき持ち主))
+- R2 のカスタムドメインの前に置いた Worker から、R2 にそのまま渡せるか(動く見込み。[試し方](#動かすとき))
 - もう一度公開したときに、ルートの「Fail open」が残るか
 - 数える Worker の CPU 時間と、サイトの Worker が 1 日に使っている回数
 - 1.1.0 の `.deb`・`.rpm` の大きさ(上の 100 MB は見込み)
