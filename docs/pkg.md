@@ -499,6 +499,8 @@ INSERT INTO pkg_downloads (file, count) VALUES (?1, 1)
 
 うまく渡せないときは、4 つのルートを消せば、R2 から直接出る形に戻る。
 
+2026-12-28 に 1 と 2 を行い、ふつうの読み込みで 200、`Range` で 206 が返ることを確かめた。
+
 **3. 数え始める**(ポリシーがサイトに出たあと、RC を出す前)
 
 1. `web/pkg/cloudflare.config.ts` の `COUNTING` を `'on'` にする PR をマージし、`bun run deploy:pkg` を実行する
