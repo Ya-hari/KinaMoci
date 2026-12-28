@@ -1,39 +1,56 @@
-//! 手で試す: 辞書パックの一覧を読んで確かめ、ID を付けたときは、そのパックを入れる(pkg.kinamoci.app を公開してから)。
+//! 手で試す・packs.yml で確かめる: 辞書パックの一覧を読んで確かめ、ID を付けたときは、そのパックを入れる。
 //!
-//! cargo run -p kinamoci-update --example pack -- pkg|github <mozc.kmcon> <置き場所> [ID]
+//! cargo run -p kinamoci-update --example pack -- pkg|github <KinaMoci の版> <mozc.kmcon か、品詞の体系の 16 桁> <置き場所> [ID…]
+//! cargo run -p kinamoci-update --example pack -- check <KinaMoci の版> <同上> <index.json> [ID…](つながない)
+//!
+//! 版が先行版(1.1.0-rc.1)なら、先行版の一覧を読む。付けた ID のどれかが使えなければ、失敗する。
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
 
 use kinamoci_dict::Connection;
-use kinamoci_update::pack::{Host, Index, PackError, Source};
+use kinamoci_update::Version;
+use kinamoci_update::pack::{Host, Index, Source, Track};
 
-fn main() -> Result<(), PackError> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [source, connection, dir, id @ ..] = &args[..] else {
-        panic!("pkg|github <mozc.kmcon> <置き場所> [ID]");
+    let [source, version, pos, place, ids @ ..] = &args[..] else {
+        return Err(
+            "pkg|github|check <版> <mozc.kmcon か 16 桁> <置き場所か index.json> [ID…]".into(),
+        );
     };
-    let source = match &**source {
-        "pkg" => Source::Pkg,
-        "github" => Source::GitHub,
-        _ => panic!("pkg か github"),
-    };
-    let connection = Connection::open(Path::new(connection)).expect("連接表を開ける");
     let host = Host {
-        version: kinamoci_update::current_version(),
-        pos_system_id: connection.pos_system_id(),
+        version: Version::parse(version)?,
+        pos_system_id: match u64::from_str_radix(pos, 16) {
+            Ok(id) if pos.len() == 16 => id,
+            _ => Connection::open(Path::new(pos))?.pos_system_id(),
+        },
     };
-    let dir = Path::new(dir);
-    let index = Index::fetch(source, dir)?;
+    let track = Track::of(&host.version);
+    let place = Path::new(place);
+    let index = match &**source {
+        "pkg" => Index::fetch(Source::Pkg, track, place)?,
+        "github" => Index::fetch(Source::GitHub, track, place)?,
+        "check" => Index::check(&std::fs::read(place)?, track)?,
+        _ => return Err("pkg か github か check".into()),
+    };
     println!("一覧: {}", index.generated());
-    for pack in index.offers(&["names", "literature", "otaku"], &host) {
+    let known: Vec<&str> = match ids {
+        [] => vec!["names", "literature", "otaku"],
+        ids => ids.iter().map(String::as_str).collect(),
+    };
+    let offers = index.offers(&known, &host);
+    for pack in &offers {
         println!(
             "{} 版 {}({} バイト、{})",
             pack.id, pack.pack_version, pack.size, pack.license
         );
-        if id.contains(&pack.id) {
-            let path = index.install(pack, dir, &AtomicBool::new(false), &mut |_| {})?;
+        if source != "check" && ids.contains(&pack.id) {
+            let path = index.install(pack, place, &AtomicBool::new(false), &mut |_| {})?;
             println!("置いた: {}", path.display());
         }
+    }
+    if offers.len() < ids.len() {
+        return Err("使えないパックがあります".into());
     }
     Ok(())
 }

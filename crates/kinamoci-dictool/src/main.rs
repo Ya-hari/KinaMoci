@@ -25,6 +25,7 @@ mod loanwords;
 mod model;
 mod mozc;
 mod pack;
+mod pack_entries;
 mod sources;
 mod sudachi;
 mod zipcode;
@@ -239,6 +240,16 @@ enum Command {
         #[arg(long)]
         notices_dir: Option<PathBuf>,
     },
+    /// pkg.kinamoci.app の一覧に書く、パックごとの項目を、JSON で出す(一覧にするのは scripts/packs/index.py)
+    PackEntries {
+        /// パックのファイル(.kmdic)。catalog にあるもの全部
+        #[arg(required = true)]
+        files: Vec<PathBuf>,
+        #[arg(long, default_value = "data/packs/catalog.toml")]
+        catalog: PathBuf,
+        #[arg(long, default_value = "build/mozc.kmcon")]
+        connection: PathBuf,
+    },
     /// 手書き用のテキスト形式(data/testdict/mini-connection.tsv)から連接表を作る
     BuildConnection {
         input: PathBuf,
@@ -406,6 +417,15 @@ fn main() -> Result<(), Box<dyn Error>> {
             format,
             notices_dir,
         } => print_licenses(&files, format, notices_dir.as_deref()),
+        Command::PackEntries {
+            files,
+            catalog,
+            connection,
+        } => {
+            let entries = pack_entries::entries(&catalog, &connection, &files)?;
+            println!("{}", serde_json::to_string_pretty(&entries)?);
+            Ok(())
+        }
         Command::BuildConnection { input, output } => build_connection(&input, &output),
         Command::Lookup {
             dictionary,

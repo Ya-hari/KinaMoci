@@ -1,6 +1,6 @@
 # pkg.kinamoci.app の設計
 
-**状態: 設計(2026-12-28)。`.deb`・`.rpm` と、apt・dnf の置き場所に上げる仕組み([7 章](#7-pr-の分け方と順番)の 1 と 4)は作ったが、まだ何も公開していない。** 1.1.0 に入れる予定で、1.1.0 のリリース([#355](https://github.com/Ya-hari/KinaMoci-ime/pull/355))は、これがそろうまで出さない。
+**状態: 設計(2026-12-28)。`.deb`・`.rpm` と辞書パックを作って、置き場所に上げる仕組み([7 章](#7-pr-の分け方と順番)の 1〜6)は作ったが、まだ何も公開していない。** 1.1.0 に入れる予定で、1.1.0 のリリース([#355](https://github.com/Ya-hari/KinaMoci-ime/pull/355))は、これがそろうまで出さない。
 
 `pkg.kinamoci.app` は、Cloudflare R2 のバケット `kinamoci-pkg` に置いた静的なファイルを、そのまま出すだけの場所。動かすプログラムは、[落とされた回数を数える小さな Worker](#6-落とされた回数を数える)だけ。配るのは次の 2 つ。
 
@@ -29,6 +29,7 @@
 packs/
   v1/index.json                     パックの一覧(v1 は一覧の形の版)
   v1/index.sigstore.json            一覧の来歴の証明
+  rc/v1/…                           先行版(Alpha・RC)の KinaMoci が読む一覧。形は v1 と同じ
   files/names/1/names.kmdic         パック(<ID>/<パックの版>/)
   files/otaku/1/otaku.kmdic
 apt/
@@ -47,13 +48,15 @@ keys/
 ```
 
 - `rc` を分けるのは、1.1.0 の RC で、置き場所そのものも試すため。Alpha は置かない(GitHub のリリースから手で入れる)
+- **パックは、一覧だけを 2 つに分ける。** 正式な版の KinaMoci は `packs/v1/`、先行版は `packs/rc/v1/` を読む。パックのファイル(`packs/files/`)は共通で、RC で試したものと同じファイルを、そのまま正式な版の一覧に載せる。RC で直すところが見つかったら、版を上げる
+- 2 つの一覧は、通し番号を別々に付ける(GitHub のタグは `packs-<serial>` と `packs-rc-<serial>`)。一覧の `release` も違うので、RC の一覧を正式な版の場所に置かれても、設定画面は使わない
 - R2 は、フォルダの中身の一覧を出さない。`https://pkg.kinamoci.app/` をブラウザで開いたときの案内は作らず、入れ方はサイトと README に書く
 
 ### 残す数
 
 | もの | 残す数 | 消したものが要るとき |
 |---|---|---|
-| パック | ID ごとに新しい 3 版 | GitHub のリリース |
+| パック | ID ごとに新しい 3 版。今の一覧(正式な版と RC)にあるものは、それより古くても残す | GitHub のリリース |
 | apt・rpm の `stable` | 新しい 3 版 | GitHub のリリース |
 | apt・rpm の `rc` | 新しい 2 版 | GitHub のリリース |
 | apt の `by-hash`、rpm の `repodata` の古い目次 | 新しい 3 回分 | 要らない |
@@ -301,7 +304,7 @@ gpgkey=https://pkg.kinamoci.app/keys/kinamoci-archive-keyring.asc
 | もと | GitHub のリリースの `.tar.zst` | `data/packs/` の表と、`names-v1` のリリース |
 | 作るもの | `.deb`・`.rpm`・apt と dnf の目次 | パックと一覧 |
 | 署名 | GPG と来歴の証明 | 来歴の証明 |
-| GitHub に置く | 同じ版のリリースに添付 | `packs-<serial>` の先行リリース |
+| GitHub に置く | 同じ版のリリースに添付 | `packs-<serial>`(RC は `packs-rc-<serial>`)の先行リリース |
 
 ### `pkg.yml` の流れ
 
@@ -316,7 +319,20 @@ gpgkey=https://pkg.kinamoci.app/keys/kinamoci-archive-keyring.asc
 7. R2 に上げる
 8. 公開した `https://pkg.kinamoci.app` から、apt と dnf で実際に入れて確かめる。合わなければ赤にする
 
-`packs.yml` も同じ考え方で、作る → 測った数字と SHA-256 を確かめる → 証明 → GitHub → R2 → 取り直して確かめる、の順。
+### `packs.yml` の流れ
+
+動かし方は [packs.md](packs.md#pkgkinamociapp-に出す)。
+
+1. パックを作る(固有名詞は、リリースから取って SHA-256 を照合する)。書き込みの権限は渡さない
+2. 前の一覧と比べる。**同じ版なのに中身が違えば止める**(版の増やし忘れ)。PR でもここまで動く
+3. 一覧を作り、設定画面と同じ決まりで読んでみる
+4. 証明を付けて、GitHub のリリースを作る
+5. リリースから取り直して証明を確かめ、R2 に上げる。シークレットがなければ、上げずに終わる(失敗にしない)
+6. Windows で、設定画面と同じ部品を使い、pkg.kinamoci.app と GitHub の両方から実際に入れてみる
+
+**はじめて動かすときの試し**(`action: trial`): 本番の場所には触らず、`test/packs-<実行の番号>/` の下に上げる。公開した URL で読めるか、差し替えを断るか、3 版だけ残るかを確かめて、最後に全部消す。GitHub のリリースも証明も作らず、回数にも入らない。
+
+**承認**(8 章の 8): RC の一覧は、承認なしで出してよい。正式な版の一覧は、**パックの `ime_min` の KinaMoci が、もう正式に出ているときだけ**出せる。つまり、リリース PR のマージが承認になる。それより前に動かすと、止まる。
 
 ### 決まり
 

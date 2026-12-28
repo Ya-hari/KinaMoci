@@ -35,6 +35,7 @@ const INDEX_VERSION: u32 = 1;
 const MIN_SERIAL: u64 = 1;
 /// 前に見た一覧の通し番号を書くファイル(パックのフォルダの直下)
 const SERIAL_FILE: &str = "last-serial.txt";
+const RC_SERIAL_FILE: &str = "last-serial-rc.txt";
 /// パック 1 つの上限
 const MAX_PACK_BYTES: u64 = 256 * 1024 * 1024;
 
@@ -45,6 +46,54 @@ pub enum Source {
     Pkg,
     /// GitHub のリリース(`packs-<通し番号>`)。pkg につながらないときの逃げ道
     GitHub,
+}
+
+/// どちらの一覧を読むか。RC で試したものを、あとで正式な版に出す。パックのファイルは、どちらも同じ場所
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Track {
+    /// 正式な版
+    Stable,
+    /// 先行版(Alpha と RC)
+    Rc,
+}
+
+impl Track {
+    /// この版の KinaMoci が読む一覧
+    pub fn of(version: &Version) -> Self {
+        if version.pre.is_empty() {
+            Self::Stable
+        } else {
+            Self::Rc
+        }
+    }
+
+    /// 一覧の場所([`PKG_PREFIX`] のあと)
+    fn dir(self) -> &'static str {
+        match self {
+            Self::Stable => "",
+            Self::Rc => "rc/",
+        }
+    }
+
+    /// GitHub のリリースのタグの、通し番号の前。一覧の `release` にも書いてあるので、取り違えると分かる
+    fn tag_prefix(self) -> &'static str {
+        match self {
+            Self::Stable => "packs-",
+            Self::Rc => "packs-rc-",
+        }
+    }
+
+    /// 通し番号は別々に付けるので、前に見た番号も別々に書く
+    fn serial_file(self) -> &'static str {
+        match self {
+            Self::Stable => SERIAL_FILE,
+            Self::Rc => RC_SERIAL_FILE,
+        }
+    }
+
+    fn tag(self, serial: u64) -> String {
+        format!("{}{serial}", self.tag_prefix())
+    }
 }
 
 #[derive(Debug)]
@@ -156,25 +205,26 @@ pub struct PackSource {
 
 impl Index {
     /// 一覧を取って、確かめる。`packs_dir` には、見た一覧の通し番号を書く
-    pub fn fetch(source: Source, packs_dir: &Path) -> Result<Self, PackError> {
+    pub fn fetch(source: Source, track: Track, packs_dir: &Path) -> Result<Self, PackError> {
         let fetch = &download;
-        Self::fetch_with(source, packs_dir, fetch, &|sha256, bundle| {
+        Self::fetch_with(source, track, packs_dir, fetch, &|sha256, bundle| {
             verify::verify_provenance_by(sha256, bundle, verify::PACK_SIGNERS)
         })
     }
 
     fn fetch_with(
         source: Source,
+        track: Track,
         packs_dir: &Path,
         fetch: Fetch<'_>,
         prove: Prove<'_>,
     ) -> Result<Self, PackError> {
         let tag = match source {
             Source::Pkg => None,
-            Source::GitHub => Some(newest_release(fetch)?),
+            Source::GitHub => Some(newest_release(track, fetch)?),
         };
         let base = match &tag {
-            None => format!("{PKG_PREFIX}v{INDEX_VERSION}/"),
+            None => format!("{PKG_PREFIX}{}v{INDEX_VERSION}/", track.dir()),
             Some(tag) => format!("{DOWNLOAD_PREFIX}{tag}/"),
         };
         let text = match fetch_proven(&base, fetch, prove) {
@@ -182,16 +232,24 @@ impl Index {
             Err(e) if e.forged() => fetch_proven(&base, fetch, prove)?,
             other => other?,
         };
-        let body = parse(&text)?;
+        let body = parse(&text, track)?;
         if tag.is_some_and(|tag| tag != body.release) {
             return Err(PackError::BadIndex("リリースのタグが違います".into()));
         }
-        if body.serial < last_serial(packs_dir).max(MIN_SERIAL) {
+        if body.serial < last_serial(packs_dir, track).max(MIN_SERIAL) {
             return Err(PackError::Stale);
         }
         fs::create_dir_all(packs_dir)?;
-        fs::write(packs_dir.join(SERIAL_FILE), body.serial.to_string())?;
+        fs::write(packs_dir.join(track.serial_file()), body.serial.to_string())?;
         Ok(Self { source, body })
+    }
+
+    /// 作った一覧を、公開の前に、設定画面と同じ決まりで読んでみる(`packs.yml`)。証明は確かめない
+    pub fn check(json: &[u8], track: Track) -> Result<Self, PackError> {
+        Ok(Self {
+            source: Source::Pkg,
+            body: parse(json, track)?,
+        })
     }
 
     /// 一覧を作った時刻(画面に出す)
@@ -358,8 +416,8 @@ fn versions(packs_dir: &Path, id: &str) -> impl Iterator<Item = (u32, PathBuf)> 
         })
 }
 
-fn last_serial(packs_dir: &Path) -> u64 {
-    fs::read_to_string(packs_dir.join(SERIAL_FILE))
+fn last_serial(packs_dir: &Path, track: Track) -> u64 {
+    fs::read_to_string(packs_dir.join(track.serial_file()))
         .ok()
         .and_then(|text| text.trim().parse().ok())
         .unwrap_or(0)
@@ -408,24 +466,25 @@ fn fetch_proven(base: &str, fetch: Fetch<'_>, prove: Prove<'_>) -> Result<Vec<u8
     Ok(index)
 }
 
-/// GitHub のリリースの一覧から、いちばん番号の大きい `packs-<通し番号>` を探す
-fn newest_release(fetch: Fetch<'_>) -> Result<String, PackError> {
+/// GitHub のリリースの一覧から、いちばん番号の大きい `packs-<通し番号>`(先行版は `packs-rc-<通し番号>`)を探す
+fn newest_release(track: Track, fetch: Fetch<'_>) -> Result<String, PackError> {
     let list = fetch_bytes(release::RELEASES_URL, MAX_LIST_BYTES, fetch)?;
     let list = release::parse_releases(&String::from_utf8_lossy(&list))
         .map_err(|e| PackError::BadIndex(e.to_string()))?;
     list.iter()
         .filter(|r| !r.draft)
-        .filter_map(|r| r.tag_name.strip_prefix("packs-")?.parse::<u64>().ok())
+        .filter_map(|r| {
+            r.tag_name
+                .strip_prefix(track.tag_prefix())?
+                .parse::<u64>()
+                .ok()
+        })
         .max()
-        .map(release_tag)
+        .map(|serial| track.tag(serial))
         .ok_or(PackError::NoRelease)
 }
 
-fn release_tag(serial: u64) -> String {
-    format!("packs-{serial}")
-}
-
-fn parse(json: &[u8]) -> Result<Body, PackError> {
+fn parse(json: &[u8], track: Track) -> Result<Body, PackError> {
     #[derive(Deserialize)]
     struct Head {
         format: String,
@@ -441,7 +500,7 @@ fn parse(json: &[u8]) -> Result<Body, PackError> {
         return Err(PackError::NewerFormat);
     }
     let body: Body = serde_json::from_slice(json).map_err(bad)?;
-    if body.release != release_tag(body.serial) {
+    if body.release != track.tag(body.serial) {
         return Err(PackError::BadIndex("リリースのタグが違います".into()));
     }
     for pack in &body.packs {
@@ -498,7 +557,7 @@ mod tests {
     fn index(serial: u64, packs: &[Value]) -> Value {
         json!({
             "format": INDEX_FORMAT, "version": 1, "serial": serial, "later": {},
-            "generated": "2027-01-10T00:00:00Z", "release": release_tag(serial), "packs": packs
+            "generated": "2027-01-10T00:00:00Z", "release": Track::Stable.tag(serial), "packs": packs
         })
     }
 
@@ -554,7 +613,7 @@ mod tests {
 
         fn index(&self, source: Source, dir: &Dir) -> Result<Index, PackError> {
             let get = |u: &str, f, m, o: &mut dyn io::Write| self.get(u, f, m, o);
-            Index::fetch_with(source, &dir.0, &get, &|_, _| Ok(()))
+            Index::fetch_with(source, Track::Stable, &dir.0, &get, &|_, _| Ok(()))
         }
 
         fn install(&self, index: &Index, id: &str, dir: &Dir) -> Result<PathBuf, PackError> {
@@ -622,7 +681,7 @@ mod tests {
         assert!(matches!(at(2), Err(PackError::Stale)));
         at(3).unwrap();
         at(4).unwrap();
-        assert_eq!(last_serial(&dir.0), 4);
+        assert_eq!(last_serial(&dir.0, Track::Stable), 4);
         // 記録が壊れていても、止まらない
         fs::write(dir.0.join(SERIAL_FILE), "壊れた").unwrap();
         at(1).unwrap();
@@ -634,9 +693,9 @@ mod tests {
         let site = Site::pkg(&index(9, &[]));
         let get = |u: &str, f, m, o: &mut dyn io::Write| site.get(u, f, m, o);
         let forged = |_: &str, _: &str| Err(VerifyError::Forged("x".into()));
-        let e = Index::fetch_with(Source::Pkg, &dir.0, &get, &forged).unwrap_err();
+        let e = Index::fetch_with(Source::Pkg, Track::Stable, &dir.0, &get, &forged).unwrap_err();
         assert!(e.forged() && !e.suggests_github());
-        assert_eq!(last_serial(&dir.0), 0);
+        assert_eq!(last_serial(&dir.0, Track::Stable), 0);
         assert_eq!(site.asked.borrow().len(), 4); // 1 回だけ取り直す
 
         // 公開の途中で食い違っただけなら、取り直して通る
@@ -650,12 +709,12 @@ mod tests {
                 _ => Ok(()),
             }
         };
-        Index::fetch_with(Source::Pkg, &dir.0, &get, &second).unwrap();
+        Index::fetch_with(Source::Pkg, Track::Stable, &dir.0, &get, &second).unwrap();
     }
 
     #[test]
     fn 決まりの外の一覧() {
-        let parse = |v: &Value| super::parse(&bytes(v));
+        let parse = |v: &Value| super::parse(&bytes(v), Track::Stable);
         parse(&index(1, &[entry("a-1", 1, b"a")])).unwrap();
         let change = |key: &str, value: Value| {
             let mut v = index(1, &[]);
@@ -765,7 +824,8 @@ mod tests {
             release("packs-9", false),
             release("packs-10", false),
             release("packs-11", true),
-            release("packs-x", false)
+            release("packs-x", false),
+            release("packs-rc-99", false)
         ]);
         let base = format!("{DOWNLOAD_PREFIX}packs-10/");
         let mut site = Site::new(vec![
@@ -792,6 +852,44 @@ mod tests {
             site.index(Source::GitHub, &dir),
             Err(PackError::NoRelease)
         ));
+    }
+
+    #[test]
+    fn 先行版は_先行版の一覧を読む() {
+        let track = |v: &str| Track::of(&Version::parse(v).unwrap());
+        assert_eq!(track("1.1.0"), Track::Stable);
+        assert_eq!(track("1.1.0-rc.1"), Track::Rc);
+        assert_eq!(track("1.1.0-alpha.2"), Track::Rc);
+
+        let dir = Dir::new("rc");
+        let mut body = index(7, &[]);
+        body["release"] = json!("packs-rc-7");
+        let list = json!([{"tag_name": "packs-rc-7", "draft": false, "prerelease": true, "html_url": "", "body": null, "assets": []},
+            {"tag_name": "packs-9", "draft": false, "prerelease": true, "html_url": "", "body": null, "assets": []}]);
+        let mut files = vec![(release::RELEASES_URL.into(), bytes(&list))];
+        for base in [
+            format!("{PKG_PREFIX}rc/v1/"),
+            format!("{DOWNLOAD_PREFIX}packs-rc-7/"),
+            // 正式な版の場所に、先行版の一覧を置かれたとき
+            format!("{PKG_PREFIX}v1/"),
+        ] {
+            files.push((format!("{base}index.json"), bytes(&body)));
+            files.push((format!("{base}index.sigstore.json"), b"b".into()));
+        }
+        let site = Site::new(files);
+        let get = |u: &str, f, m, o: &mut dyn io::Write| site.get(u, f, m, o);
+        let fetch = |source, track| Index::fetch_with(source, track, &dir.0, &get, &|_, _| Ok(()));
+        fetch(Source::Pkg, Track::Rc).unwrap();
+        fetch(Source::GitHub, Track::Rc).unwrap();
+        // 通し番号は別々なので、正式な版に上げても「古い一覧」にならない
+        assert_eq!(last_serial(&dir.0, Track::Rc), 7);
+        assert_eq!(last_serial(&dir.0, Track::Stable), 0);
+        assert!(matches!(
+            fetch(Source::Pkg, Track::Stable),
+            Err(PackError::BadIndex(_))
+        ));
+        assert!(Index::check(&bytes(&body), Track::Rc).is_ok());
+        assert!(Index::check(&bytes(&body), Track::Stable).is_err());
     }
 
     #[test]
