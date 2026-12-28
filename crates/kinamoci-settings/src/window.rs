@@ -20,6 +20,7 @@ use crate::controls::{self, Click};
 use crate::imported_section::ImportedSection;
 use crate::model::{self, AppearanceView};
 use crate::open::{self, Page};
+use crate::pack_section::PackSection;
 use crate::theme;
 use crate::update_page::UpdatePage;
 use crate::user_words_page::UserWordsPage;
@@ -118,6 +119,8 @@ struct SettingsView {
     voice_available: bool,
     /// zenz の補正の欄。補正のプログラムが入っていない版では、`None`
     zenz: Option<Entity<ZenzSection>>,
+    /// 「辞書パック」のページの、パックを確かめる・入れる・消すところ
+    packs: Entity<PackSection>,
     /// 「辞書パック」のページの、取り込んだ辞書の欄
     imported: Entity<ImportedSection>,
     /// 色の一式に反映した、(ダークか、アクセントの色)
@@ -179,9 +182,13 @@ impl SettingsView {
         let zenz = zenz_section::available().then(|| {
             cx.new(|cx| ZenzSection::new(&settings.conversion, commands.clone(), window, cx))
         });
+        // パックの行は、この画面が描く
+        let packs = cx.new(|cx| PackSection::new(commands.clone(), window, cx));
+        cx.observe(&packs, |_, _, cx| cx.notify()).detach();
         Self {
             page,
             zenz,
+            packs,
             imported: cx.new(|_| ImportedSection::new()),
             user_words,
             update,
@@ -210,6 +217,8 @@ impl SettingsView {
                 if let Some(zenz) = &self.zenz {
                     zenz.update(cx, |z, cx| z.set_server(status.zenz, cx));
                 }
+                self.packs
+                    .update(cx, |p, cx| p.set_server(&status.dictionaries, cx));
                 self.imported
                     .update(cx, |s, cx| s.set_list(status.imported.clone(), cx));
                 self.status = status;
@@ -322,6 +331,7 @@ impl SettingsView {
                                 if let Some(zenz) = &view.zenz {
                                     zenz.update(cx, |z, _| z.leave());
                                 }
+                                view.packs.update(cx, |p, _| p.leave());
                                 view.imported.update(cx, |s, _| s.leave());
                                 view.page = page;
                                 view.confirm_clear = false;
@@ -821,7 +831,9 @@ impl SettingsView {
 
     fn dictionaries(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let mut rows = vec![group("辞書パック")];
-        for pack in model::pack_rows(&self.status.dictionaries) {
+        for pack in model::pack_rows(&self.status.dictionaries, |id| {
+            self.packs.read(cx).shows(id)
+        }) {
             let control = match self.settings.packs.get(pack.id) {
                 Some(on) => {
                     let id = pack.id;
@@ -846,12 +858,24 @@ impl SettingsView {
                     "いつもオン"
                 }),
             };
-            rows.push(row(pack.name, pack.detail, control));
+            let on = self.settings.packs.get(pack.id).unwrap_or(true);
+            let mut detail = pack.detail;
+            if let Some(more) = self.packs.read(cx).detail(pack.id) {
+                detail.push_str(&format!("\n{more}"));
+            }
+            let buttons = self.packs.update(cx, |p, cx| p.buttons(pack.id, on, cx));
+            let controls = h_flex()
+                .flex_none()
+                .gap(px(8.))
+                .children(buttons)
+                .child(control);
+            rows.push(row(pack.name, detail, controls));
         }
         rows.push(note(
             "オンオフは、次に打つキーから効きます。許諾の全文は、それぞれの辞書のファイルに入っています。",
             theme::text_sub(),
         ));
+        rows.extend(self.packs.update(cx, |p, cx| p.footer(cx)));
         rows.push(self.imported.clone().into_any_element());
         rows
     }

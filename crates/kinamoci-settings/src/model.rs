@@ -94,13 +94,13 @@ const PACKS: [(&str, &str, &str); 8] = [
 ];
 
 /// 「辞書パック」のページの行。サーバーが止まっていれば、名前と説明だけを出す(オンオフはできる)。
-/// サーバーが動いていて、入っていない辞書は、出さない。
-pub fn pack_rows(installed: &[DictionaryInfo]) -> Vec<PackRow> {
+/// サーバーが動いていて、入っていない辞書は、出さない(`keep` が真のものは出す)。
+pub fn pack_rows(installed: &[DictionaryInfo], keep: impl Fn(&str) -> bool) -> Vec<PackRow> {
     PACKS
         .iter()
         .filter_map(|&(id, name, description)| {
             let info = installed.iter().find(|d| d.id == id);
-            if info.is_none() && !installed.is_empty() {
+            if info.is_none() && !installed.is_empty() && !keep(id) {
                 return None;
             }
             let mut detail = description.to_string();
@@ -263,7 +263,7 @@ mod tests {
     #[test]
     fn 辞書の行にはライセンスと出どころが出る() {
         // サーバーが止まっていても、オンオフできるパックは全部出る
-        let stopped = pack_rows(&[]);
+        let stopped = pack_rows(&[], |_| false);
         assert!(
             kinamoci_ipc::settings::Packs::IDS
                 .iter()
@@ -272,7 +272,10 @@ mod tests {
         // 動いていれば、入っている辞書だけ
         let meta =
             r#"{"license":"MIT","sources":[{"name":"元","homepage":"https://example.com/"}]}"#;
-        let rows = pack_rows(&[DictionaryInfo::from_meta("zipcode", "地名", meta)]);
+        let zipcode = [DictionaryInfo::from_meta("zipcode", "地名", meta)];
+        let with_names = pack_rows(&zipcode, |id| id == "names");
+        assert_eq!(with_names.last().unwrap().id, "names");
+        let rows = pack_rows(&zipcode, |_| false);
         assert_eq!(rows.len(), 1);
         assert!(
             rows[0]

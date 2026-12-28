@@ -71,7 +71,7 @@ alpha → rc → 正式版の 3 段階。作り方は [release.md](release.md) �
 
 ## 辞書パックのダウンロード(`src/pack.rs`)
 
-pkg.kinamoci.app の一覧を読み、辞書パックを入れる部品。**まだ画面からは使っていない**(置き場所も、一覧を作る `packs.yml` もこれから)。つなぐのは、利用者が押したときだけにする。
+pkg.kinamoci.app の一覧を読み、辞書パックを入れる部品。設定画面の「辞書パック」のページ([settings.md](settings.md#パックを新しくする))が使う(置き場所と、一覧を作る `packs.yml` はこれから)。つなぐのは、利用者が押したときだけ。
 
 - **`Index::fetch`:** 一覧(`packs/v1/index.json`)と証明(`index.sigstore.json`)を取り、`main` の `packs.yml` が作ったものかを確かめてから読む。`setup.exe` やモデルの証明は認めない。公開の途中で 2 つが食い違うことがあるので、合わなければ 1 回だけ取り直す
 - **古い一覧に戻されていないか:** 見た一覧の通し番号(`serial`)を `<パックのフォルダ>\last-serial.txt` に書き、それより小さいものは使わない

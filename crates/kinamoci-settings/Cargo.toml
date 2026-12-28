@@ -12,6 +12,8 @@ publish.workspace = true
 kinamoci-ipc.workspace = true
 # ユーザー辞書の取り込みの読み取り(src/user_words.rs)
 kinamoci-core.workspace = true
+# 辞書パックの版と、品詞の体系を読む(src/pack_section.rs)
+kinamoci-dict.workspace = true
 # 更新の確かめ(src/update_check.rs)。リリースの一覧を読む・版を選ぶ・記録
 kinamoci-update = { path = "../kinamoci-update" }
 # GPUI は、gpui-component の作者が出している Zed の GPUI のスナップショット(gpui-pre)。
