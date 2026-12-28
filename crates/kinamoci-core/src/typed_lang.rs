@@ -22,6 +22,13 @@ const RUNNING: i32 = 0;
 /// 語の末尾の、並びの点の合計が、これより小さければ、日本語が続いている(`prismawo` の `wo`)。
 const JAPANESE_TAIL: i32 = -20;
 
+/// 打ったキーの途中に、並びの点の合計がこれより大きい所があれば、はっきり英語(`prismawotukau` の `prisma`)。
+/// 日本語の打ち間違い(1000 問)で、直せる数が減らない高さに決めた。
+const CLEARLY: i32 = 220;
+
+/// はっきり英語とみなす所の、最小の長さ。
+const CLEARLY_LENGTH: usize = 5;
+
 /// 英単語のあとに付く、点だけでは見分けにくい助詞など。
 const PARTICLES: &[&str] = &["no", "de", "to", "ni", "wo", "ha", "ga", "mo", "made"];
 
@@ -89,6 +96,40 @@ impl TypedLang {
             .windows(3)
             .map(|w| i32::from(self.grams[(w[0] * KINDS + w[1]) * KINDS + w[2]]))
             .collect()
+    }
+
+    /// 打ったキー `typed` の中の、はっきり英語らしい所。語の始まりになれる所(先頭と、母音か `n` のあと)から見る。
+    ///
+    /// 辞書にない英単語(`prisma` `vitest`)を、日本語の打ち間違いとして直さないために使う。
+    pub(crate) fn clearly_english(&self, typed: &str) -> Vec<std::ops::Range<usize>> {
+        let keys = typed.as_bytes();
+        let mut found = Vec::new();
+        let mut from = 0;
+        while from < keys.len() {
+            // 途中の `wo` は「を」(`kagiwookwasurete`)
+            let starts = from == 0
+                || (matches!(keys[from - 1], b'a' | b'i' | b'u' | b'e' | b'o' | b'n')
+                    && !keys[from..].starts_with(b"wo"));
+            let mut best = (CLEARLY, from);
+            if starts {
+                let (mut a, mut b, mut total) = (START, START, 0);
+                for (at, &c) in keys.iter().enumerate().skip(from) {
+                    let Some(c) = kind(c).filter(|_| c.is_ascii_lowercase()) else {
+                        break;
+                    };
+                    total += i32::from(self.grams[(a * KINDS + b) * KINDS + c]);
+                    (a, b) = (b, c);
+                    if at + 1 - from >= CLEARLY_LENGTH && total > best.0 {
+                        best = (total, at + 1);
+                    }
+                }
+            }
+            if best.1 > from {
+                found.push(from..best.1);
+            }
+            from = best.1.max(from + 1);
+        }
+        found
     }
 
     /// 語(小文字)の点。日本語が続いている形なら `None`。
@@ -317,6 +358,26 @@ pub(crate) mod tests {
         }
         for word in ["prismano", "prismade", "prismato", "prismawotukau"] {
             assert!(!judge(word, 2, true), "{word}");
+        }
+    }
+
+    #[test]
+    fn clearly_english_parts_are_found_but_japanese_is_not() {
+        let table = table();
+        let parts = |typed: &str| -> Vec<String> {
+            let found = table.clearly_english(typed);
+            found.into_iter().map(|r| typed[r].to_string()).collect()
+        };
+        assert_eq!(parts("prismawotukau"), ["prisma"]);
+        assert_eq!(parts("korehaprismadesu"), ["prisma"]);
+        for typed in [
+            "",
+            "kyouhaiitenkidesu",
+            "tofemosukidesu",
+            // 「を」の `wo` は、英単語の頭ではない
+            "kagiwookwasuretekita",
+        ] {
+            assert!(parts(typed).is_empty(), "{typed}");
         }
     }
 
