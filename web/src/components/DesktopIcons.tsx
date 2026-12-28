@@ -62,6 +62,32 @@ export function AppIcon({ app }: { app: AppName }) {
   )
 }
 
+const MARKS = {
+  back: 'M12 7H2M6 3L2 7l4 4',
+  forward: 'M2 7h10M8 3l4 4-4 4',
+  reload: 'M11.5 7A4.5 4.5 0 1 1 10 3.6M10.5 1v3h-3',
+  open: 'M3 5l4 4 4-4',
+}
+
+/** 窓の中の小さな印。書体にない字(↻ など)で書くと、窓を開くたびに別の書体を探しに行って、動きが止まる */
+export function Mark({ name }: { name: keyof typeof MARKS }) {
+  return (
+    <svg
+      width="1em"
+      height="1em"
+      viewBox="0 0 14 14"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={MARKS[name]} />
+    </svg>
+  )
+}
+
 /** メニューバーの、1 色のロゴ */
 export function MenuBarLogo() {
   return (

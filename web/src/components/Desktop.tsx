@@ -7,7 +7,7 @@ import { demoSpeed, desktop } from '../motion.config'
 import { CandidateWindow } from './CandidateWindow'
 import { Caret } from './Caret'
 import styles from './Desktop.module.css'
-import { AppIcon, MenuBarLogo, WifiIcon } from './DesktopIcons'
+import { AppIcon, Mark, MenuBarLogo, WifiIcon } from './DesktopIcons'
 
 const DOCK: AppName[] = ['memo', 'browser', 'code']
 /** 崩れ落ちたあと、元の場所に一度で戻す */
@@ -234,9 +234,9 @@ function AppWindow({ app, frame, onClose }: { app: AppName; frame: AppFrame; onC
             </span>
           </div>
           <div aria-hidden="true" className={styles.address}>
-            <span>←</span>
-            <span>→</span>
-            <span>↻</span>
+            <Mark name="back" />
+            <Mark name="forward" />
+            <Mark name="reload" />
             <span className={styles.url}>search.example</span>
           </div>
           <div aria-hidden="true" className={styles.page}>
@@ -252,7 +252,9 @@ function AppWindow({ app, frame, onClose }: { app: AppName; frame: AppFrame; onC
           <div aria-hidden="true" className={styles.editor}>
             <div className={styles.files}>
               <span className={styles.project}>kinamoci-demo</span>
-              <span>▾ src</span>
+              <span>
+                <Mark name="open" /> src
+              </span>
               <span className={styles.current}>main.rs</span>
               <span>Cargo.toml</span>
             </div>
