@@ -1,0 +1,15 @@
+[kinamoci]
+name=KinaMoci
+baseurl=https://pkg.kinamoci.app/rpm/stable/x86_64
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://pkg.kinamoci.app/keys/kinamoci-archive-keyring.asc
+
+[kinamoci-rc]
+name=KinaMoci (RC)
+baseurl=https://pkg.kinamoci.app/rpm/rc/x86_64
+enabled=0
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=https://pkg.kinamoci.app/keys/kinamoci-archive-keyring.asc

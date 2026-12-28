@@ -60,6 +60,7 @@ Windows 版のビルドは、main で作った Rust のキャッシュを読み�
 - **ビルドの中の版**: ビルドの直前に、その場の `Cargo.toml`・`Cargo.lock`・`frontends/fcitx5/CMakeLists.txt` の版を書き換える(`scripts/release/set-version.sh`。コミットしない)。実行ファイルのプロパティの文字の版・設定画面・「アプリと機能」に `0.6.0-alpha.1` と出る。数字の版は `0.6.0`。fcitx5 アドオンがサーバーに伝える版も `0.6.0-alpha.1` になる(アドオンの設定ファイルの `Version` は、数字の版の `0.6.0`)
 - **作り方**は正式な版と同じ手順(Windows 版は [build-package](../.github/actions/build-package/action.yml)、Linux 版は [build-linux-package](../.github/actions/build-linux-package/action.yml))。ハッシュ・来歴の証明・証明の束も同じように付ける(1 つの束が、zip・setup.exe・.tar.zst を含む)。公開したあとで取り直して確かめる
 - **添付するもの**: Windows 版の zip・`setup.exe`・`SHA256SUMS.txt`・証明の束と、Linux 版の `.tar.zst`・`.tar.zst.sha256`
+- **apt と dnf の置き場所**: rc を公開すると、最後に `pkg.yml` が動き、`.deb` と `.rpm` をリリースに足して、pkg.kinamoci.app の `rc` に上げる。正式な版(`release.yml`)では `stable` に上げる。やり直すときは、「Pkg」を同じタグで手で動かす([pkg.md](pkg.md) の 4 章)
 - **説明文**(`scripts/release/prerelease-notes.sh`): rc は、前の正式な版からの「リリースに載せる一文」で、先頭に「正式版の候補(RC)です」の注意が入る。alpha は、前のタグからのコミットの題で、先頭に「先行版(Alpha)です」の注意が入る
   - rc の説明文は、書き込みの権限が要る API(`releases/generate-notes`)を使うので、説明文の下書きと同じ GitHub App「KinaMoci」のトークンで作る(権限は contents の書き込みと pull-requests の読み取りだけに絞る)。App の鍵がないと、rc は作れない(alpha は作れる)
 - GitHub の「最新のリリース」は正式な版のまま。release-please は、`.release-please-manifest.json` の版と同じタグだけを見るので、先行版のタグがあっても次の版は変わらない

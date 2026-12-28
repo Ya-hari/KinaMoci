@@ -7,7 +7,7 @@
 #   --format   片方だけを作る(省くと両方)
 #   --version  版を変える(検査で、更新を試すため。省くと、ファイルの名前の版)
 #
-# 要るもの: nfpm(scripts/linux/get-nfpm.sh)、zstd、objdump(binutils)
+# 要るもの: nfpm(scripts/linux/get-nfpm.sh)、zstd、objdump(binutils)、gpg(公開鍵があるとき)
 set -euo pipefail
 
 usage() { sed -n '5p' "$0" | sed 's/^# *//' >&2; exit 2; }
@@ -38,6 +38,13 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 tar --zstd -xf "$archive" -C "$stage" --strip-components=1 --no-same-owner
 cp -R "$repo/packaging/linux/package" "$stage/package"
+# apt の置き場所の公開鍵も、.deb に入れる(鍵を替えたときに、更新で新しい鍵が届くように)
+key="$repo/packaging/linux/repo/kinamoci-archive-keyring.asc"
+if [[ -f "$key" ]]; then
+    gpg --batch --yes --dearmor --output "$stage/package/keyring.gpg" "$key"
+    chmod 0644 "$stage/package/keyring.gpg"
+    sed -i '/^contents:$/a\  - src: package/keyring.gpg\n    dst: /usr/share/keyrings/kinamoci-archive-keyring.gpg\n    packager: deb' "$stage/package/nfpm.yaml"
+fi
 
 # nfpm.yaml に書いた「要る版」より、新しいものが要るバイナリになっていないか(ビルドする OS が新しくなると変わる)。
 # w の付いたもの(なくても動く)は数えない。GLIBCXX_3.4.32 は GCC 13.2 の libstdc++

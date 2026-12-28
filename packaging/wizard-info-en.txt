@@ -4,7 +4,7 @@
 Setup stops without changing anything if Microsoft IME is not in the Japanese language list. It is your fallback if KinaMoci stops working.
 
 ■ Privacy
-What you type and say never leaves your PC. KinaMoci connects to GitHub only to check for updates and download models.
+What you type and say never leaves your PC. KinaMoci connects to GitHub to check for updates and download models. For dictionary packs, it connects to pkg.kinamoci.app only when you press the check or install button in Settings, never automatically. You can also choose to get them from GitHub instead.
 Privacy policy (in Japanese): https://kinamoci.app/privacy
 
 ■ Windows asks for administrator permission

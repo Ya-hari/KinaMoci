@@ -1,0 +1,286 @@
+name: Pkg
+
+# .deb と .rpm を作り、GitHub のリリースに添付して、apt と dnf の置き場所(pkg.kinamoci.app。Cloudflare R2)に上げる。設計は docs/pkg.md。
+# release.yml と prerelease.yml(rc だけ)が、最後に動かす。手でも動かせて、publish を付けなければ、作って確かめるだけ。
+# 同じタグでやり直してよい。もう公開したファイルは、作り直さずに、それを使う。
+#
+# このファイルの名前を変えるときは、scripts/linux/pkg-repo.py の verify_old も直す(来歴の証明の作り手の名前になる)。
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: もとにするリリースのタグ(v1.1.0、v1.1.0-rc.1)
+        type: string
+        required: true
+      publish:
+        description: 公開する(main からだけ)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# 目次の作り直しがぶつからないように、同時には動かさない
+concurrency:
+  group: pkg
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      attestations: read
+    outputs:
+      channel: ${{ steps.plan.outputs.channel }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - name: 公開は main からだけ
+        if: ${{ inputs.publish && github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::公開できるのは main からだけです"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: タグから、通道を決める
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          case "$TAG" in
+            *-rc.*) channel=rc prerelease=true workflow=prerelease.yml ;;
+            *-*) echo "::error::置くのは、正式な版と rc だけです: $TAG"; exit 1 ;;
+            *) channel=stable prerelease=false workflow=release.yml ;;
+          esac
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "::error::タグの形が違います: $TAG"; exit 1; }
+          state=$(gh release view "$TAG" --json isDraft,isPrerelease --jq '"\(.isDraft) \(.isPrerelease)"')
+          [ "$state" = "false $prerelease" ] || { echo "::error::リリースの印が、タグと合いません($state)"; exit 1; }
+          { echo "channel=$channel"; echo "workflow=$workflow"; echo "version=${TAG#v}"; } >> "$GITHUB_OUTPUT"
+      - name: リリースの .tar.zst を取得して、ハッシュと来歴を確かめる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          WORKFLOW: ${{ steps.plan.outputs.workflow }}
+        run: |
+          set -euo pipefail
+          archive="kinamoci-$VERSION-linux-x86_64.tar.zst"
+          mkdir src
+          gh release download "$TAG" --pattern "$archive" --pattern "$archive.sha256" --dir src
+          (cd src && sha256sum --check --strict "$archive.sha256")
+          gh attestation verify "src/$archive" --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/$WORKFLOW" --source-ref refs/heads/main
+      # older は、更新を試すための、中身が同じで版だけが古いもの。公開しない
+      - name: .deb と .rpm を作る
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          scripts/linux/get-nfpm.sh "$RUNNER_TEMP/nfpm"
+          export PATH="$RUNNER_TEMP/nfpm:$PATH"
+          archive="src/kinamoci-$VERSION-linux-x86_64.tar.zst"
+          scripts/linux/package-native.sh "$archive" pkg/new
+          scripts/linux/package-native.sh "$archive" pkg/older --version "${VERSION%%-*}-alpha.0"
+          cp "$archive" pkg/
+          ls -lR pkg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: pkg
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  # 公開の前に、コンテナで、入れる・動かす・更新する・消すを確かめる
+  test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: debian-13, image: 'debian:13', format: deb }
+          - { name: ubuntu-24.04, image: 'ubuntu:24.04', format: deb }
+          - { name: fedora-45, image: 'fedora:45', format: rpm }
+    name: test (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ${{ matrix.image }}
+      FORMAT: ${{ matrix.format }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: pkg
+      - run: |
+          set -euo pipefail
+          mkdir pkg/tree
+          tar --zstd -xpf pkg/*.tar.zst -C pkg/tree --strip-components=1
+          docker run --rm -v "$PWD:/repo:ro" -w /repo -e FORMAT "$IMAGE" \
+            bash -c 'bash scripts/linux/test-package.sh pkg/older/*."$FORMAT" pkg/new/*."$FORMAT" pkg/tree'
+
+  # 署名して、公開する。鍵が見えるこの仕事では、何もビルドしない
+  publish:
+    needs: [build, test]
+    if: ${{ inputs.publish && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment: pkg
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    outputs:
+      published: ${{ steps.r2.outputs.published }}
+    env:
+      CHANNEL: ${{ needs.build.outputs.channel }}
+      PUBLIC_KEY: packaging/linux/repo/kinamoci-archive-keyring.asc
+      PRIMARY_KEY: F7BAA111CC032A4A459AC829D9A6F9FEBB67DFDF
+      SIGNING_KEY: E26EBFB811DDB9D7C362B6F017E17F16AC7E5119
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # 1 つでも足りなければ、ここから先を全部飛ばす(失敗にはしない)。そろえてから、同じタグでやり直せる
+      - name: 鍵とシークレットがそろっているか
+        id: ready
+        env:
+          PKG_GPG_SUBKEY: ${{ secrets.PKG_GPG_SUBKEY }}
+          PKG_GPG_PASSPHRASE: ${{ secrets.PKG_GPG_PASSPHRASE }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          missing=()
+          for name in PKG_GPG_SUBKEY PKG_GPG_PASSPHRASE R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          [ -f "$PUBLIC_KEY" ] || missing+=("$PUBLIC_KEY")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::warning::まだ公開しません。足りないもの: ${missing[*]}。そろえたら、このワークフローを $TAG でもう一度動かしてください"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.ready.outputs.ok == 'true'
+        with:
+          name: packages
+          path: pkg
+      - name: 目次と署名の道具を入れる
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils createrepo-c rpm
+      # リリースに添付したものがあれば、それが公開した中身。作り直さずに使う(名前の「~」は、GitHub が受け付けないので「.」にする)
+      - name: もう添付したものがあれば、それを使う
+        if: steps.ready.outputs.ok == 'true'
+        id: attached
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p out release
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          for f in pkg/new/*; do
+            name=$(basename "$f")
+            if grep -qxF "${name//\~/.}" <<<"$assets"; then
+              gh release download "$TAG" --pattern "${name//\~/.}" --output "out/$name"
+              gh attestation verify "out/$name" --repo "$GITHUB_REPOSITORY" \
+                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/pkg.yml" --source-ref refs/heads/main
+              echo "添付したものを使います: $name"
+            else
+              cp "$f" out/
+              echo "${name##*.}=new" >> "$GITHUB_OUTPUT"
+            fi
+          done
+      - name: 署名用の副鍵を読み、.rpm に署名する
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          PKG_GPG_SUBKEY: ${{ secrets.PKG_GPG_SUBKEY }}
+          PKG_GPG_PASSPHRASE: ${{ secrets.PKG_GPG_PASSPHRASE }}
+          NEW_RPM: ${{ steps.attached.outputs.rpm }}
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          install -d -m 0700 "$GNUPGHOME"
+          python3 scripts/linux/pkg-repo.py import-key --public-key "$PUBLIC_KEY" --primary "$PRIMARY_KEY" --signing-key "$SIGNING_KEY"
+          if [ "$NEW_RPM" = new ]; then
+            python3 scripts/linux/pkg-repo.py sign-rpm --public-key "$PUBLIC_KEY" --signing-key "$SIGNING_KEY" out/*.rpm
+          fi
+      - name: このワークフローで作られた証明を付ける
+        if: steps.ready.outputs.ok == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: out/*
+      - name: リリースに添付する
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW_DEB: ${{ steps.attached.outputs.deb }}
+          NEW_RPM: ${{ steps.attached.outputs.rpm }}
+        run: |
+          set -euo pipefail
+          for f in out/*; do name=$(basename "$f"); cp "$f" "release/${name//\~/.}"; done
+          cd release
+          sha256sum -- * > "../kinamoci-ime-packages.sha256"
+          cat ../kinamoci-ime-packages.sha256
+          if [ "$NEW_DEB" = new ]; then gh release upload "$TAG" ./*.deb; fi
+          if [ "$NEW_RPM" = new ]; then gh release upload "$TAG" ./*.rpm; fi
+          gh release upload "$TAG" ../kinamoci-ime-packages.sha256 --clobber
+      - name: 目次を作って署名し、R2 に上げる
+        if: steps.ready.outputs.ok == 'true'
+        id: r2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PKG_GPG_PASSPHRASE: ${{ secrets.PKG_GPG_PASSPHRASE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_ENDPOINT_URL_S3: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          AWS_DEFAULT_REGION: auto
+          # 新しい AWS CLI が付けるチェックサムの一部を、R2 は受け付けない
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          python3 scripts/linux/pkg-repo.py publish --store s3://kinamoci-pkg --channel "$CHANNEL" \
+            --public-key "$PUBLIC_KEY" --signing-key "$SIGNING_KEY" --repo-file packaging/linux/repo/kinamoci.repo \
+            --attest-repo "$GITHUB_REPOSITORY" out/*.deb out/*.rpm
+          echo "published=true" >> "$GITHUB_OUTPUT"
+      - name: 鍵を消す
+        if: always()
+        run: |
+          gpgconf --homedir "$RUNNER_TEMP/gnupg" --kill all || true
+          rm -rf "$RUNNER_TEMP/gnupg"
+
+  # 公開したものを、使う人と同じ手順で入れて確かめる。合わなければ、赤になる
+  verify:
+    needs: [build, publish]
+    if: ${{ needs.publish.outputs.published == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: debian-13, image: 'debian:13' }
+          - { name: ubuntu-24.04, image: 'ubuntu:24.04' }
+          - { name: fedora-45, image: 'fedora:45' }
+    name: verify (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ${{ matrix.image }}
+      CHANNEL: ${{ needs.build.outputs.channel }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          docker run --rm -v "$PWD:/repo:ro" "$IMAGE" \
+            bash /repo/scripts/linux/test-repo.sh https://pkg.kinamoci.app "$CHANNEL" "${VERSION/-/\~}"

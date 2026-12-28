@@ -258,9 +258,35 @@ jobs:
           docker run --rm -v "$PWD:/repo:ro" -w /repo "$IMAGE"
           bash -c 'bash scripts/linux/test-package.sh pkg/old/* pkg/new/* pkg/tree'
 
+  linux-repo:
+    # apt と dnf の目次と署名(scripts/linux/pkg-repo.py)を、その場で作った鍵で確かめ、コンテナの apt と dnf で入れてみる。
+    # 公開には触らない(R2 の代わりに、手元のフォルダを使う)
+    needs: changes
+    if: needs.changes.outputs.linux_packages == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils createrepo-c rpm
+          scripts/linux/get-nfpm.sh "$RUNNER_TEMP/nfpm"
+      - name: 目次・署名・残す数・消すとき
+        run: PATH="$RUNNER_TEMP/nfpm:$PATH" scripts/linux/test-pkg-repo.sh "$RUNNER_TEMP/site"
+      - name: 使う人と同じ手順で、入れてみる
+        run: |
+          python3 -m http.server 8080 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site" >/dev/null 2>&1 &
+          curl -fsS --retry 10 --retry-connrefused -o /dev/null http://127.0.0.1:8080/rpm/kinamoci.repo
+          for image in debian:13 ubuntu:24.04 fedora:45; do
+            for want in 'stable 1.10.2' 'rc 1.11.0~rc.3'; do
+              echo "::group::$image $want"
+              docker run --rm --network host -v "$PWD:/repo:ro" "$image" bash /repo/scripts/linux/test-repo.sh http://127.0.0.1:8080 $want
+              echo '::endgroup::'
+            done
+          done
+
   ci-ok:
     # マージの必須条件。飛ばしたジョブは成功と扱い、失敗か中止があれば失敗する
-    needs: [changes, fmt, clippy, test, msrv, scripts, installer, deps, fcitx5, linux-packages]
+    needs: [changes, fmt, clippy, test, msrv, scripts, installer, deps, fcitx5, linux-packages, linux-repo]
     if: always()
     runs-on: ubuntu-latest
     steps:
