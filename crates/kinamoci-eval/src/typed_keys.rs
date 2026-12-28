@@ -40,6 +40,8 @@ pub struct Style {
     /// 「ん」を、`nn` でなく、なるべく `n` 1 つで打つ(`かくにんplease` は `kakuninplease`)。
     /// あとが母音・な行・や行・記号・文の終わりのときは、`nn` のまま
     pub single_n: bool,
+    /// 大文字も、そのまま打つ(`IMEの`)。付けなければ、大文字のある問題は測らない
+    pub uppercase: bool,
 }
 
 /// ひらがなを、ヘボン式でキーの並びにする(ほかのかなは [`romanize`] と同じ)。
@@ -89,7 +91,7 @@ fn single_n_is_enough(next: char) -> bool {
 }
 
 /// 読みをキーの並びにする。ひらがな・長音・句読点と、半角の英小文字・数字(そのまま打つ)。
-/// ほかの文字(大文字など)が入っていれば `None`(大文字は、打ったあとの入力の仕方が変わるので、測らない)。
+/// ほかの文字が入っていれば `None`(大文字は、[`Style::uppercase`] のときだけ打つ)。
 pub fn typed_keys(reading: &str, style: Style) -> Option<String> {
     let kana_keys = if style.kunrei {
         romanize
@@ -107,7 +109,10 @@ pub fn typed_keys(reading: &str, style: Style) -> Option<String> {
     };
     let mut chars = reading.chars().peekable();
     while let Some(c) = chars.next() {
-        let direct = if c.is_ascii_lowercase() || c.is_ascii_digit() {
+        let direct = if c.is_ascii_lowercase()
+            || c.is_ascii_digit()
+            || (style.uppercase && c.is_ascii_uppercase())
+        {
             Some(c)
         } else if c == 'ん'
             && style.single_n
@@ -134,7 +139,14 @@ mod tests {
     use super::*;
 
     fn keys(reading: &str, kunrei: bool, single_n: bool) -> Option<String> {
-        typed_keys(reading, Style { kunrei, single_n })
+        typed_keys(
+            reading,
+            Style {
+                kunrei,
+                single_n,
+                ..Style::default()
+            },
+        )
     }
 
     #[test]

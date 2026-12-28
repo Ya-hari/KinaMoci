@@ -192,6 +192,10 @@ struct Cli {
     #[arg(long)]
     single_n: bool,
 
+    /// `--english-check` と `--zenz` で、大文字のある問題も測る(`IMEの`。大文字も、そのまま打つ)
+    #[arg(long)]
+    uppercase: bool,
+
     /// 1 位が外れた文を、種類(漢字の選び違い、英単語が崩れた、など)ごとに数える。数だけを出す。
     /// いつもの評価・`--english-check`・`--zenz` で使える
     #[arg(long)]
@@ -337,6 +341,7 @@ impl Cli {
         typed_keys::Style {
             kunrei: self.kunrei,
             single_n: self.single_n,
+            uppercase: self.uppercase,
         }
     }
 
