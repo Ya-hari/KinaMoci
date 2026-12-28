@@ -46,6 +46,11 @@
 }
 
 /* 窓 */
+.stage {
+  position: absolute;
+  inset: 0;
+}
+
 .window {
   position: absolute;
   inset: 46px 7% 92px;
@@ -394,6 +399,61 @@
   color: #8B95A1;
 }
 
+/* ターミナル(隠し要素) */
+.terminal {
+  background: rgba(24, 22, 21, 0.94);
+  color: #E8E1D6;
+}
+
+.terminal .titleBar {
+  height: 34px;
+  border-color: rgba(255, 255, 255, 0.06);
+  color: #A39A8E;
+}
+
+.terminalText {
+  flex: 1;
+  padding: 14px 18px;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.terminalText .line {
+  min-height: 1.75em;
+}
+
+.terminal .caret {
+  width: 0.6em;
+}
+
+.warning {
+  color: #E0A07A;
+}
+
+.dark {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  padding: 0 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: #0E0C0B;
+  color: #E8E1D6;
+  font-size: 17px;
+  line-height: 1.8;
+  text-align: center;
+}
+
+.panic {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: #A39A8E;
+}
+
 /* 下の並び */
 .dock {
   position: absolute;
@@ -424,6 +484,17 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+
+.appearing {
+  animation: appear 0.5s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.5);
+  }
 }
 
 .icon,
@@ -495,7 +566,8 @@
     font-size: 16px;
   }
 
-  .sourceText {
+  .sourceText,
+  .terminalText {
     font-size: 12.5px;
   }
 }

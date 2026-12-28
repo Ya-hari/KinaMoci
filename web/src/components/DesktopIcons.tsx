@@ -39,6 +39,19 @@ const ICONS: Record<AppName, ReactNode> = {
       />
     </>
   ),
+  terminal: (
+    <>
+      <rect x="1" y="1" width="44" height="44" rx="11" fill="#1F1C1A" stroke="#3A3430" />
+      <path
+        d="M12 17l7 6-7 6M23 30h11"
+        fill="none"
+        stroke="#E8E1D6"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </>
+  ),
 }
 
 export function AppIcon({ app }: { app: AppName }) {

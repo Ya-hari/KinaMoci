@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test'
 import { APPS, inputMode, type AppFrame } from '../src/demo/apps'
 import { HERO_CANDIDATES, HERO_FRAMES, HERO_STILL } from '../src/demo/hero'
+import { nextPosition } from '../src/lib/secretKeys'
 import { toKana } from '../src/demo/romaji'
 import { VOICE_FRAMES } from '../src/demo/voice'
 
@@ -42,6 +43,22 @@ test('入力モードの印は、かなの間は「あ」、英字の間は「A�
   expect(at('browser', 'KinaMociのつかいかた')).toBe('あ')
   expect(at('code', '')).toBe('A')
   expect(at('code', 'へんかんのけっか')).toBe('あ')
+})
+
+test('ターミナルは 1 回だけ流れ、安全装置で止まったあと、崩れて元に戻る', () => {
+  const { frames, still, once } = APPS.terminal
+  expect(once).toBe(true)
+  expect(still.lines[2]).toBe('rm: use --no-preserve-root to override this failsafe')
+  expect(frames.map(({ effect }) => effect).filter(Boolean)).toEqual(['fall', 'dark'])
+  expect(frames.at(-1)).toMatchObject({ lines: frames[0]!.lines, effect: null })
+})
+
+test('隠しコマンドは、順番どおりのときだけ最後まで進む', () => {
+  const press = (keys: string) => keys.split(' ').reduce((position, key) => nextPosition(position, key), 0)
+  const rest = 'ArrowDown ArrowDown ArrowLeft ArrowRight ArrowLeft ArrowRight KeyB KeyA'
+  expect(press(`ArrowUp ArrowUp ${rest}`)).toBe(10)
+  expect(press(`ArrowUp ArrowUp ArrowUp ${rest}`)).toBe(10)
+  expect(press(`ArrowUp KeyA ArrowUp ${rest}`)).toBe(0)
 })
 
 test('音声の波は、黙っている間は平らになる', () => {

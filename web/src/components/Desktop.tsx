@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { APPS, inputMode, type AppFrame, type AppName } from '../demo/apps'
 import { useReduced, useVisible } from '../lib/playing'
+import { useSecretKeys } from '../lib/secretKeys'
 import { demoSpeed, desktop } from '../motion.config'
 import { CandidateWindow } from './CandidateWindow'
 import { Caret } from './Caret'
@@ -9,6 +10,8 @@ import styles from './Desktop.module.css'
 import { AppIcon, MenuBarLogo, WifiIcon } from './DesktopIcons'
 
 const DOCK: AppName[] = ['memo', 'browser', 'code']
+/** 崩れ落ちたあと、元の場所に一度で戻す */
+const STANDING = { y: 0, rotate: 0, transition: { duration: 0 } }
 /** 下の並びの、隣のアイコンとの間隔(px)。窓は、自分のアイコンの方へ縮む */
 const DOCK_STEP = 58
 
@@ -40,13 +43,16 @@ export function Desktop() {
   const [running, setRunning] = useState<Running | null>({ app: 'memo', index: 0 })
   /** 開いたばかりで、アイコンが跳ねているアプリ */
   const [bouncing, setBouncing] = useState<AppName | null>(null)
+  /** ターミナルが出ているか(隠し要素) */
+  const [secret, setSecret] = useState(false)
   const reduced = useReduced()
   const visible = useVisible(ref)
   const clock = useClock(visible)
 
   useEffect(() => {
     if (!running || !visible || reduced) return
-    const { frames } = APPS[running.app]
+    const { frames, once } = APPS[running.app]
+    if (once && running.index === frames.length - 1) return
     const timer = setTimeout(
       () => setRunning({ ...running, index: (running.index + 1) % frames.length }),
       frames[running.index]!.milliseconds / demoSpeed,
@@ -62,6 +68,10 @@ export function Desktop() {
     setRunning({ app: name, index: 0 })
     setBouncing(name)
   }
+  useSecretKeys(() => {
+    setSecret(true)
+    open('terminal')
+  })
   const close = () => {
     if (!app) return
     setRunning(null)
@@ -69,7 +79,9 @@ export function Desktop() {
     icons.current.get(app)?.focus({ preventScroll: true })
   }
 
-  const towardIcon = app ? (DOCK.indexOf(app) - (DOCK.length - 1) / 2) * DOCK_STEP : 0
+  const dock: AppName[] = secret ? [...DOCK, 'terminal'] : DOCK
+  const towardIcon = app ? (dock.indexOf(app) - (dock.length - 1) / 2) * DOCK_STEP : 0
+  const falling = frame !== null && frame.effect !== null
 
   return (
     <div
@@ -79,7 +91,12 @@ export function Desktop() {
       className={styles.desktop}
       data-frame
     >
-      <div aria-hidden="true" className={styles.menuBar}>
+      <motion.div
+        aria-hidden="true"
+        className={styles.menuBar}
+        initial={false}
+        animate={falling ? desktop.fall.menuBar : STANDING}
+      >
         <MenuBarLogo />
         <b>{app ? APPS[app].name : 'デスクトップ'}</b>
         {['ファイル', '編集', '表示', 'ウインドウ', 'ヘルプ'].map((item) => (
@@ -92,36 +109,43 @@ export function Desktop() {
           <WifiIcon />
           <span>{clock}</span>
         </span>
-      </div>
+      </motion.div>
 
-      <AnimatePresence mode="wait" initial={false}>
-        {app && frame ? (
-          <motion.div
-            key={app}
-            className={styles.window}
-            style={{ '--toward': `${towardIcon}px` } as CSSProperties}
-            initial={{ opacity: 0, y: 28, scale: 0.92 }}
-            animate={{ opacity: 1, y: 0, scale: 1, transition: reduced ? { duration: 0 } : desktop.open }}
-            exit={{ opacity: 0, y: 160, scale: 0.18, transition: reduced ? { duration: 0 } : desktop.close }}
-          >
-            <AppWindow app={app} frame={frame} onClose={close} />
-          </motion.div>
-        ) : (
-          <motion.p
-            key="hint"
-            className={styles.hint}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: reduced ? 0 : 0.2 }}
-          >
-            下の並びからアプリを開く
-          </motion.p>
-        )}
-      </AnimatePresence>
+      <motion.div className={styles.stage} initial={false} animate={falling ? desktop.fall.window : STANDING}>
+        <AnimatePresence mode="wait" initial={false}>
+          {app && frame ? (
+            <motion.div
+              key={app}
+              className={styles.window}
+              style={{ '--toward': `${towardIcon}px` } as CSSProperties}
+              initial={{ opacity: 0, y: 28, scale: 0.92 }}
+              animate={{ opacity: 1, y: 0, scale: 1, transition: reduced ? { duration: 0 } : desktop.open }}
+              exit={{ opacity: 0, y: 160, scale: 0.18, transition: reduced ? { duration: 0 } : desktop.close }}
+            >
+              <AppWindow app={app} frame={frame} onClose={close} />
+            </motion.div>
+          ) : (
+            <motion.p
+              key="hint"
+              className={styles.hint}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: reduced ? 0 : 0.2 }}
+            >
+              下の並びからアプリを開く
+            </motion.p>
+          )}
+        </AnimatePresence>
+      </motion.div>
 
-      <div className={styles.dock}>
-        {DOCK.map((name) => (
+      <motion.div
+        className={styles.dock}
+        initial={false}
+        animate={falling ? desktop.fall.dock : STANDING}
+        style={{ pointerEvents: falling ? 'none' : 'auto' }}
+      >
+        {dock.map((name) => (
           <motion.button
             key={name}
             ref={(element) => {
@@ -130,7 +154,7 @@ export function Desktop() {
             }}
             type="button"
             aria-label={`${APPS[name].name}を開く`}
-            className={styles.app}
+            className={`${styles.app} ${name === 'terminal' ? styles.appearing : ''}`}
             onClick={() => open(name)}
             initial="rest"
             {...(reduced ? {} : { whileHover: 'hover' })}
@@ -155,7 +179,29 @@ export function Desktop() {
             <span className={`${styles.dot} ${name === app ? styles.running : ''}`} />
           </motion.button>
         ))}
-      </div>
+      </motion.div>
+
+      <AnimatePresence>
+        {frame?.effect === 'dark' && (
+          <motion.div
+            role="status"
+            className={styles.dark}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.6 }}
+          >
+            <span lang="en" className={styles.panic}>
+              Kernel panic - not syncing: <span lang="ja">冗談です</span>
+            </span>
+            <span>
+              消えたのは、このデモの画面だけです。
+              <br />
+              KinaMoci は、打った文字をどこにも送りません。
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
@@ -226,6 +272,19 @@ function AppWindow({ app, frame, onClose }: { app: AppName; frame: AppFrame; onC
           </div>
         </div>
       )
+    case 'terminal':
+      return (
+        <div className={styles.terminal}>
+          <TitleBar buttons={buttons}>{title}</TitleBar>
+          <div aria-hidden="true" className={styles.terminalText}>
+            {lines.map((line, i) => (
+              <div key={i} className={/^(rm:|removing|Password)/.test(frame.lines[i]!) ? styles.warning : undefined}>
+                {line}
+              </div>
+            ))}
+          </div>
+        </div>
+      )
   }
 }
 
@@ -288,7 +347,7 @@ function Line({ frame, line }: { frame: AppFrame; line: number }) {
               />
             )}
           </span>
-          <Caret className={styles.caret} />
+          {frame.caret && <Caret className={styles.caret} />}
         </>
       )}
     </div>

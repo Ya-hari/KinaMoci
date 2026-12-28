@@ -64,6 +64,12 @@ export const desktop = {
   bounce: { y: [0, -16, 0, -6, 0], times: [0, 0.3, 0.55, 0.75, 1], duration: 0.62 },
   /** 下の並びのアイコンに乗せたとき */
   hover: { type: 'spring', stiffness: 520, damping: 22, mass: 0.7 },
+  /** 隠し要素で、窓・下の並び・メニューバーの順に崩れ落ちるところ */
+  fall: {
+    window: { y: 560, rotate: 9, transition: { duration: 1.1, ease: [0.5, 0, 0.9, 0.4] } },
+    dock: { y: 200, rotate: -6, transition: { duration: 1, ease: [0.5, 0, 0.9, 0.4], delay: 0.25 } },
+    menuBar: { y: 620, rotate: 4, transition: { duration: 1, ease: [0.5, 0, 0.9, 0.4], delay: 0.45 } },
+  },
 } as const
 
 /** 動画のプレーヤー */
