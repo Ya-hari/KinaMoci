@@ -35,11 +35,12 @@ expect "scripts installer" packaging/kinamoci.iss
 expect "rust scripts installer" packaging/check-version-info.ps1
 expect "installer" assets/brand/icons/kinamoci-64.png
 expect "fcitx5" frontends/fcitx5/src/kinamoci.cpp
-expect "rust scripts installer deps fcitx5" .github/workflows/ci.yml
-expect "rust scripts installer deps fcitx5 codeql_rust" .github/scripts/classify-changes.sh
+expect "linux_packages" packaging/linux/package/nfpm.yaml scripts/linux/test-package.sh
+expect "rust scripts installer deps fcitx5 linux_packages" .github/workflows/ci.yml
+expect "rust scripts installer deps fcitx5 linux_packages codeql_rust" .github/scripts/classify-changes.sh
 expect "codeql_rust" .github/workflows/codeql.yml
-expect "rust scripts installer deps fcitx5" .gitattributes
-expect "rust scripts installer deps fcitx5" something-new.txt
+expect "rust scripts installer deps fcitx5 linux_packages" .gitattributes
+expect "rust scripts installer deps fcitx5 linux_packages" something-new.txt
 # 文書とコードが一緒なら、コードの分が動く
 expect "rust codeql_rust" README.md crates/kinamoci-core/src/lib.rs
 

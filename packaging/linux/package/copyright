@@ -1,0 +1,19 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: KinaMoci
+Source: https://github.com/Ya-hari/KinaMoci-ime
+Comment:
+ The bundled dictionaries, the language model and the libraries have their own
+ licenses. They are listed, with the required notices, in these files:
+ /usr/share/licenses/kinamoci/DATA-LICENSES.md (dictionaries and language model),
+ /usr/share/licenses/kinamoci/THIRD-PARTY-LICENSES.html and
+ /usr/share/licenses/kinamoci/THIRD-PARTY-NOTICES.md (libraries).
+
+Files: *
+Copyright: ya-hari
+License: MIT or Apache-2.0
+
+License: MIT
+ See /usr/share/licenses/kinamoci/LICENSE-MIT.
+
+License: Apache-2.0
+ See /usr/share/licenses/kinamoci/LICENSE-APACHE.

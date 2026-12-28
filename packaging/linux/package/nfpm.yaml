@@ -1,0 +1,95 @@
+# .deb と .rpm の中身(nfpm の設定)。scripts/linux/package-native.sh が、.tar.zst を展開したフォルダの中で使う。
+# src は、そのフォルダからの相対パス。説明は docs/pkg.md の 3 章
+name: kinamoci-ime
+arch: amd64
+platform: linux
+# 1.1.0-rc.1 は、version と prerelease に分けて渡す。どちらの形式でも 1.1.0~rc.1 になり、正式な 1.1.0 より古いと扱われる
+version_schema: none
+version: ${PKG_VERSION}
+prerelease: ${PKG_PRERELEASE}
+release: "1"
+section: utils
+priority: optional
+maintainer: KinaMoci contributors
+homepage: https://github.com/Ya-hari/KinaMoci-ime
+# 辞書や部品のライセンスは版ごとに変わるので、ここには並べず、入れるファイル(/usr/share/licenses/kinamoci/)に書く
+license: (MIT OR Apache-2.0) AND LicenseRef-KinaMoci-Bundled
+description: |
+  KinaMoci Japanese input method for fcitx5 (experimental)
+  Conversion server, dictionaries and fcitx5 addon.
+  Conversion runs locally; what you type is never sent anywhere.
+  Licenses of the bundled dictionaries and libraries are in /usr/share/licenses/kinamoci/.
+
+contents:
+  - src: usr/bin/kinamoci-server
+    dst: /usr/bin/kinamoci-server
+  - src: usr/bin/kinamoci-ctl
+    dst: /usr/bin/kinamoci-ctl
+  - src: usr/share/kinamoci
+    dst: /usr/share/kinamoci
+    type: tree
+  - src: usr/share/licenses/kinamoci
+    dst: /usr/share/licenses/kinamoci
+    type: tree
+  - src: usr/share/fcitx5/addon/kinamoci.conf
+    dst: /usr/share/fcitx5/addon/kinamoci.conf
+  - src: usr/share/fcitx5/inputmethod/kinamoci.conf
+    dst: /usr/share/fcitx5/inputmethod/kinamoci.conf
+  - src: usr/share/fcitx5/themes/kinamoci
+    dst: /usr/share/fcitx5/themes/kinamoci
+    type: tree
+  - src: usr/share/fcitx5/themes/kinamoci-dark
+    dst: /usr/share/fcitx5/themes/kinamoci-dark
+    type: tree
+  - src: usr/lib/systemd/user/kinamoci-server.service
+    dst: /usr/lib/systemd/user/kinamoci-server.service
+  # フォルダも書かないと、.rpm を消したあとに残る
+  - dst: /usr/lib/systemd/user/kinamoci-server.service.d
+    type: dir
+    file_info:
+      mode: 0755
+  - src: package/user-only.conf
+    dst: /usr/lib/systemd/user/kinamoci-server.service.d/user-only.conf
+    file_info:
+      mode: 0644
+  # fcitx5 のアドオンの場所は、ディストリで違う
+  - src: usr/lib/fcitx5/kinamoci.so
+    dst: /usr/lib/x86_64-linux-gnu/fcitx5/kinamoci.so
+    packager: deb
+  - src: usr/lib/fcitx5/kinamoci.so
+    dst: /usr/lib64/fcitx5/kinamoci.so
+    packager: rpm
+  - src: package/copyright
+    dst: /usr/share/doc/kinamoci-ime/copyright
+    packager: deb
+    file_info:
+      mode: 0644
+
+scripts:
+  postinstall: package/postinstall.sh
+  preremove: package/preremove.sh
+
+# glibc と libstdc++ の版は、package-native.sh が、バイナリの要る版と合っているかを確かめる
+overrides:
+  deb:
+    depends:
+      - fcitx5
+      - libc6 (>= 2.38)
+      - libgcc-s1
+      - libstdc++6 (>= 13.2)
+    recommends:
+      - fcitx5-config-qt
+  rpm:
+    depends:
+      - fcitx5
+      - glibc >= 2.38
+      - libgcc
+      - libstdc++ >= 13.2
+    recommends:
+      - fcitx5-configtool
+
+deb:
+  compression: zstd
+rpm:
+  summary: KinaMoci Japanese input method for fcitx5 (experimental)
+  compression: zstd

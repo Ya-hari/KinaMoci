@@ -3,9 +3,9 @@
 # 分類できないファイルがあれば、全部動かす。条件を変えたら、test-classify-changes.sh も直す。
 set -euo pipefail
 
-rust=false scripts=false installer=false deps=false fcitx5=false codeql_rust=false
+rust=false scripts=false installer=false deps=false fcitx5=false linux_packages=false codeql_rust=false
 
-all() { rust=true scripts=true installer=true deps=true fcitx5=true; }
+all() { rust=true scripts=true installer=true deps=true fcitx5=true linux_packages=true; }
 
 while IFS= read -r f || [ -n "$f" ]; do
   [ -n "$f" ] || continue
@@ -26,6 +26,7 @@ while IFS= read -r f || [ -n "$f" ]; do
     Cargo.toml | */Cargo.toml | Cargo.lock) rust=true deps=true ;;
     deny.toml | about.toml) deps=true ;;
     packaging/check-version-info.ps1) rust=true scripts=true installer=true ;; # test (windows) も使う
+    packaging/linux/* | scripts/linux/*) linux_packages=true ;; # .deb と .rpm
     packaging/* | scripts/windows/*) scripts=true installer=true ;;
     assets/brand/kinamoci.ico | assets/brand/icons/*) installer=true ;; # setup.exe の画像
     LICENSE-MIT | LICENSE-APACHE) installer=true ;;                     # ウィザードの同意の画面と同じ文
@@ -37,4 +38,4 @@ while IFS= read -r f || [ -n "$f" ]; do
   esac
 done
 
-printf '%s\n' "rust=$rust" "scripts=$scripts" "installer=$installer" "deps=$deps" "fcitx5=$fcitx5" "codeql_rust=$codeql_rust"
+printf '%s\n' "rust=$rust" "scripts=$scripts" "installer=$installer" "deps=$deps" "fcitx5=$fcitx5" "linux_packages=$linux_packages" "codeql_rust=$codeql_rust"

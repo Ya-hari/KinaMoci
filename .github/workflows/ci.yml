@@ -31,6 +31,7 @@ jobs:
       installer: ${{ steps.filter.outputs.installer }}
       deps: ${{ steps.filter.outputs.deps }}
       fcitx5: ${{ steps.filter.outputs.fcitx5 }}
+      linux_packages: ${{ steps.filter.outputs.linux_packages }}
       advisories: ${{ steps.filter.outputs.advisories }}
     steps:
       - uses: actions/checkout@v4
@@ -48,7 +49,7 @@ jobs:
             schedule)
               flags=advisories=true ;;
             *)
-              flags="$(printf '%s=true\n' rust scripts installer deps fcitx5 advisories)" ;;
+              flags="$(printf '%s=true\n' rust scripts installer deps fcitx5 linux_packages advisories)" ;;
           esac
           echo "$flags" | tee -a "$GITHUB_OUTPUT"
 
@@ -214,9 +215,52 @@ jobs:
           cmake --build build-fcitx5 -j"$(nproc)"
           ctest --test-dir build-fcitx5 --output-on-failure
 
+  linux-packages:
+    # .deb と .rpm を作り、コンテナで、入れる・更新する・消すを確かめる(docs/pkg.md の 3 章)。
+    # ここではビルドしない。公開した 1.0.0 の .tar.zst を詰め直して、詰め方とスクリプトを確かめる
+    needs: changes
+    if: needs.changes.outputs.linux_packages == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: debian-13, image: 'debian:13', format: deb }
+          - { name: ubuntu-24.04, image: 'ubuntu:24.04', format: deb }
+          - { name: fedora-45, image: 'fedora:45', format: rpm }
+    name: linux-packages (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    env:
+      BASE: 1.0.0
+      BASE_SHA256: 7d68713aac20018a5cf78dd47a95b6c4ec7e24cc013d2eb584f3986549e38631
+      FORMAT: ${{ matrix.format }}
+      IMAGE: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: もとの .tar.zst を取得して、照合する
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive="kinamoci-$BASE-linux-x86_64.tar.zst"
+          gh release download "v$BASE" --repo "$GITHUB_REPOSITORY" --pattern "$archive" --dir pkg
+          echo "$BASE_SHA256  pkg/$archive" | sha256sum --check --strict -
+          mkdir pkg/tree
+          tar --zstd -xpf "pkg/$archive" -C pkg/tree --strip-components=1
+      - name: パッケージを作る(先行版と正式な版。更新も試すため)
+        run: |
+          scripts/linux/get-nfpm.sh "$RUNNER_TEMP/nfpm"
+          export PATH="$RUNNER_TEMP/nfpm:$PATH"
+          archive="pkg/kinamoci-$BASE-linux-x86_64.tar.zst"
+          scripts/linux/package-native.sh "$archive" pkg/old --format "$FORMAT" --version "$BASE-rc.1"
+          scripts/linux/package-native.sh "$archive" pkg/new --format "$FORMAT"
+          ls -l pkg/old pkg/new
+      - name: コンテナで、入れて、更新して、消す
+        run: >
+          docker run --rm -v "$PWD:/repo:ro" -w /repo "$IMAGE"
+          bash -c 'bash scripts/linux/test-package.sh pkg/old/* pkg/new/* pkg/tree'
+
   ci-ok:
     # マージの必須条件。飛ばしたジョブは成功と扱い、失敗か中止があれば失敗する
-    needs: [changes, fmt, clippy, test, msrv, scripts, installer, deps, fcitx5]
+    needs: [changes, fmt, clippy, test, msrv, scripts, installer, deps, fcitx5, linux-packages]
     if: always()
     runs-on: ubuntu-latest
     steps:
