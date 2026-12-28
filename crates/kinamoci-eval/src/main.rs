@@ -126,6 +126,10 @@ struct Cli {
     #[arg(long)]
     typed_lang: Option<PathBuf>,
 
+    /// Wikipedia から作った英語のつづりの表(data/english/wikipedia-spellings.tsv)。渡すと、候補に足す
+    #[arg(long)]
+    spellings: Option<PathBuf>,
+
     /// 言語モデルの重み。カンマで区切って複数渡すと、それぞれで評価する(dev で重みを決めるとき)。
     /// 最後の重みだけは、`言語モデルの重み` の行ではなく、そのあとの表(`全体` の行)に出る。
     /// 全部を同じ形の行で見たいときは、最後の重みをもう一度渡す
@@ -507,6 +511,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     converter.set_penalties(cli.penalties());
     converter.use_candidate_data();
+    if let Some(path) = &cli.spellings {
+        converter.attach_spellings(std::fs::read_to_string(path)?);
+    }
     // 渡したパックは、既定がオフのものも使う(アプリでは、設定がオンのときだけ)。`--pack-off` で、設定がオフのときと同じにする
     for (name, _) in kinamoci_core::converter::SWITCHABLE_PACKS {
         converter.set_pack_enabled(name, true);

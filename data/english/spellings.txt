@@ -1,0 +1,33 @@
+# よく使う語の、ふつうの書き方(大文字と小文字)。作者が手で書いた(コードと同じ MIT OR Apache-2.0)。
+# 小文字で打って変換したとき、候補の 2 番目に出す。英語版 Wikipedia の本文から数えて分からないものだけ書く。
+# 直したら scripts/corpus/wiki_spellings.py で data/english/wikipedia-spellings.tsv を作り直す。
+AirPods
+Ansible
+Bitbucket
+Dropbox
+FastAPI
+Grafana
+GraphQL
+jQuery
+Kotlin
+Kubernetes
+LaTeX
+LangChain
+Mermaid
+Obsidian
+PowerPoint
+PowerShell
+Prisma
+PyTorch
+Redis
+Supabase
+Svelte
+Tailwind
+TensorFlow
+Terraform
+TypeScript
+Vercel
+VirtualBox
+Vite
+WebAssembly
+Windows

@@ -28,6 +28,17 @@ KinaMoci のリポジトリと実行ファイルに含まれる、第三者の�
 - ライセンス: Creative Commons 表示-継承 4.0 国際(CC BY-SA 4.0)。<https://creativecommons.org/licenses/by-sa/4.0/deed.ja>。改変して配るときは、同じライセンスで配る必要があります
 - 無保証です。Wikipedia や執筆者の関与や許可を示すものではありません
 
+## 英語のつづりと書き方の表(`wikipedia-spellings.tsv`)
+
+**このファイルは、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**
+
+- 対象: [data/english/wikipedia-spellings.tsv](data/english/wikipedia-spellings.tsv) と、配布するパッケージの `data\wikipedia-spellings.tsv`(同じもの。実行ファイルには組み込みません)
+- 中身: カタカナ語の読みと英語のつづりの組、小文字の英単語とふつうの書き方(`github` と `GitHub`)の組。記事の文章は含みません
+- 出典: Wikipedia 日本語版の執筆者(<https://ja.wikipedia.org/>)と、Wikipedia 英語版の執筆者(<https://en.wikipedia.org/>)。どちらも 2026-12-01 のダンプ(記事の題、言語間のリンク、英語版の本文の一部)
+- 変更: 日本語版の題と英語版の題のうち、音の近いものだけを残し、読みで引ける形にしています。書き方は、英語版の本文で多いものです。KinaMoci の作者が書いた一覧([data/english/spellings.txt](data/english/spellings.txt)。コードと同じライセンス)も足しています
+- ライセンス: Creative Commons 表示-継承 4.0 国際(CC BY-SA 4.0)。<https://creativecommons.org/licenses/by-sa/4.0/deed.ja>。改変して配るときは、同じライセンスで配る必要があります
+- 無保証です。Wikipedia や執筆者の関与や許可を示すものではありません
+
 ## 固有名詞パック(`names.kmdic`)
 
 **このファイルは、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**
