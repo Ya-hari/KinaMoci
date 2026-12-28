@@ -3,8 +3,7 @@
 //! タスクバーの文字(時計や「日本」)になじむように、標準の太さで、Windows の画面と同じ書体で描く。
 //! 4 倍の大きさで描いてから縮める(小さい字を直接描くより、線の太さがそろう)。
 //!
-//! 黒の文字と透明の背景にする。言語バーの項目に `TF_LBI_STYLE_TEXTCOLORICON` を付けると、
-//! Windows が、タスクバーの明るい・暗いに合わせて、色を塗り替える。
+//! 背景は透明にする。文字の色は、タスクバーの明るい・暗いに合わせて、呼ぶ側が決める(`taskbar_theme.rs`)。
 
 use std::ffi::c_void;
 
@@ -21,6 +20,8 @@ use windows::Win32::UI::HiDpi::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{CreateIconIndirect, FindWindowW, HICON, ICONINFO};
 use windows::core::{PCWSTR, w};
+
+use crate::taskbar_theme::Ink;
 
 /// 縮める前に、何倍の大きさで描くか。
 const SUPERSAMPLE: usize = 4;
@@ -63,12 +64,12 @@ fn taskbar_dpi() -> u32 {
     dpi
 }
 
-/// `text`(1 文字)のアイコンを作る。作れなければ `None`。受け取った側が、`DestroyIcon` する。
-pub fn create(text: &str) -> Option<HICON> {
-    draw(text, size_for(taskbar_dpi()))
+/// `text`(1 文字)のアイコンを、`ink` の色で作る。作れなければ `None`。受け取った側が、`DestroyIcon` する。
+pub fn create(text: &str, ink: Ink) -> Option<HICON> {
+    draw(text, size_for(taskbar_dpi()), ink)
 }
 
-fn draw(text: &str, size: i32) -> Option<HICON> {
+fn draw(text: &str, size: i32, [red, green, blue]: Ink) -> Option<HICON> {
     let big = size as usize * SUPERSAMPLE;
     let alpha = shrink(&paint(text, size)?, big);
     let (color, bits) = bitmap(size)?;
@@ -76,7 +77,7 @@ fn draw(text: &str, size: i32) -> Option<HICON> {
     let pixels =
         unsafe { std::slice::from_raw_parts_mut(bits.cast::<[u8; 4]>(), (size * size) as usize) };
     for (pixel, alpha) in pixels.iter_mut().zip(alpha) {
-        *pixel = [0, 0, 0, alpha];
+        *pixel = [blue, green, red, alpha];
     }
     let icon = combine(size, color);
     // SAFETY: このモジュールが作って、どの DC にも選んでいないビットマップ(アイコンは、写しを持つ)
@@ -247,7 +248,7 @@ fn combine(size: i32, color: HBITMAP) -> Option<HICON> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::UI::WindowsAndMessaging::DestroyIcon;
+    use windows::Win32::UI::WindowsAndMessaging::{DI_NORMAL, DestroyIcon, DrawIconEx};
 
     #[test]
     fn the_size_follows_the_scale_of_the_taskbar() {
@@ -299,11 +300,51 @@ mod tests {
         }
     }
 
+    /// アイコンを、`back` の色の上に描いた画素(青・緑・赤・不透明度)。
+    fn on(back: u8, text: &str, size: i32, ink: Ink) -> Vec<[u8; 4]> {
+        let icon = draw(text, size, ink).unwrap();
+        let (canvas, bits) = bitmap(size).unwrap();
+        // SAFETY: `bits` は、`size` × `size` の 32 ビットの画素。ビットマップは、読み終わるまで生きている
+        unsafe {
+            let pixels =
+                std::slice::from_raw_parts_mut(bits.cast::<[u8; 4]>(), (size * size) as usize);
+            pixels.fill([back, back, back, 255]);
+            let dc = CreateCompatibleDC(None);
+            let old = SelectObject(dc, canvas.into());
+            DrawIconEx(dc, 0, 0, icon, size, size, 0, None, DI_NORMAL).unwrap();
+            let _ = GdiFlush();
+            SelectObject(dc, old);
+            let _ = DeleteDC(dc);
+            let seen = pixels.to_vec();
+            let _ = DeleteObject(canvas.into());
+            DestroyIcon(icon).unwrap();
+            seen
+        }
+    }
+
+    #[test]
+    fn the_glyph_is_drawn_in_the_given_color() {
+        for text in ["あ", "A"] {
+            for size in [16, 24, 32] {
+                // 暗いタスクバーに白。背景より暗い画素(黒い縁)は、できない
+                let dark = on(32, text, size, [255; 3]);
+                assert!(dark.iter().any(|p| p[..3].iter().all(|v| *v > 200)));
+                assert!(dark.iter().all(|p| p[..3].iter().all(|v| *v >= 31)));
+                // 明るいタスクバーに黒
+                let light = on(240, text, size, [0; 3]);
+                assert!(light.iter().any(|p| p[..3].iter().all(|v| *v < 80)));
+                // 色の並び(赤・緑・青)
+                let yellow = on(0, text, size, [255, 255, 0]);
+                assert!(yellow.iter().any(|p| p[0] == 0 && p[1] > 200 && p[2] > 200));
+            }
+        }
+    }
+
     #[test]
     fn icons_can_be_created_for_both_modes() {
         for text in ["あ", "A"] {
             for size in [16, 20, 32] {
-                let icon = draw(text, size).expect("アイコンを作れる");
+                let icon = draw(text, size, [255; 3]).expect("アイコンを作れる");
                 // SAFETY: 上で作ったアイコン
                 unsafe { DestroyIcon(icon) }.unwrap();
             }
