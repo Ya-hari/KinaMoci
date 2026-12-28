@@ -71,21 +71,21 @@ alpha → rc → 正式版の 3 段階。作り方は [release.md](release.md) �
 
 ## 辞書パックのダウンロード(`src/pack.rs`)
 
-pkg.kinamoci.app の一覧を読み、辞書パックを入れる部品。設定画面の「辞書パック」のページ([settings.md](settings.md#パックを新しくする))が使う(置き場所と、一覧を作る `packs.yml` はこれから)。つなぐのは、利用者が押したときだけ。
+pkg.kinamoci.app の一覧を読み、辞書パックを入れる部品。設定画面の「辞書パック」のページ([settings.md](settings.md#パックを新しくする))が使う。一覧を作るのは `packs.yml`。つなぐのは、利用者が押したときだけ。
 
-- **`Index::fetch`:** 一覧(`packs/v1/index.json`)と証明(`index.sigstore.json`)を取り、`main` の `packs.yml` が作ったものかを確かめてから読む。`setup.exe` やモデルの証明は認めない。公開の途中で 2 つが食い違うことがあるので、合わなければ 1 回だけ取り直す
-- **古い一覧に戻されていないか:** 見た一覧の通し番号(`serial`)を `<パックのフォルダ>\last-serial.txt` に書き、それより小さいものは使わない
+- **`Index::fetch`:** 一覧(`packs/v1/index.json`。先行版の KinaMoci は `packs/rc/v1/index.json`)と証明(`index.sigstore.json`)を取り、`main` の `packs.yml` が作ったものかを確かめてから読む。`setup.exe` やモデルの証明は認めない。公開の途中で 2 つが食い違うことがあるので、合わなければ 1 回だけ取り直す
+- **古い一覧に戻されていないか:** 見た一覧の通し番号(`serial`)を `<パックのフォルダ>\last-serial.txt`(先行版は `last-serial-rc.txt`)に書き、それより小さいものは使わない
 - **`Index::offers`:** 本体が知っている ID のうち、IME の版と品詞の体系が合うものを、ID ごとに 1 つ選ぶ。先行版(`1.1.0-rc.1`)は `1.1.0` として比べる
 - **`Index::install`:** 大きさ・ハッシュ・辞書として全部の語を読めるか・ID・品詞の体系を確かめ、`<パックのフォルダ>\<ID>\<版>\<ID>.kmdic` に置く。全部通るまで、この場所には現れない。途中で切れたら、次は続きから取る
-- **pkg につながらないとき:** `PackError::suggests_github()` が真になる。画面で押してもらったら、`Source::GitHub` で、いちばん番号の大きい `packs-<serial>` のリリースから取る。自分からは切り替えない
+- **pkg につながらないとき:** `PackError::suggests_github()` が真になる。画面で押してもらったら、`Source::GitHub` で、いちばん番号の大きい `packs-<serial>`(先行版は `packs-rc-<serial>`)のリリースから取る。自分からは切り替えない
 
 一覧を作る側(`packs.yml`)が守ること:
 
-- `release` は `packs-<serial>`。GitHub のリリースには、`index.json`・`index.sigstore.json` と、**一覧にある全部のパック**を `<ID>-<版>.kmdic` の名前で添付する(変わっていないパックも)
+- `release` は `packs-<serial>`(先行版の一覧は `packs-rc-<serial>`)。GitHub のリリースには、`index.json`・`index.sigstore.json` と、**一覧にある全部のパック**を `<ID>-<版>.kmdic` の名前で添付する(変わっていないパックも)
 - `pos_system_id` は、連接表の値を、16 桁の小文字の 16 進で書く
 - 一覧は 1 MiB まで、パックは 1 つ 256 MiB まで
 
-手で試す(公開してから): `cargo run -p kinamoci-update --example pack -- pkg build/mozc.kmcon <置き場所> [ID]`
+手で試す(公開してから): `cargo run -p kinamoci-update --example pack -- pkg 1.1.0 build/mozc.kmcon <置き場所> [ID]`
 
 ## 設定画面の引数(`src/update_check.rs`)
 

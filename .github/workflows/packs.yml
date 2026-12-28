@@ -1,0 +1,280 @@
+name: Packs
+
+# 辞書パック(固有名詞・文学・オタク)と、その一覧を作り、来歴の証明を付けて、GitHub のリリースと R2(pkg.kinamoci.app)に置く。
+# 決まりは docs/pkg.md、動かし方は docs/packs.md の「pkg.kinamoci.app に出す」。
+#
+# - PR では、作って確かめるだけ。中身を変えたのに版(data/packs/versions.toml)を増やし忘れると、赤になる
+# - 公開は、main から手で動かしたときだけ
+# - 設定画面は、main で動いたこのファイルの証明だけを認める。名前を変えるときは、kinamoci-update の PACK_SIGNERS も直す
+on:
+  pull_request:
+    paths:
+      - data/packs/**
+      - scripts/packs/**
+      - scripts/fetch/mozc*
+      - scripts/fetch/sudachi*
+      - sources.toml
+      - crates/kinamoci-dict/**
+      - crates/kinamoci-dictool/**
+      - crates/kinamoci-update/src/pack.rs
+      - .github/actions/build-package/action.yml
+      - .github/actions/build-linux-package/action.yml
+      - .github/workflows/packs.yml
+  workflow_dispatch:
+    inputs:
+      action:
+        description: check=作って確かめるだけ、trial=R2 の試しの場所に上げて確かめて消す、publish=公開する、upload=いちばん新しいリリースを R2 に上げ直す
+        type: choice
+        options: [check, trial, publish, upload]
+        default: check
+      track:
+        description: どの一覧か。rc=先行版の KinaMoci が読む、stable=正式な版が読む
+        type: choice
+        options: [rc, stable]
+        default: rc
+
+permissions:
+  contents: read
+
+# 公開は 1 つずつ(途中では止めない)。PR では、新しい push が来たら、古い実行を止める
+concurrency:
+  group: packs-${{ github.event.pull_request.number || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  ACTION: ${{ inputs.action || 'check' }}
+  TRACK: ${{ inputs.track || 'rc' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 公開は main からだけ
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.action != 'check' && github.ref != 'refs/heads/main' }}
+        run: |
+          echo "::error::公開できるのは main からだけです(来歴の証明が、main から作ったものだけを認めるため)"
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 scripts/packs/test_packs.py
+
+  # コードをビルドするのは、ここだけ。書き込みの権限も、シークレットも渡さない
+  build:
+    needs: test
+    if: ${{ inputs.action != 'upload' }}
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.index.outputs.release }}
+      changed: ${{ steps.index.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 辞書ツールをビルドする
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          cargo build --release --locked -p kinamoci-dictool
+      - name: 基本の辞書を作る(パックから、重なる語を除くため)
+        run: |
+          set -euo pipefail
+          bash scripts/fetch/mozc.sh
+          bash scripts/fetch/sudachi.sh
+          target/release/kinamoci-dictool import-mozc
+          target/release/kinamoci-dictool import-sudachi
+      # 作り方は、KinaMoci に入れるもの(build-package・build-linux-package)と同じにする。違えば test_packs.py が止める
+      - name: パックを作る
+        run: |
+          set -euo pipefail
+          target/release/kinamoci-dictool build-pack data/packs/literature.tsv \
+            --source aozora --name literature --description "青空文庫のルビから作った、小説の古い表記" \
+            --sources-dir data/packs --extra-cost 4000 --base build/base-mozc.kmdic --base build/sudachi.kmdic \
+            --connection build/mozc.kmcon -o build/literature.kmdic
+          target/release/kinamoci-dictool build-pack data/packs/otaku.tsv --words \
+            --source otaku --name otaku --description "持ち主が手で書いた、アニメ・ゲーム・ネットの言葉" \
+            --extra-cost -5000 --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic \
+            --connection build/mozc.kmcon -o build/otaku.kmdic
+      # CI では作れない(Wikipedia のコーパスが要る)ので、専用のリリースから取る
+      - name: 固有名詞パックを取得して、照合する
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAMES_TAG: names-v1
+          NAMES_SHA256: 9d39a8d6203e051a798fcd7b65d853d5719fbd87e2ee7a49c45ec04fa8841e68
+        run: |
+          set -euo pipefail
+          gh release download "$NAMES_TAG" --repo "$GITHUB_REPOSITORY" --pattern names.kmdic --dir build
+          echo "$NAMES_SHA256  build/names.kmdic" | sha256sum --check --strict -
+      - name: これまでの一覧を取る
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir previous
+          tags=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name')
+          for prefix in packs- packs-rc-; do
+            tag=$(sed -nE "s/^$prefix([0-9]+)\$/\1/p" <<< "$tags" | sort -n | tail -1)
+            [ -n "$tag" ] || continue
+            gh release download "$prefix$tag" --pattern index.json --dir "previous/$prefix$tag"
+          done
+          # 出してある、いちばん新しい正式な版
+          released=$(sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' <<< "$tags" | sort -V | tail -1)
+          echo "RELEASED=$released" >> "$GITHUB_ENV"
+          ls -R previous
+      - name: 一覧を作る
+        id: index
+        run: |
+          set -euo pipefail
+          target/release/kinamoci-dictool pack-entries build/names.kmdic build/literature.kmdic build/otaku.kmdic > entries.json
+          python3 scripts/packs/index.py --track "$TRACK" --entries entries.json --files build --previous previous \
+            --released "$RELEASED" --out dist --notes notes.md | tee -a "$GITHUB_OUTPUT"
+          cat dist/index.json
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+      - name: 設定画面と同じ決まりで、一覧を読んでみる
+        run: |
+          set -euo pipefail
+          version=$(jq -r '[.packs[].ime_min] | max_by(split(".") | map(tonumber))' dist/index.json)
+          [ "$TRACK" = stable ] || version="$version-rc.1"
+          cargo run --release --locked -p kinamoci-update --example pack -- check "$version" build/mozc.kmcon dist/index.json \
+            $(jq -r '.packs[].id' dist/index.json)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packs
+          path: |
+            dist/
+            notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  # 本番と同じ手順で、R2 の test/ の下に上げて、確かめて、消す。リリースも証明も作らない
+  trial:
+    needs: build
+    if: ${{ inputs.action == 'trial' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment: pkg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packs
+      - env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: python3 scripts/packs/trial.py dist "test/packs-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/"
+
+  release:
+    needs: build
+    if: ${{ inputs.action == 'publish' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      TAG: ${{ needs.build.outputs.release }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: 変わったところがなければ、公開しない
+        if: ${{ needs.build.outputs.changed != 'true' }}
+        run: |
+          echo "::error::前の一覧と同じです。R2 に上げ直すだけなら、upload を選んでください"
+          exit 1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packs
+      - name: このリポジトリのワークフローで作った証明を付ける
+        id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
+      # 「最新のリリース」にならないように、先行リリースの印を付ける(names-v1 と同じ)
+      - name: リリースを作る
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          set -euo pipefail
+          cp "$BUNDLE" dist/index.sigstore.json
+          (cd dist && sha256sum -- * > ../SHA256SUMS.txt)
+          gh release create "$TAG" dist/* SHA256SUMS.txt --target "$GITHUB_SHA" \
+            --title "$(head -1 notes.md)" --notes-file <(tail -n +3 notes.md) --prerelease --latest=false
+
+  # R2 のシークレットは、環境 pkg にだけ置く。まだなければ、上げずに、知らせて終わる(失敗にしない)
+  r2:
+    needs: [test, release]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.test.result == 'success' && (inputs.action == 'upload' || (inputs.action == 'publish' && needs.release.result == 'success')) }}
+    runs-on: ubuntu-latest
+    environment: pkg
+    outputs:
+      uploaded: ${{ steps.upload.outputs.uploaded }}
+      version: ${{ steps.upload.outputs.version }}
+      pos: ${{ steps.upload.outputs.pos }}
+      ids: ${{ steps.upload.outputs.ids }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: リリースから取って、証明を確かめる
+        run: |
+          set -euo pipefail
+          prefix=packs-
+          [ "$TRACK" = stable ] || prefix=packs-rc-
+          serial=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft | not) | .tag_name' \
+            | sed -nE "s/^$prefix([0-9]+)\$/\1/p" | sort -n | tail -1)
+          [ -n "$serial" ] || { echo "::error::$prefix* のリリースがありません。先に publish を動かしてください"; exit 1; }
+          gh release download "$prefix$serial" --dir assets
+          cd assets
+          sha256sum --check --strict SHA256SUMS.txt
+          gh attestation verify index.json --repo "$GITHUB_REPOSITORY" --bundle index.sigstore.json \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/packs.yml" --source-ref refs/heads/main
+      - name: R2 に上げる
+        id: upload
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$AWS_ACCESS_KEY_ID" ] || [ -z "$AWS_SECRET_ACCESS_KEY" ]; then
+            echo "::warning::R2 のシークレットがそろっていないので、上げていません。環境 pkg に R2_ACCOUNT_ID・R2_ACCESS_KEY_ID・R2_SECRET_ACCESS_KEY を入れてから、upload を動かしてください"
+            exit 0
+          fi
+          python3 scripts/packs/r2.py assets
+          version=$(jq -r '[.packs[].ime_min] | max_by(split(".") | map(tonumber))' assets/index.json)
+          [ "$TRACK" = stable ] || version="$version-rc.1"
+          {
+            echo "uploaded=true"
+            echo "version=$version"
+            echo "pos=$(jq -r '.packs[0].pos_system_id' assets/index.json)"
+            echo "ids=$(jq -r '[.packs[].id] | join(" ")' assets/index.json)"
+          } >> "$GITHUB_OUTPUT"
+
+  # 設定画面と同じ部品で、pkg.kinamoci.app と GitHub から、実際に入れてみる(ダウンロードの部品は Windows だけで動く)
+  verify:
+    needs: r2
+    if: ${{ !cancelled() && needs.r2.outputs.uploaded == 'true' }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - shell: bash
+        env:
+          VERSION: ${{ needs.r2.outputs.version }}
+          POS: ${{ needs.r2.outputs.pos }}
+          IDS: ${{ needs.r2.outputs.ids }}
+        run: |
+          set -euo pipefail
+          rustup update stable --no-self-update
+          rustup default stable
+          read -ra ids <<< "$IDS"
+          for source in pkg github; do
+            cargo run --release --locked -p kinamoci-update --example pack -- "$source" "$VERSION" "$POS" "$RUNNER_TEMP/$source" "${ids[@]}"
+          done

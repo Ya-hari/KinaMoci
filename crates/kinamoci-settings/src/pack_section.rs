@@ -19,7 +19,7 @@ use kinamoci_dict::{Connection, Dictionary};
 use kinamoci_ipc::protocol::{DictionaryInfo, pack_version};
 use kinamoci_ipc::settings;
 use kinamoci_update::http::HttpError;
-use kinamoci_update::pack::{self, Host, Index, Pack, PackError, Source};
+use kinamoci_update::pack::{self, Host, Index, Pack, PackError, Source, Track};
 use kinamoci_update::{ModelError, VerifyError};
 
 use crate::controls::{self, Click};
@@ -580,7 +580,7 @@ fn fetch(source: Source, packs_dir: &Path) -> Result<Checked, PackError> {
         version: kinamoci_update::current_version(),
         pos_system_id: connection.pos_system_id(),
     };
-    let index = Index::fetch(source, packs_dir)?;
+    let index = Index::fetch(source, Track::of(&host.version), packs_dir)?;
     let offers = index
         .offers(&PACKS.map(|p| p.0), &host)
         .into_iter()
