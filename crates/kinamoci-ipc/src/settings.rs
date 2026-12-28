@@ -252,6 +252,8 @@ pub struct Packs {
     pub sudachi: bool,
     /// 地名(郵便番号データ)。既定はオン
     pub zipcode: bool,
+    /// 固有名詞パック(Wikipedia の人名・地名・作品名など)。既定はオン
+    pub names: bool,
     /// 文学パック(青空文庫のルビから作った、小説の古い表記の辞書)。既定はオフ
     pub literature: bool,
     /// オタクパック(アニメ・ゲーム・ネットの言葉。手で書いた語だけ)。既定はオフ
@@ -263,6 +265,7 @@ impl Default for Packs {
         Packs {
             sudachi: true,
             zipcode: true,
+            names: true,
             literature: false,
             otaku: false,
         }
@@ -271,7 +274,7 @@ impl Default for Packs {
 
 impl Packs {
     /// オンオフできるパックの ID(画面に出す順)。
-    pub const IDS: [&'static str; 4] = ["sudachi", "zipcode", "literature", "otaku"];
+    pub const IDS: [&'static str; 5] = ["sudachi", "zipcode", "names", "literature", "otaku"];
 
     /// パック `id` を使うか。オンオフできないパックなら `None`。
     pub fn get(mut self, id: &str) -> Option<bool> {
@@ -283,6 +286,7 @@ impl Packs {
         match id {
             "sudachi" => Some(&mut self.sudachi),
             "zipcode" => Some(&mut self.zipcode),
+            "names" => Some(&mut self.names),
             "literature" => Some(&mut self.literature),
             "otaku" => Some(&mut self.otaku),
             _ => None,
@@ -1672,11 +1676,11 @@ mod tests {
         );
         assert!(old.warnings.is_empty());
         assert!(!old.settings.conversion.live);
-        // 今まで入っていたパックはオン、文学とオタクはオフ
+        // 今まで入っていたパックと固有名詞はオン、文学とオタクはオフ
         assert_eq!(old.settings.packs, Packs::default());
         assert_eq!(
             Packs::IDS.map(|id| old.settings.packs.get(id)),
-            [Some(true), Some(true), Some(false), Some(false)]
+            [Some(true), Some(true), Some(true), Some(false), Some(false)]
         );
         assert_eq!(old.settings.packs.get("mozc"), None);
         // 全部の項目が書いてある古いファイルでも、同じ
@@ -1692,7 +1696,7 @@ mod tests {
         // 選んだ値は、保存しても変わらない。知らないパックの値も残す
         for chosen in [false, true] {
             let mut raw = json!({"format": FORMAT, "version": 1,
-                "packs": {"sudachi": chosen, "zipcode": chosen, "literature": chosen, "otaku": chosen, "later": false}});
+                "packs": {"sudachi": chosen, "zipcode": chosen, "names": chosen, "literature": chosen, "otaku": chosen, "later": false}});
             let before = raw["packs"].clone();
             let loaded = Settings::from_value(&raw);
             assert!(loaded.warnings.is_empty());

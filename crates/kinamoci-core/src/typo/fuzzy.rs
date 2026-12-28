@@ -59,7 +59,7 @@ struct Step {
     edit: bool,
 }
 
-const MAX_DICTS: usize = 6;
+const MAX_DICTS: usize = 7;
 type Tries = [Option<NodeId>; MAX_DICTS];
 
 pub struct Fuzzy {
