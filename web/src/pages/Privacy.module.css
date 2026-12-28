@@ -16,7 +16,7 @@
 
 .heading h1 {
   font-size: clamp(30px, 8vw, 40px);
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .heading p {

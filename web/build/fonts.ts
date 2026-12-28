@@ -8,11 +8,16 @@ const WEB = resolve(import.meta.dirname, '..')
 /** 絞ったフォントと CSS の置き場所(ビルドのたびに作る) */
 const OUTPUT = resolve(WEB, '.fonts')
 const FAMILY = 'KinaMoci Text'
-const WEIGHTS = [400, 500, 700, 900]
+const WEIGHTS = [400, 500, 700]
 
 /** 最初に見えるところで使うもの。<head> で先に読み込ませる */
-const PRELOAD_WEIGHTS = [400, 700, 900]
-const LOGO_FONT = 'node_modules/@fontsource/rethink-sans/files/rethink-sans-latin-800-normal.woff2'
+const PRELOAD_WEIGHTS = [400, 700]
+const LATIN_FONTS = [
+  // ロゴの K
+  'rethink-sans/files/rethink-sans-latin-800-normal.woff2',
+  'ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2',
+  'ibm-plex-sans/files/ibm-plex-sans-latin-700-normal.woff2',
+].map((file) => `node_modules/@fontsource/${file}`)
 /** 文書のページ。文書だけで使う字も、先に読み込ませる */
 const DOCUMENT_PAGES = ['guide.html', 'privacy.html']
 
@@ -25,16 +30,15 @@ function readSources(directory: string): string[] {
 /** コメントの中にしかない字は入れない */
 const withoutComments = (code: string) => code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '')
 
-/** 画面に出る字。control は制御文字(改行など) */
+/** 画面に出る字。空白と制御文字(改行など)と、IBM Plex Sans で出す英数字は入れない */
 function charactersIn(text: string): Set<string> {
-  return new Set([...text].filter((character) => /[^\p{C}\p{Z}]/u.test(character)))
+  return new Set([...text].filter((character) => character > '\u007e' && /[^\p{C}\p{Z}]/u.test(character)))
 }
 
-/** どのページにも要る字: 画面のコードに書いてある文(急ぎ打ちのお手本も)と、英数字、日付や数 */
+/** どのページにも要る字: 画面のコードに書いてある文(急ぎ打ちのお手本も) */
 function commonCharacters(): Set<string> {
-  const ascii = Array.from({ length: 0x7f - 0x20 }, (_, i) => String.fromCharCode(0x20 + i))
   const sources = ['src', 'shared'].flatMap((directory) => readSources(resolve(WEB, directory)))
-  return new Set([...ascii, '\u3000', ...charactersIn(sources.map(withoutComments).join(''))])
+  return new Set(['\u3000', ...charactersIn(sources.map(withoutComments).join(''))])
 }
 
 /** 字の一覧を、CSS の unicode-range にする */
@@ -60,7 +64,7 @@ async function generate(): Promise<void> {
     for (const weight of WEIGHTS) {
       const source = resolve(
         WEB,
-        `node_modules/@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-japanese-${weight}-normal.woff2`,
+        `node_modules/@fontsource/ibm-plex-sans-jp/files/ibm-plex-sans-jp-japanese-${weight}-normal.woff2`,
       )
       writeFileSync(resolve(OUTPUT, `${name}-${weight}.woff2`), await subset(readFileSync(source), characters))
       faces.push(`@font-face {
@@ -88,7 +92,7 @@ export function fonts(): Plugin {
       handler(_html, { filename }) {
         const isDocument = DOCUMENT_PAGES.some((page) => filename.endsWith(page))
         const files = [
-          LOGO_FONT,
+          ...LATIN_FONTS,
           ...PRELOAD_WEIGHTS.map((weight) => `.fonts/common-${weight}.woff2`),
           ...(isDocument ? PRELOAD_WEIGHTS.map((weight) => `.fonts/documents-${weight}.woff2`) : []),
         ]

@@ -76,7 +76,7 @@ GitHub の API は、トークンなしだと、同じ IP アドレスからの�
 
 ## ライセンス
 
-コードは、リポジトリのほかの部分と同じ MIT OR Apache-2.0 です。フォント(Zen Kaku Gothic New、Rethink Sans、IBM Plex Mono)は SIL Open Font License 1.1 です。使っているもののライセンスの全文は、ビルドすると `licenses/` にできます。
+コードは、リポジトリのほかの部分と同じ MIT OR Apache-2.0 です。フォント(IBM Plex Sans JP、IBM Plex Sans、IBM Plex Mono、Rethink Sans)は SIL Open Font License 1.1 です。使っているもののライセンスの全文は、ビルドすると `licenses/` にできます。
 
 作るときだけ使う依存には、次のものもあります。どれも Vite と Cloudflare の道具が使うもので、公開するファイルには入りません。
 

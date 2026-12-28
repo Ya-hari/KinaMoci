@@ -15,7 +15,7 @@
 
 .title h1 {
   font-size: clamp(26px, 7vw, 40px);
-  font-weight: 900;
+  font-weight: 700;
   letter-spacing: -0.01em;
 }
 
@@ -126,7 +126,7 @@
 
 .habitText {
   font-size: 22px;
-  font-weight: 900;
+  font-weight: 700;
   line-height: 1.5;
 }
 

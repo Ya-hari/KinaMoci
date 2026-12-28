@@ -1,67 +1,148 @@
 :root {
   color-scheme: light;
-  --bg: #F3EBDD;
-  --surface: #FFF8E8;
-  --surface2: #F7F2E8;
-  --card: #FFFFFF;
-  --ink: #2B2420;
-  --muted: #5A4E44;
-  --muted2: #7A6D5C;
-  --line: #DCCFB8;
-  --line-strong: #B8A98F;
+  --bg: #F2ECE2;
+  --surface: #FAF5EC;
+  --surface2: #E6DCCB;
+  --card: #FFFDF8;
+  --ink: #231C18;
+  --muted: #4F4540;
+  --muted2: #6B5F55;
+  --line: #D9CCB8;
+  --line-strong: #CDBFA9;
+  --card-line: #E0D3BE;
   --accent: #8A3B3B;
   --accent-deep: #6E2D2D;
   --accent-soft: #A24A4A;
   --accent-text: #8A3B3B;
-  --panel: #2B2420;
-  --shadow-ink: #2B2420;
+  /* 音声入力の帯 */
+  --band: #8A3B3B;
+  --panel: #231C18;
+  --shadow-ink: #231C18;
   --disabled: #C9A6A3;
 
-  --font-text: 'KinaMoci Text', 'Zen Kaku Gothic New', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
-  --font-latin: 'Rethink Sans', sans-serif;
-  --font-mono: 'IBM Plex Mono', monospace;
+  /* 候補の窓。crates/kinamoci-tsf/src/candidate_look.rs の palette と同じ値 */
+  --window: #FAF5EC;
+  --window-line: #DACEC0;
+  --window-ink: #1F1A18;
+  --window-sub: #5C5550;
+  --window-shadow: 0 6px 16px rgba(60, 40, 30, 0.16);
+  --window-accent: #8A3B3B;
+
+  /* トップの、デスクトップの画面 */
+  --desk-wallpaper:
+    radial-gradient(120% 90% at 15% 10%, #F0D9B5 0%, rgba(240, 217, 181, 0) 55%),
+    radial-gradient(90% 80% at 90% 20%, #C9806B 0%, rgba(201, 128, 107, 0) 60%),
+    radial-gradient(100% 90% at 60% 100%, #8A3B3B 0%, rgba(138, 59, 59, 0) 65%),
+    linear-gradient(160deg, #E7CDA6, #B86A58);
+  --desk-glass: rgba(250, 245, 236, 0.62);
+  --desk-dock: rgba(250, 245, 236, 0.42);
+  --desk-glass-line: rgba(255, 255, 255, 0.4);
+  --desk-ink: #231C18;
+  --desk-glass-ink: #FAF5EC;
+  --desk-page: #FFFDF8;
+  --desk-bar: linear-gradient(#F6F0E6, #EFE7DA);
+  --desk-tabs: #E9E1D4;
+  --desk-line: #DCCFBC;
+  --desk-selected: #D9C6A8;
+  --desk-search: #2F5C93;
+
+  --font-text: 'IBM Plex Sans', 'KinaMoci Text', 'IBM Plex Sans JP', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+  --font-latin: 'IBM Plex Sans', sans-serif;
+  --font-mono: 'IBM Plex Mono', 'KinaMoci Text', monospace;
 }
 
 /* 暗い色。「暗い」を選んだときと、「自動」で端末が暗いときの 2 か所に、同じものを書く */
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #1A1512;
-  --surface: #221C18;
-  --surface2: #2A231E;
-  --card: #26201B;
+  --bg: #1C1714;
+  --surface: #28211D;
+  --surface2: #251E1A;
+  --card: #2A231F;
   --ink: #F1E8DA;
-  --muted: #C4B6A3;
-  --muted2: #A89A86;
-  --line: #3E352E;
-  --line-strong: #6B5D50;
+  --muted: #CBBFAE;
+  --muted2: #A99C8B;
+  --line: #40362F;
+  --line-strong: #584B41;
+  --card-line: #40362F;
   --accent: #A24A4A;
   --accent-deep: #6E2D2D;
   --accent-soft: #B65A5A;
   --accent-text: #E59A90;
-  --panel: #0E0B09;
+  --band: #5E2A2A;
+  --panel: #100D0B;
   --shadow-ink: #000000;
   --disabled: #5A3A38;
+
+  --window: #34302C;
+  --window-line: #524F4B;
+  --window-ink: #EDE6DD;
+  --window-sub: #B3A99E;
+  --window-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  --window-accent: #8A3B3B;
+
+  --desk-wallpaper:
+    radial-gradient(120% 90% at 15% 10%, #6B5334 0%, rgba(107, 83, 52, 0) 55%),
+    radial-gradient(90% 80% at 90% 20%, #6A3A30 0%, rgba(106, 58, 48, 0) 60%),
+    radial-gradient(100% 90% at 60% 100%, #4E2020 0%, rgba(78, 32, 32, 0) 65%),
+    linear-gradient(160deg, #57452F, #4A2A23);
+  --desk-glass: rgba(35, 28, 24, 0.62);
+  --desk-dock: rgba(35, 28, 24, 0.42);
+  --desk-glass-line: rgba(255, 255, 255, 0.14);
+  --desk-ink: #F1E8DA;
+  --desk-glass-ink: #231C18;
+  --desk-page: #26201C;
+  --desk-bar: linear-gradient(#38302A, #312A25);
+  --desk-tabs: #38302A;
+  --desk-line: #463B33;
+  --desk-selected: #6B5334;
+  --desk-search: #8FB6E4;
 }
 
 @media (prefers-color-scheme: dark) {
   :root[data-theme='auto'] {
     color-scheme: dark;
-    --bg: #1A1512;
-    --surface: #221C18;
-    --surface2: #2A231E;
-    --card: #26201B;
+    --bg: #1C1714;
+    --surface: #28211D;
+    --surface2: #251E1A;
+    --card: #2A231F;
     --ink: #F1E8DA;
-    --muted: #C4B6A3;
-    --muted2: #A89A86;
-    --line: #3E352E;
-    --line-strong: #6B5D50;
+    --muted: #CBBFAE;
+    --muted2: #A99C8B;
+    --line: #40362F;
+    --line-strong: #584B41;
+    --card-line: #40362F;
     --accent: #A24A4A;
     --accent-deep: #6E2D2D;
     --accent-soft: #B65A5A;
     --accent-text: #E59A90;
-    --panel: #0E0B09;
+    --band: #5E2A2A;
+    --panel: #100D0B;
     --shadow-ink: #000000;
     --disabled: #5A3A38;
+
+    --window: #34302C;
+    --window-line: #524F4B;
+    --window-ink: #EDE6DD;
+    --window-sub: #B3A99E;
+    --window-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+    --window-accent: #8A3B3B;
+
+    --desk-wallpaper:
+      radial-gradient(120% 90% at 15% 10%, #6B5334 0%, rgba(107, 83, 52, 0) 55%),
+      radial-gradient(90% 80% at 90% 20%, #6A3A30 0%, rgba(106, 58, 48, 0) 60%),
+      radial-gradient(100% 90% at 60% 100%, #4E2020 0%, rgba(78, 32, 32, 0) 65%),
+      linear-gradient(160deg, #57452F, #4A2A23);
+    --desk-glass: rgba(35, 28, 24, 0.62);
+    --desk-dock: rgba(35, 28, 24, 0.42);
+    --desk-glass-line: rgba(255, 255, 255, 0.14);
+    --desk-ink: #F1E8DA;
+    --desk-glass-ink: #231C18;
+    --desk-page: #26201C;
+    --desk-bar: linear-gradient(#38302A, #312A25);
+    --desk-tabs: #38302A;
+    --desk-line: #463B33;
+    --desk-selected: #6B5334;
+    --desk-search: #8FB6E4;
   }
 }
 
