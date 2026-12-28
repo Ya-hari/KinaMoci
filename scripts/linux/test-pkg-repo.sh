@@ -116,4 +116,52 @@ gpgv --keyring "$site/keys/kinamoci-archive-keyring.gpg" "$site/rpm/rc/x86_64/re
     fail 'repomd.xml の署名'
 if grep -rlq 'PRIVATE KEY' "$site"; then fail '秘密鍵が、置き場所に出ています'; fi
 
+echo "== 試し: S3 の形でも、test/ の下だけに置き、消したら何も残らない"
+mkdir -p "$work/bin" "$work/s3/bucket/apt"
+echo keep > "$work/s3/bucket/apt/keep"
+# aws s3api の代わり。バケットを、手元のフォルダに見立てる
+cat > "$work/bin/aws" <<'EOS'
+#!/usr/bin/env python3
+import datetime, json, os, pathlib, shutil, sys
+op, rest = sys.argv[2], sys.argv[3:]
+opts, files = {}, []
+while rest:
+    a = rest.pop(0)
+    if a.startswith("--"):
+        opts[a] = rest.pop(0)
+    else:
+        files.append(a)
+root = pathlib.Path(os.environ["FAKE_S3"], opts["--bucket"])
+if op == "list-objects-v2":
+    found = [p for p in root.rglob("*") if p.is_file() and p.relative_to(root).as_posix().startswith(opts["--prefix"])]
+    time = lambda p: datetime.datetime.fromtimestamp(p.stat().st_mtime, datetime.timezone.utc).isoformat()
+    print(json.dumps({"Contents": [{"Key": p.relative_to(root).as_posix(), "LastModified": time(p)} for p in found]}))
+    sys.exit()
+path = root / opts["--key"]
+if op == "get-object":
+    shutil.copyfile(path, files[0])
+elif op == "put-object":
+    if opts.get("--if-none-match") == "*" and path.exists():
+        sys.exit("PreconditionFailed")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(opts["--body"], path)
+elif op == "delete-object":
+    path.unlink()
+else:
+    sys.exit(f"unknown: {op}")
+EOS
+chmod +x "$work/bin/aws"
+export FAKE_S3="$work/s3"
+trial=s3://bucket/test/1-1
+outside() { (cd "$work/s3/bucket" && find . -type f -not -path './test/1-1/*' | tr '\n' ' '); }
+for _ in 1 2; do PATH="$work/bin:$PATH" site=$trial publish stable "$work/1.10.2" >/dev/null; done
+same "$(outside)" './apt/keep ' '試しの場所の外'
+[[ -f "$work/s3/bucket/test/1-1/apt/dists/stable/InRelease" ]] || fail '試しの場所に、目次がありません'
+PATH="$work/bin:$PATH" repo check-trial --store "$trial" --public-key "$key" "$work/1.10.2"/*.deb
+for bad in s3://bucket s3://bucket/test s3://bucket/test/ s3://bucket/apt s3://bucket/test/../apt; do
+    PATH="$work/bin:$PATH" refuse '試しの場所は' repo clean-trial --store "$bad"
+done
+PATH="$work/bin:$PATH" repo clean-trial --store "$trial"
+same "$(cd "$work/s3/bucket" && find . -type f | tr '\n' ' ')" './apt/keep ' '試しを消したあと'
+
 echo 'test-pkg-repo.sh: OK'
