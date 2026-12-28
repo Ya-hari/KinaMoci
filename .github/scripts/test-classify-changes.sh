@@ -33,6 +33,8 @@ expect "deps" deny.toml
 expect "scripts installer" scripts/windows/install.ps1
 expect "scripts installer" packaging/kinamoci.iss
 expect "rust scripts installer" packaging/check-version-info.ps1
+expect "rust scripts installer" packaging/package.ps1
+expect "rust linux_packages" scripts/linux/package.sh
 expect "installer" assets/brand/icons/kinamoci-64.png
 expect "fcitx5" frontends/fcitx5/src/kinamoci.cpp
 expect "linux_packages" packaging/linux/package/nfpm.yaml scripts/linux/test-package.sh
