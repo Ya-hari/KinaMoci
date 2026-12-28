@@ -90,6 +90,14 @@ impl TypoCorrector {
         for &at in doubted {
             allow[at.saturating_sub(MARGIN)..(at + MARGIN).min(typed.len())].fill(true);
         }
+        // 辞書にない英単語(`prisma`)は、正しく打った英語なので、直さない
+        if let Some(table) = converter.typed_lang() {
+            for range in table.clearly_english(typed) {
+                if !doubted.iter().any(|at| range.contains(at)) {
+                    allow[range].fill(false);
+                }
+            }
+        }
         for range in small_vowels(typed) {
             allow[range].fill(false);
         }
@@ -221,6 +229,17 @@ mod tests {
         for typed in ["blowlapm", "blowlaml", "abandpn"] {
             assert_eq!(text(&c, typed), None, "{typed}");
         }
+    }
+
+    /// 辞書にない英単語も、打ったキーがはっきり英語なら、日本語の打ち間違いとして直さない。
+    #[test]
+    fn english_words_not_in_the_dictionary_are_not_fixed() {
+        let converter = mini_with(&[("ぽりさま", 2, 2, 3000, "ポリ様")]);
+        assert_eq!(text(&converter, "prisma").as_deref(), Some("ポリ様"));
+        converter.attach_typed_lang(crate::typed_lang::tests::table());
+        assert_eq!(text(&converter, "prisma"), None);
+        // 日本語の打ち間違いは、直す
+        assert_eq!(text(&converter, "porisms").as_deref(), Some("ポリ様"));
     }
 
     #[test]

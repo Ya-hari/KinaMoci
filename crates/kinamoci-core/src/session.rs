@@ -829,7 +829,7 @@ impl InputBuffer {
                     .kana()
                     .chars()
                     .count();
-                if start < at {
+                if start < at && !self.word_from_before(converter, &pending, start, p) {
                     continue;
                 }
             }
@@ -906,6 +906,29 @@ impl InputBuffer {
         if scored || self.breaks != before {
             self.publish_keys();
         }
+    }
+
+    /// 打った `end` 字までの末尾が、かなの `start` 文字目より前から始まる英単語か。
+    ///
+    /// `preventha` の `enth` は `enthusiasm` の頭に見えるが、`prevent` の中から始まるので、`prevent|ha` と切ってよい。
+    fn word_from_before(
+        &self,
+        converter: &Converter,
+        pending: &[bool],
+        start: usize,
+        end: usize,
+    ) -> bool {
+        (end.saturating_sub(BREAK_CONTEXT)..end)
+            .filter(|&s| !pending[s])
+            .take_while(|&s| {
+                let before = compose(&self.table, &self.raw[..s], &self.breaks, 0);
+                before.kana().chars().count() < start
+            })
+            .any(|s| {
+                let mut word = compose(&self.table, &self.raw[s..end], &self.breaks, s);
+                word.flush();
+                converter.is_english_word(&fullwidth_letters(&word.kana()))
+            })
     }
 
     /// 打っている途中の英単語: 読みの末尾のうち、かなにならずに残った(確定した)英字を含み、保留中のローマ字まで
@@ -3342,6 +3365,20 @@ mod tests {
         let text = typed("discordde");
         assert!(!text.starts_with("discord"), "{text}");
         engine.set_english_enabled(true);
+    }
+
+    /// 打ち終わった英単語の途中から始まる、別の英単語の頭(`latestha` の `stha`)があっても、切る。
+    #[test]
+    fn a_word_starting_inside_a_finished_word_does_not_stop_the_cut() {
+        use crate::testutil::mini_with_english;
+        let engine = mini_with_english(
+            "english",
+            &[("ぁてｓｔ", "latest"), ("ｓてゃぁｔ", "sthalat")],
+        );
+        let mut s = live_session(SpaceClause::Last);
+        type_str(&mut s, "latestha", Some(&engine));
+        let text = key(&mut s, Key::Enter, Some(&engine)).committed.unwrap();
+        assert_eq!(text, "latestは");
     }
 
     #[test]

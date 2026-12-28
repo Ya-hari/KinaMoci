@@ -109,7 +109,7 @@ Wikipedia などのコーパスから作るデータ(n-gram など)は CC BY-SA 
 
 ## フェーズ4: 辞書を強くする
 
-パックの作り方・採用の基準・語彙の穴の測り方は [docs/packs.md](docs/packs.md)。作る順番は、測った穴の数字を見て決める。
+パックの作り方・採用の基準・語彙の穴の測り方は [docs/packs.md](docs/packs.md)。Wiktionary と JMdict のライセンスと出典の書き方も、同じ文書の「[これから使う元データのライセンス](docs/packs.md#これから使う元データのライセンス)」にある。作る順番は、測った穴の数字を見て決める。
 
 - [x] パックの共通の基盤(`kinamoci-dictool build-pack`)と、ライセンスの一覧の出力(`kinamoci-dictool licenses`。辞書・連接表・n-gram のパックの META から)
 - [x] 語彙の穴の測定(`kinamoci-eval --coverage` と `--oov`)。コーパス全体で、辞書になかった語(英数字だけの語を除く)は 0.24%
@@ -118,7 +118,7 @@ Wikipedia などのコーパスから作るデータ(n-gram など)は CC BY-SA 
 - [x] 英単語の判定(EJDict-hand。英和辞書、パブリックドメイン CC0)(日本語と英語の自動の見分けに使う。0.5.0 で入れた。#186・#192)
 - [x] オタクパック(アニメ・ゲームなどの言葉と、ネットの言葉。ネットスラングパックは、これにまとめた。持ち主が手で書く。ライセンスは CC0、既定はオン。入れる語は、Issue の「語の追加の依頼」でも集め、持ち主が選ぶ)
 - [x] 外の辞書をまとめて取り込む機能([docs/imported-dictionaries.md](docs/imported-dictionaries.md))
-- [ ] 用例ウィンドウ(候補の意味や使い分けの説明。出典は Wiktionary、Wikipedia の書き出しの1文、JMdict の英語の意味、英単語を選んだときは EJDict-hand)
+- [ ] 用例ウィンドウ(候補の意味や使い分けの説明。出典は Wiktionary、Wikipedia の書き出しの1文、JMdict の英語の意味、英単語を選んだときは EJDict-hand)(1.2.0 の予定)
 - [x] 辞書パックのオンオフ(設定画面の「辞書パック」のページ。ライセンスと出どころも出る)
 
 ## フェーズ5: 見た目と周り
@@ -146,8 +146,8 @@ Linux 対応は、「実験的」なものとして、1.0.0 の前から受け�
 - [ ] カタカナ語を変換したとき、候補に英語のつづりも出す([#322](https://github.com/Ya-hari/KinaMoci-ime/pull/322))
 - [ ] ゲームでも使える(ゲームの中でも IME が止まらないようにする。ゲームでは英数で始めて、半角/全角で日本語に切り替える。変換中の文字や候補を、ゲームの画面に出せないときは、KinaMoci の窓に出す。VRChat、Minecraft などで確かめる。アプリごとの最初のモードの仕組みを使う)
 - [x] Wikipedia から固有名詞(10 回以上出た 146,494 語を、既定でオンのパックにした。今の辞書の語のコストを、出現頻度で直すのは、効果がなくて見送り。[docs/packs.md](docs/packs.md))
-- [ ] Wiktionary・JMdict から読みと品詞の補強(JMdict を使い、EDICT は使わない)
-- [ ] IT 用語パック(Wikipedia と Wiktionary から)
+- [ ] Wiktionary・JMdict から読みと品詞の補強(JMdict を使い、EDICT は使わない)(1.2.0 の予定)
+- [ ] IT 用語パック(Wikipedia と Wiktionary から)(1.2.0 の予定)
 - [ ] (あとで)公式サイトのフォームから、オタクパックに入れる語を送れるようにする(自作の GitHub App ができてから、フォームの内容で Issue を自動で作る。サイトで本人が送るもので、IME 本体からは何も送らない。作るときに [PRIVACY.md](PRIVACY.md) も直す)
 
 ## いつかやりたい

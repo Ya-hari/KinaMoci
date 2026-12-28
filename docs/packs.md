@@ -84,6 +84,51 @@ kinamoci-dictool licenses build/*.kmdic --notices-dir dist/notices   # 同梱が
 
 `.kmdic`(辞書)・`.kmcon`(連接表)・`.kmlm`(語のつながりの統計)・`.gguf`(かな漢字変換のモデル。下)の META から、パックごとの名前・ライセンス・出典・取得した版・表示・同梱する文書を出す。パック全体のライセンスは、出典のライセンスを `AND` でつないだもの。META に書かれたファイルの名前が、書き出す場所の外を指していても、書き出さない(`..` や絶対パスは拒否する)。
 
+## これから使う元データのライセンス
+
+1.2.0 で使う予定の Wiktionary と JMdict の条件(2026-12-28 に、配布元のページを読んで確かめた)。**データは、まだ取り込んでいない。** 法律の専門家には見てもらっていない。
+
+| | Wiktionary | JMdict |
+|---|---|---|
+| ライセンス | CC BY-SA 4.0 と GFDL の両方。**CC BY-SA 4.0 のほうで使う**(外から取り込まれた文は GFDL で使えないことがあるため) | CC BY-SA 4.0 |
+| 権利者 | 各ページの執筆者 | James William Breen と EDRDG(Electronic Dictionary Research and Development Group) |
+| 商用・同梱 | できる | できる |
+| 作ったデータ | 同じ CC BY-SA 4.0 で配る | 同じ |
+
+どちらも、コードには及ばない。いつものとおり、元データごとに別のファイルにし、`sources.toml`・META・`THIRD-PARTY-NOTICES.md` に書く。変えて使うので、何を変えたかも書く。
+
+### 気をつけること
+
+- **JMdict は、定期的に新しくする手順が要る。** ソフトに使うなら「最新の版から定期的に更新する手順がなければならない」「新しく保たないのは、ライセンスの違反」とある。サイトの辞書は月 1 回以上が例に挙がっているが、ソフトの間隔は書かれていない。元のデータは毎日作られる。**取り込む前に、更新の間隔と、だれが(何が)作り直すかを決める**
+- **JMdict は、ライセンスと説明の文書を同梱し、出典を文書とサイトにも書く。** 起動の画面だけに出すのでは足りない。取り込んだ部分を、自分の著作物だと書いてはいけない
+- **JMdict は、日本語と英語の部分だけを使う**(`JMdict_e`)。ドイツ語などの訳は、別の権利者のもの
+- **Wiktionary の、本などから引用した例文は使わない。** 引用や、許可を得て載せた文には、別の権利者がいることがある
+- **用例ウィンドウの表示:** Wiktionary の文を出すときは、語のページへのリンクも出す(執筆者の一覧は、ページの履歴にある)。JMdict の「画面ごとに出典を出す」決まりは、サイト向けに書かれている。KinaMoci に当てはまるかは書かれていないので、窓に「出典: JMdict」と出しておくのが安全
+
+### 出典の書き方(案)
+
+`sources.toml` の `attribution` に入れる文。取り込むときに、使った版の日付も書く。
+
+```text
+Wiktionary 日本語版の執筆者(https://ja.wiktionary.org/)
+Text is available under the Creative Commons Attribution-ShareAlike 4.0 License.
+```
+
+```text
+This package uses the JMdict/EDICT dictionary files.
+These files are the property of the Electronic Dictionary Research and Development Group,
+and are used in conformance with the Group's licence.
+https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project
+https://www.edrdg.org/edrdg/licence.html
+```
+
+JMdict の文は、配布元の見本から、使わない KANJIDIC を除いたもの。
+
+### 確かめたページ
+
+- Wiktionary: [日本語版の著作権](https://ja.wiktionary.org/wiki/Wiktionary:著作権)、[英語版の著作権](https://en.wiktionary.org/wiki/Wiktionary:Copyrights)、[ウィキメディア財団の利用規約 7 条](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use)、[ダンプのライセンス](https://dumps.wikimedia.org/legal.html)
+- JMdict: [EDRDG のライセンス](https://www.edrdg.org/edrdg/licence.html)、[出典の見本](https://www.edrdg.org/edrdg/sample.html)
+
 ## モデルのパック(`.gguf`)
 
 zenz(かな漢字変換のモデル。CC BY-SA 4.0)を、辞書と同じように、ライセンスの情報つきで扱うためのもの。配布物の `data` に入れる。入っていなければ、設定画面からダウンロードできる([update.md](update.md) の「モデルのダウンロード」)。
