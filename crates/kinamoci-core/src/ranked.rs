@@ -1,15 +1,19 @@
 //! 順位を決めた語(オタクパックだけ)。「予測で 1 位」「変換で 2 位」のように、語ごとに出す順位を決める。
 //!
-//! - 決めた順位は、学習・ほかの辞書・zenz の補正より優先する。ユーザー辞書の語だけは、もっと上(自分で登録したものなので)
+//! - 決めた順位は、最初の並び。ほかの辞書・zenz の補正より優先するが、利用者が別の候補を選んだら、学習のほうを優先する。
+//!   ユーザー辞書の語は、いちばん上(自分で登録したものなので)
 //! - 変換の順位を決めた語は、ラティスに入れない。変換の結果ができたあとに、決めた場所へ差し込む。
 //!   このため、2 位に決めた語がライブ変換に出たり、ほかの語の区切りが変わったりしない
-//! - 決めた語を含む文節は、学習で覚えない(パックをオフにしたあとに、残らないように)
+//! - 決めた語を選んだことも、ふつうの語と同じに覚える(別の候補を選んだあとで、決めた語に戻せるように)。
+//!   パックをオフにしたら、覚えていても出さない
+//! - 予測で何を選んだかは、[`prediction_key`] の読みで覚える(変換の順には効かない)
 //!
 //! 語は、パックの META の `ranked` に入れる(辞書の引き方のほうには入らない)。
 
 use serde_json::{Value, json};
 
 use crate::lattice::Origin;
+use crate::learning::Learning;
 use crate::predict::PACK_PREFIX;
 use crate::{Converter, Segment};
 
@@ -30,7 +34,20 @@ pub struct RankedWord {
     pub from: Option<String>,
 }
 
+/// 語 `reading` が予測に出ているときに、選んだ予測を覚える、学習の読み。
+/// かなの読みと重ならない形にして、変換と、ほかの予測には効かないようにする。
+pub(crate) fn prediction_key(reading: &str) -> String {
+    format!("予測:{reading}")
+}
+
 impl RankedWord {
+    /// 変換で、利用者がこの語の読みに別の表記を選んでいれば、その表記。
+    pub(crate) fn preferred_instead<'a>(&self, learning: Option<&'a Learning>) -> Option<&'a str> {
+        learning?
+            .preferred(None, &self.reading)
+            .filter(|surface| *surface != self.surface)
+    }
+
     /// 文節の読みと表記に、変換の順位を決めたこの語が入っているか。
     pub(crate) fn is_in(&self, reading: &str, surface: &str) -> bool {
         self.convert.is_some()
@@ -87,7 +104,12 @@ pub(crate) fn read_meta(meta: &str) -> Vec<RankedWord> {
 impl Converter {
     /// 変換の結果の語の並びで、変換の 1 位に決めた語の読みに当たる所を、その語にする。
     /// 語の切れ目が合う所だけ(「ふくろこうじ」の「くろこ」は変えない)。ユーザー辞書の語は、そのまま。
-    pub(crate) fn place_first(&self, segments: Vec<Segment>) -> Vec<Segment> {
+    /// 利用者がその読みに別の表記を選んでいれば(`learning`)、決めた語ではなく、選んだ表記にする。
+    pub(crate) fn place_first(
+        &self,
+        segments: Vec<Segment>,
+        learning: Option<&Learning>,
+    ) -> Vec<Segment> {
         let ranked = self.ranked_words();
         if ranked.iter().all(|w| w.convert != Some(1)) {
             return segments;
@@ -97,6 +119,7 @@ impl Converter {
         while at < segments.len() {
             let found = ranked
                 .iter()
+                .rev() // 同じ長さなら、先に書いた語(`max_by_key` は、最後のものを選ぶ)
                 .filter(|w| w.convert == Some(1))
                 .filter_map(|w| Some((w, covering(&segments[at..], &w.reading)?)))
                 .max_by_key(|(w, _)| w.reading.len());
@@ -106,11 +129,18 @@ impl Converter {
                 continue;
             };
             let last = &segments[at + count - 1];
+            let (surface, origin) = match word
+                .preferred_instead(learning)
+                .filter(|chosen| !self.only_when_chosen(&word.reading, chosen))
+            {
+                Some(chosen) => (chosen.to_string(), segments[at].origin),
+                None => (word.surface.clone(), Origin::Ranked),
+            };
             out.push(Segment {
                 reading: word.reading.clone(),
-                surface: word.surface.clone(),
+                surface,
                 right_id: last.right_id,
-                origin: Origin::Ranked,
+                origin,
                 ..segments[at].clone()
             });
             at += count;
@@ -118,7 +148,9 @@ impl Converter {
         out
     }
 
-    /// 文節の候補の一覧で、変換の順位を決めた語を、その順位に置く。
+    /// 文節の候補の一覧で、変換の順位を決めた語を、その順位に置く。先頭の候補は動かさない
+    /// (1 位に決めた語は、もう [`Converter::place_first`] が先頭にしている。そうでなければ、学習・ユーザー辞書・補正の語)。
+    /// 学習で順位を上げるのは、このあと。
     pub(crate) fn apply_ranks(&self, reading: &str, candidates: &mut Vec<String>) {
         let ranked = self.ranked_words();
         let mut words: Vec<(u8, &str)> = ranked
@@ -127,13 +159,14 @@ impl Converter {
             .filter_map(|w| Some((w.convert?, w.surface.as_str())))
             .collect();
         words.sort_by_key(|(rank, _)| *rank);
+        // 2 位以下に決めた語が先頭にあるときだけは、下げる
+        let first = candidates
+            .first()
+            .filter(|first| words.iter().all(|(rank, s)| s != first || *rank == 1))
+            .cloned();
+        words.retain(|(_, surface)| first.as_deref() != Some(*surface));
         candidates.retain(|c| words.iter().all(|(_, surface)| c != surface));
-        let registered = usize::from(
-            candidates
-                .first()
-                .is_some_and(|first| !words.is_empty() && self.is_user_word(reading, first)),
-        );
-        let mut next = registered;
+        let mut next = usize::from(first.is_some());
         for (rank, surface) in words {
             let at = (usize::from(rank) - 1).max(next).min(candidates.len());
             candidates.insert(at, surface.to_string());
@@ -166,16 +199,25 @@ impl Converter {
     }
 
     /// 1 つの読みだけを変換するとき、変換の 1 位に決めた語が中にあれば、それを使った変換の結果。
-    pub(crate) fn placed_text(&self, reading: &str) -> Option<String> {
+    pub(crate) fn placed_text(&self, reading: &str, learning: Option<&Learning>) -> Option<String> {
         self.ranked_words()
             .iter()
             .any(|w| w.convert == Some(1) && reading.contains(&w.reading))
-            .then(|| self.place_first(self.best(reading).segments))
+            .then(|| self.place_first(self.best(reading).segments, learning))
             .filter(|segments| segments.iter().any(|s| s.origin == Origin::Ranked))
             .map(|segments| segments.into_iter().map(|s| s.surface).collect())
     }
 
-    /// 文節に、変換の順位を決めた語が入っているか(学習で覚えず、zenz の補正でも変えない)。
+    /// 覚えていても、ライブ変換や文の途中には出さない語か: 変換の 2 位以下に決めた語(長い決まり文句など)と、
+    /// パックがオフのときの、順位を決めた語。
+    pub(crate) fn only_when_chosen(&self, reading: &str, surface: &str) -> bool {
+        let on = !self.ranked_words().is_empty();
+        self.all_ranked_words()
+            .iter()
+            .any(|w| w.is_in(reading, surface) && !(on && w.convert == Some(1)))
+    }
+
+    /// 文節に、変換の順位を決めた語が入っているか(zenz の補正で変えない)。
     pub(crate) fn holds_ranked(&self, reading: &str, surface: &str) -> bool {
         self.ranked_words()
             .iter()
@@ -290,38 +332,203 @@ mod tests {
         let mut s = session(true);
         s.set_learning(Some(Arc::new(RwLock::new(learned))));
         assert_eq!(typed(&mut s, &c, "tenki"), "天気");
+        // Space を押すと、前に選んだものが先頭
         press(&mut s, &c, Key::Space);
         assert_eq!(
             s.candidates().unwrap().0[..2],
-            ["天気", "天気なのに寒い〜…"]
+            ["天気なのに寒い〜…", "天気"]
         );
     }
 
+    /// `keys` を打って変換し、`wanted` を選んで確定する。
+    fn choose(s: &mut Session, c: &Converter, keys: &str, wanted: &str) {
+        let list = candidates(s, c, keys);
+        let at = list.iter().position(|x| x == wanted).unwrap();
+        for _ in 0..at {
+            press(s, c, Key::Space);
+        }
+        assert_eq!(press(s, c, Key::Enter).unwrap(), wanted);
+    }
+
+    fn learning_session(live: bool, shared: &Arc<RwLock<Learning>>) -> Session {
+        let mut s = session(live);
+        s.set_learning(Some(Arc::clone(shared)));
+        s
+    }
+
     #[test]
-    fn learning_does_not_move_ranked_words_or_remember_them() {
+    fn a_chosen_word_goes_above_the_ranked_word_and_back() {
         for live in [false, true] {
             let c = converter();
             let shared = Arc::new(RwLock::new(Learning::new()));
-            let mut s = session(live);
-            s.set_learning(Some(Arc::clone(&shared)));
-            for _ in 0..5 {
-                // 2 番目の候補(今日、決まり文句)を選んで確定する
-                for keys in ["kyou", "tenki"] {
-                    typed(&mut s, &c, keys);
-                    press(&mut s, &c, Key::Space);
-                    press(&mut s, &c, Key::Space);
-                    press(&mut s, &c, Key::Enter);
-                }
+            let mut s = learning_session(live, &shared);
+            choose(&mut s, &c, "kyou", "今日");
+            // 次からは、選んだ語が 1 位。決めた語は、その下
+            assert_eq!(candidates(&mut s, &c, "kyou")[..2], ["今日", "キョウ＊"]);
+            press(&mut s, &c, Key::Enter);
+            // 文の途中でも、決めた語を押し込まない
+            typed(&mut s, &c, "kyouha");
+            press(&mut s, &c, Key::Space);
+            assert_eq!(press(&mut s, &c, Key::Enter).unwrap(), "今日は");
+            if live {
+                assert_eq!(typed(&mut s, &c, "kyou"), "今日");
+                press(&mut s, &c, Key::Enter);
+            }
+            // 決めた語を選び直せば、戻る
+            for _ in 0..3 {
+                choose(&mut s, &c, "kyou", "キョウ＊");
             }
             assert_eq!(candidates(&mut s, &c, "kyou")[..2], ["キョウ＊", "今日"]);
-            press(&mut s, &c, Key::Enter);
-            let list = candidates(&mut s, &c, "tenki");
-            assert_eq!(list[..2], ["天気", "天気なのに寒い〜…"]);
-            press(&mut s, &c, Key::Enter);
-            let learned = shared.read().unwrap();
-            assert_eq!(learned.preferred(None, "きょう"), Some("今日"));
-            assert_eq!(learned.words_starting_with("てん", 9), [("てんき", "天気")]);
         }
+    }
+
+    #[test]
+    fn a_ranked_word_that_is_kept_stays_first() {
+        for live in [false, true] {
+            let c = converter();
+            let shared = Arc::new(RwLock::new(Learning::new()));
+            let mut s = learning_session(live, &shared);
+            for _ in 0..5 {
+                choose(&mut s, &c, "kyou", "キョウ＊");
+            }
+            // たまに別の語を選んでも、ふつうの語と同じ決まりで、変わらない
+            choose(&mut s, &c, "kyou", "今日");
+            assert_eq!(candidates(&mut s, &c, "kyou")[0], "キョウ＊");
+        }
+    }
+
+    #[test]
+    fn a_chosen_phrase_comes_first_only_as_the_whole_input() {
+        for live in [false, true] {
+            let c = converter();
+            let shared = Arc::new(RwLock::new(Learning::new()));
+            let mut s = learning_session(live, &shared);
+            choose(&mut s, &c, "tenki", "天気なのに寒い〜…");
+            let list = candidates(&mut s, &c, "tenki");
+            assert_eq!(list[..2], ["天気なのに寒い〜…", "天気"]);
+            press(&mut s, &c, Key::Enter);
+            // 文の途中では、出さない
+            typed(&mut s, &c, "kyouhatenki");
+            press(&mut s, &c, Key::Space);
+            assert_eq!(press(&mut s, &c, Key::Enter).unwrap(), "キョウ＊は天気");
+        }
+    }
+
+    #[test]
+    fn remembered_ranked_words_disappear_when_the_pack_is_off() {
+        for live in [false, true] {
+            let c = converter();
+            let shared = Arc::new(RwLock::new(Learning::new()));
+            let mut s = learning_session(live, &shared);
+            for _ in 0..3 {
+                choose(&mut s, &c, "kyou", "キョウ＊");
+                choose(&mut s, &c, "tenki", "天気なのに寒い〜…");
+            }
+            c.set_pack_enabled("otaku", false);
+            for (keys, plain) in [("kyou", "今日"), ("tenki", "天気")] {
+                if live {
+                    assert_eq!(typed(&mut s, &c, keys), plain);
+                    s.reset();
+                }
+                let list = candidates(&mut s, &c, keys);
+                assert_eq!(list[0], plain);
+                assert!(!list.iter().any(|x| x.contains(['＊', '〜'])), "{list:?}");
+                s.reset();
+            }
+            // 打ち始めの 1 文字の予測にも、出さない
+            let c = crate::predict::tests::with_model(converter());
+            c.set_pack_enabled("otaku", false);
+            let learned = shared.read().unwrap();
+            let found = crate::predict::predict_first(&c, "て", Some(&learned), 3, 1.0);
+            assert!(found.iter().all(|p| !p.word.contains('〜')));
+        }
+    }
+
+    #[test]
+    fn a_chosen_prediction_goes_above_the_ranked_one() {
+        let c = crate::predict::tests::with_model(crate::testutil::mini_with_ranked_words(&[
+            RankedWord {
+                reading: "てんのこえ".into(),
+                surface: "天の声〜…".into(),
+                predict: Some(1),
+                convert: Some(2),
+                from: Some("てん".into()),
+            },
+        ]));
+        for live in [false, true] {
+            let shared = Arc::new(RwLock::new(Learning::new()));
+            let mut s = learning_session(live, &shared);
+            s.set_prediction(true);
+            let mut pick = |wanted: Option<&str>, private: bool| -> Vec<String> {
+                s.set_no_learning(private);
+                typed(&mut s, &c, "tenn");
+                let shown = s.suggestions().unwrap();
+                let list = shown.items[shown.prediction_start..].to_vec();
+                match wanted {
+                    Some(wanted) => {
+                        for _ in 0..=list.iter().position(|x| x == wanted).unwrap() {
+                            press(&mut s, &c, Key::Tab);
+                        }
+                        assert_eq!(press(&mut s, &c, Key::Enter).unwrap(), wanted);
+                    }
+                    None => s.reset(),
+                }
+                list
+            };
+            assert_eq!(pick(None, false), ["天の声〜…", "天気予報", "天ぷら"]);
+            // 覚えない場所で選んでも、変わらない
+            pick(Some("天ぷら"), true);
+            assert_eq!(pick(Some("天ぷら"), false)[0], "天の声〜…");
+            assert_eq!(pick(None, false), ["天ぷら", "天の声〜…", "天気予報"]);
+            // 選び直せば、戻る
+            for _ in 0..3 {
+                pick(Some("天の声〜…"), false);
+            }
+            assert_eq!(pick(None, false)[0], "天の声〜…");
+            // 変換には効かない
+            assert_eq!(shared.read().unwrap().preferred(None, "てん"), None);
+        }
+    }
+
+    #[test]
+    fn a_pick_beyond_the_shown_ones_is_still_found() {
+        let c = crate::predict::tests::with_model(crate::testutil::mini_with_ranked_words(&[
+            RankedWord {
+                reading: "てんのこえ".into(),
+                surface: "天の声〜…".into(),
+                predict: Some(1),
+                convert: None,
+                from: Some("てん".into()),
+            },
+        ]));
+        let mut learned = Learning::new();
+        let shown = |learned: &Learning, limit| -> Vec<String> {
+            let found = crate::predict::predict_with(&c, "てん", Some(learned), limit, 1.0);
+            found.iter().map(crate::predict::Prediction::text).collect()
+        };
+        assert_eq!(shown(&learned, 1), ["天の声〜…"]);
+        let key = prediction_key("てんのこえ");
+        let pick = Committed {
+            reading: &key,
+            surface: "天ぷら",
+            chosen: true,
+        };
+        learned.record(None, &[pick], 1);
+        assert_eq!(shown(&learned, 1), ["天ぷら"]);
+        assert_eq!(shown(&learned, 2), ["天ぷら", "天の声〜…"]);
+        // 変換で別の表記を選んでいれば、予測の印も効かない
+        let mut learned = Learning::new();
+        let word = Committed {
+            reading: "てんのこえ",
+            surface: "天の声",
+            chosen: true,
+        };
+        learned.record(None, &[word], 1);
+        assert_eq!(shown(&learned, 3), ["天気", "天ぷら", "天の声〜…"]);
+        // 保存して読み直しても、残る
+        let (again, skipped) =
+            Learning::from_text(&learned.to_text(), crate::learning::Rule::default()).unwrap();
+        assert_eq!((again.word_count(), skipped), (1, 0));
     }
 
     #[test]
@@ -429,7 +636,6 @@ mod tests {
             let list = s.candidates().unwrap().0.into_owned();
             assert_eq!(list[0], c0.convert("てんきはいいのに").text());
             assert_eq!(list[1], "天気なのに寒い〜…");
-            // 選んでも覚えない
             press(&mut s, &c, Key::Space);
             assert_eq!(press(&mut s, &c, Key::Enter).unwrap(), "天気なのに寒い〜…");
         }

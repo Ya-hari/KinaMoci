@@ -141,7 +141,7 @@ pub const SWITCHABLE_PACKS: [(&str, bool); 5] = [
     ("zipcode", true),
     ("names", true),
     (LITERATURE, false),
-    (OTAKU, false),
+    (OTAKU, true),
 ];
 
 /// 文学パックの名前。
@@ -188,7 +188,7 @@ pub struct Converter {
     /// 設定でオンオフできる辞書パック([`SWITCHABLE_PACKS`] の順)
     packs: [PackSwitch; SWITCHABLE_PACKS.len()],
     /// オタクパックの、順位を決めた語([`crate::ranked`])
-    ranked: Arc<[RankedWord]>,
+    ranked: Vec<RankedWord>,
     /// 並べ替えに使う言語モデルと重み。あとから 1 度だけ付ける(`crate::rerank`)
     pub(crate) language_model: OnceLock<(NgramModel, f64)>,
     /// 1 文字の予測に使う語(`crate::predict`)。予測の索引と一緒に作る
@@ -241,7 +241,7 @@ impl Converter {
             crate::ranked::read_meta(dictionaries[i].meta_json())
         });
         Ok(Converter {
-            ranked: ranked.into(),
+            ranked,
             pos_kinds: PosKinds::from_connection(&connection),
             number_id: (0..connection.pos_name_count())
                 .map(|id| id as u16)
@@ -319,9 +319,9 @@ impl Converter {
         }
     }
 
-    /// [`Converter::ranked_words`] を、変換器なしでも使えるように、持ち出す。
-    pub(crate) fn shared_ranked_words(&self) -> Option<Arc<[RankedWord]>> {
-        (!self.ranked_words().is_empty()).then(|| Arc::clone(&self.ranked))
+    /// 順位を決めた語。オタクパックがオフでも返す(覚えた語が、オフのあとに出ないようにするため)。
+    pub(crate) fn all_ranked_words(&self) -> &[RankedWord] {
+        &self.ranked
     }
 
     /// 読みの続きを、予測に出すパック(オタクパック)。オフか、入っていなければ `None`。

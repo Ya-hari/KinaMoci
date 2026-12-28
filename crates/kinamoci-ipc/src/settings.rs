@@ -256,7 +256,7 @@ pub struct Packs {
     pub names: bool,
     /// 文学パック(青空文庫のルビから作った、小説の古い表記の辞書)。既定はオフ
     pub literature: bool,
-    /// オタクパック(アニメ・ゲーム・ネットの言葉。手で書いた語だけ)。既定はオフ
+    /// オタクパック(アニメ・ゲーム・ネットの言葉。手で書いた語だけ)。既定はオン
     pub otaku: bool,
 }
 
@@ -267,7 +267,7 @@ impl Default for Packs {
             zipcode: true,
             names: true,
             literature: false,
-            otaku: false,
+            otaku: true,
         }
     }
 }
@@ -1670,17 +1670,17 @@ mod tests {
 
     #[test]
     fn packs_are_read_checked_and_kept_on_save() {
-        // 1.0.0 までの設定ファイル(`packs` がない)は、そのまま読めて、文学とオタクのパックはオフ
+        // 1.0.0 までの設定ファイル(`packs` がない)は、そのまま読めて、文学パックだけがオフ
         let old = load_json(
             r#"{"format":"kinamoci-settings","version":1,"conversion":{"live":false,"english_detect":true}}"#,
         );
         assert!(old.warnings.is_empty());
         assert!(!old.settings.conversion.live);
-        // 今まで入っていたパックと固有名詞はオン、文学とオタクはオフ
+        // 書いていないパックは既定値(文学だけがオフ)。自分でオフにした値は、下のとおり残る
         assert_eq!(old.settings.packs, Packs::default());
         assert_eq!(
             Packs::IDS.map(|id| old.settings.packs.get(id)),
-            [Some(true), Some(true), Some(true), Some(false), Some(false)]
+            [Some(true), Some(true), Some(true), Some(false), Some(true)]
         );
         assert_eq!(old.settings.packs.get("mozc"), None);
         // 全部の項目が書いてある古いファイルでも、同じ
