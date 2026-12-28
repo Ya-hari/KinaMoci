@@ -26,6 +26,9 @@ while IFS= read -r f || [ -n "$f" ]; do
     Cargo.toml | */Cargo.toml | Cargo.lock) rust=true deps=true ;;
     deny.toml | about.toml) deps=true ;;
     packaging/check-version-info.ps1) rust=true scripts=true installer=true ;; # test (windows) も使う
+    # 配布物に入れるファイルの一覧。kinamoci-dictool のテストが読む
+    scripts/linux/package.sh) rust=true linux_packages=true ;;
+    packaging/package.ps1) rust=true scripts=true installer=true ;;
     packaging/linux/* | scripts/linux/*) linux_packages=true ;; # .deb と .rpm
     packaging/* | scripts/windows/*) scripts=true installer=true ;;
     assets/brand/kinamoci.ico | assets/brand/icons/*) installer=true ;; # setup.exe の画像

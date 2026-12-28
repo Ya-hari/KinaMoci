@@ -109,15 +109,22 @@ pub fn read_pack(path: &Path) -> Result<PackInfo, Box<dyn Error>> {
             let model = NgramModel::open(path).map_err(|e| open_error(&e))?;
             parse_meta(path, "語のつながりの統計", model.meta_json())
         }
-        // 英語の見分けの表の META は、先頭の行にある
+        // 英語の表の META は、先頭の行にある
         "tsv" => {
-            let text = std::fs::read_to_string(path).map_err(|e| open_error(&e))?;
-            let meta = text
+            let table = std::fs::read_to_string(path).map_err(|e| open_error(&e))?;
+            let meta = table
                 .lines()
                 .next()
                 .and_then(|line| line.strip_prefix("#meta "))
                 .ok_or_else(|| format!("{}: 先頭の行に META がありません", path.display()))?;
-            parse_meta(path, "英語の見分けの表", meta)
+            let format: Value = serde_json::from_str(meta)
+                .map_err(|e| format!("{}: META を読めません: {e}", path.display()))?;
+            let kind = match text(&format, "format").as_str() {
+                "kinamoci-typed-lang" => "英語の見分けの表",
+                "kinamoci-spellings" => "英語のつづりの表",
+                other => return Err(format!("{}: 知らない表です: {other}", path.display()).into()),
+            };
+            parse_meta(path, kind, meta)
         }
         // モデルの META は、隣のファイルにある。中身が META と違えば、エラーになる
         "gguf" => parse_meta(path, "かな漢字変換のモデル", &model::read_meta(path)?),
@@ -343,6 +350,39 @@ mod tests {
                         .collect()
                 )
             );
+        }
+    }
+
+    /// 配布物に入れる表(`.tsv`)は、どれも、配布物を作る道具が、ライセンスと出典を読める。
+    /// 一覧は、配布物を作るスクリプトから取る(表を足したら、ここでも確かめられるように)。
+    #[test]
+    fn every_packaged_table_has_its_license() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let tables = |script: &str| -> BTreeSet<String> {
+            std::fs::read_to_string(root.join(script))
+                .unwrap()
+                .lines()
+                .filter(|l| l.starts_with("$data = ") || l.trim().ends_with(".tsv"))
+                .flat_map(|l| l.split([' ', ',', '\'']))
+                .filter(|w| w.ends_with(".tsv"))
+                .map(String::from)
+                .collect()
+        };
+        let linux = tables("scripts/linux/package.sh");
+        assert_eq!(linux, tables("packaging/package.ps1"));
+        assert!(linux.contains("typed-lang.tsv") && linux.contains("wikipedia-spellings.tsv"));
+        for name in linux {
+            let pack = read_pack(&root.join("data/english").join(&name)).unwrap();
+            assert!(
+                !pack.license.is_empty() && !pack.sources.is_empty(),
+                "{name}"
+            );
+            for source in &pack.sources {
+                assert!(
+                    !source.license.is_empty() && !source.attribution.is_empty(),
+                    "{name}"
+                );
+            }
         }
     }
 

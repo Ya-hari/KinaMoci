@@ -13,6 +13,7 @@
 import argparse
 import collections
 import gzip
+import json
 import re
 from pathlib import Path
 
@@ -125,6 +126,34 @@ def alike(katakana, english):
 
 # --- 表 ---
 
+# 配布物のライセンスの一覧(`kinamoci-dictool licenses`)が、先頭の行から読む。THIRD-PARTY-NOTICES.md と合わせる
+CC_BY_SA = "CC BY-SA 4.0(https://creativecommons.org/licenses/by-sa/4.0/deed.ja)"
+META = {
+    "format": "kinamoci-spellings", "name": "wikipedia-spellings", "license": "CC-BY-SA-4.0",
+    "description": "候補に出す英語のつづり(カタカナ語の読み → 英語)と、英単語のふつうの書き方",
+    "sources": [
+        {
+            "id": "wikipedia-ja", "name": "Wikipedia 日本語版", "homepage": "https://ja.wikipedia.org/", "revision": "2026-12-01 のダンプ",
+            "license": "CC-BY-SA-4.0",
+            "attribution": f"Wikipedia 日本語版の執筆者(https://ja.wikipedia.org/)。{CC_BY_SA}。"
+            "記事の題と言語間のリンクから、英語版の題と音の近いものだけを残し、読みで引ける形にした。記事の文章は含まない",
+            "notices": [],
+        },
+        {
+            "id": "wikipedia-en", "name": "Wikipedia 英語版", "homepage": "https://en.wikipedia.org/", "revision": "2026-12-01 のダンプ",
+            "license": "CC-BY-SA-4.0",
+            "attribution": f"Wikipedia 英語版の執筆者(https://en.wikipedia.org/)。{CC_BY_SA}。"
+            "記事の題と、本文の一部で多い書き方を使った。記事の文章は含まない",
+            "notices": [],
+        },
+        {
+            "id": "kinamoci-spellings", "name": "KinaMoci の自作の一覧(data/english/spellings.txt)",
+            "homepage": "https://github.com/Ya-hari/KinaMoci-ime", "revision": "リポジトリのもの", "license": "MIT OR Apache-2.0",
+            "attribution": "KinaMoci の作者が書いた、英単語のふつうの書き方", "notices": [],
+        },
+    ],
+}
+
 MIN_ARTICLES = 20
 # 頭だけ大文字の名前は多いので、よく出るものだけ
 MIN_ARTICLES_CAPITAL = 50
@@ -194,6 +223,7 @@ def table(args):
     out.update({k: v for k, v in spellings.items() if v})
 
     with open(args.out, "w", encoding="utf-8", newline="\n") as o:
+        o.write("#meta " + json.dumps(META, ensure_ascii=False, sort_keys=True) + "\n")
         o.write(
             "# 候補に出す英語のつづり(カタカナ語の読み → 英語)と、英単語のふつうの書き方(小文字 → 大文字を含む書き方)。CC BY-SA 4.0(コードとは別のライセンス)\n"
             "# 出典: 日本語版と英語版の Wikipedia の執筆者(https://ja.wikipedia.org/、https://en.wikipedia.org/)と、自作の data/english/spellings.txt。版と変更点は THIRD-PARTY-NOTICES.md\n"
