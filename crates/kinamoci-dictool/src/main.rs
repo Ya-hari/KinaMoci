@@ -69,6 +69,9 @@ enum Command {
         /// 自作の技術用語の一覧を使わない
         #[arg(long)]
         no_terms: bool,
+        /// EJDict-hand と自作の一覧の代わりに、この一覧の語だけを書く(`data/english/wikipedia-words.tsv`。形は `--terms` と同じ)
+        #[arg(long, conflicts_with_all = ["terms", "no_terms", "source"])]
+        words: Option<PathBuf>,
         /// 連接表(品詞の ID を引く)
         #[arg(long, default_value = "build/mozc.kmcon")]
         connection: PathBuf,
@@ -287,6 +290,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             source,
             terms,
             no_terms,
+            words,
             connection,
             output,
             cost_base,
@@ -294,8 +298,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             cost_min,
         } => {
             let report = ejdict::import(
-                &source,
-                (!no_terms).then_some(terms.as_path()),
+                words.is_none().then_some(source.as_path()),
+                words.as_deref().or((!no_terms).then_some(terms.as_path())),
                 &connection,
                 &output,
                 ejdict::CostRule {

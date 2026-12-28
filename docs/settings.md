@@ -102,7 +102,7 @@
 | `conversion.punctuation` | `"、。"` / `"，．"` / `"、．"` / `"，。"`。「、」「。」を打ったときに入る文字。画面に出すときと確定するときにだけ変えるので、変換の結果と学習は変わらない。辞書の語が持っている「。」(「モーニング娘。」など)は変えない。設定画面の「入力」のページで変えられる | `"、。"` |
 | `conversion.prediction` | 真偽。予測変換(入力中に、変換候補と予測を出し、Tab で選ぶ) | `true` |
 | `conversion.typo_absorption` | 真偽。打ち間違いを直して変換する(隣のキー・抜け・余計な 1 文字・入れ替えを直した読みも試す。[ime.md](ime.md)) | `true` |
-| `conversion.english_detect` | 真偽。日本語と英語の自動の見分け(ローマ字のまま打った英単語を、英語のまま残す。英単語の辞書 `english.kmdic` を使う。[ime.md](ime.md)) | `true` |
+| `conversion.english_detect` | 真偽。日本語と英語の自動の見分け(ローマ字のまま打った英単語を、英語のまま残す。英単語の辞書 `english.kmdic` と `english-wiki.kmdic` を使う。[ime.md](ime.md)) | `true` |
 | `conversion.review_notice` | 真偽。送る前の誤変換の知らせ(手が止まったら、間違っていそうな文節の下線を変える。[misconversion-notice-plan.md](misconversion-notice-plan.md)) | `true` |
 | `conversion.review_delay_ms` | 整数 200〜5000。手が止まってから、知らせるまでの時間(ミリ秒) | `800` |
 | `conversion.review_margin` | 整数 0〜5000。知らせる境目(1 位と、近い候補の点の差がこれより小さい文節に印を付ける。小さいほど、印が少ない)。**設定画面には出さない裏の値**で、保存しても書き換えない | `800` |

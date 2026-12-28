@@ -19,7 +19,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use kinamoci_core::romaji::RomajiTable;
@@ -337,9 +337,29 @@ pub enum Skip {
     Unencodable,
 }
 
+/// `dir` の `*.txt`(EJDict-hand の `src/`)。
+fn ejdict_files(dir: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
+    let mut files: Vec<_> = std::fs::read_dir(dir)
+        .map_err(|e| format!("{} を読めません: {e}", dir.display()))?
+        .filter_map(Result::ok)
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x == "txt"))
+        .collect();
+    files.sort();
+    if files.is_empty() {
+        return Err(format!(
+            "{} に .txt がありません(scripts/fetch/ejdict.sh で取得してください)",
+            dir.display()
+        )
+        .into());
+    }
+    Ok(files)
+}
+
 /// `source_dir` の `*.txt`(EJDict-hand の `src/`)から、TSV を `output` に書く。
+/// `source_dir` が `None` なら、`terms` の一覧の語だけを書く(出典の列は付けない)。
 pub fn import(
-    source_dir: &Path,
+    source_dir: Option<&Path>,
     terms: Option<&Path>,
     connection: &Path,
     output: &Path,
@@ -354,20 +374,16 @@ pub fn import(
         .find(|&id| connection.pos_name(id as u16) == Some(POS_VERB_NAME))
         .ok_or(format!("連接表に品詞「{POS_VERB_NAME}」がありません"))? as u16;
 
-    let mut files: Vec<_> = std::fs::read_dir(source_dir)
-        .map_err(|e| format!("{} を読めません: {e}", source_dir.display()))?
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x == "txt"))
-        .collect();
-    files.sort();
-    if files.is_empty() {
-        return Err(format!(
-            "{} に .txt がありません(scripts/fetch/ejdict.sh で取得してください)",
-            source_dir.display()
-        )
-        .into());
-    }
+    let files = match source_dir {
+        Some(dir) => ejdict_files(dir)?,
+        None => Vec::new(),
+    };
+    // 一覧の語の、出典の列(一覧だけのときは、出典が 1 つなので書かない)
+    let terms_source = if source_dir.is_some() {
+        format!("\t{TERMS_SOURCE}")
+    } else {
+        String::new()
+    };
 
     let table = Arc::new(RomajiTable::builtin());
     let mut report = Report::default();
@@ -438,10 +454,13 @@ pub fn import(
         }
     }
 
-    let mut out = String::from(
+    let mut out = String::from(if source_dir.is_none() {
+        "# 語の一覧から作った英単語。読み(英字が全角で残る形)→ 英単語\n\
+         # 読み<TAB>左ID<TAB>右ID<TAB>コスト<TAB>表記\n"
+    } else {
         "# EJDict-hand(CC0)の見出しと、その活用形、自作の技術用語の一覧から作った英単語。読み(英字が全角で残る形)→ 英単語\n\
-         # 読み<TAB>左ID<TAB>右ID<TAB>コスト<TAB>表記<TAB>出典(kinamoci-terms は自作の一覧。省略は EJDict-hand)\n",
-    );
+         # 読み<TAB>左ID<TAB>右ID<TAB>コスト<TAB>表記<TAB>出典(kinamoci-terms は自作の一覧。省略は EJDict-hand)\n"
+    });
     for (word, named, extra, source, form) in &queue {
         match entry_of(&table, word) {
             Ok((reading, typed)) => {
@@ -455,7 +474,7 @@ pub fn import(
                 };
                 out.push_str(&format!("{reading}\t{p}\t{p}\t{c}\t{surface}"));
                 if *source > 0 {
-                    out.push_str(&format!("\t{TERMS_SOURCE}"));
+                    out.push_str(&terms_source);
                 }
                 out.push('\n');
                 report.written += 1;
@@ -469,7 +488,7 @@ pub fn import(
     for (surface, word) in &keyed {
         let reading = keyed_reading(word);
         out.push_str(&format!(
-            "{reading}\t{pos}\t{pos}\t{KEYED_TERM_COST}\t{surface}\t{TERMS_SOURCE}\n"
+            "{reading}\t{pos}\t{pos}\t{KEYED_TERM_COST}\t{surface}{terms_source}\n"
         ));
         report.written += 1;
         report.terms += 1;
@@ -602,6 +621,28 @@ mod tests {
         let ours = parse_terms(include_str!("../../../data/english/terms.txt")).unwrap();
         assert!(ours.iter().any(|t| t.word == "github"));
         assert!(ours.iter().any(|t| t.surface.as_deref() == Some("Netflix")));
+    }
+
+    /// 配る一覧(英語版 Wikipedia の語)が、形のとおりで、英単語の辞書と重ならない。
+    #[test]
+    fn the_wikipedia_word_list_parses_and_does_not_repeat_the_terms() {
+        let wiki = parse_terms(include_str!("../../../data/english/wikipedia-words.tsv")).unwrap();
+        let terms = parse_terms(include_str!("../../../data/english/terms.txt")).unwrap();
+        assert!(wiki.len() > 10_000);
+        let words: BTreeSet<&str> = wiki.iter().map(|t| t.word.as_str()).collect();
+        assert_eq!(words.len(), wiki.len());
+        assert!(terms.iter().all(|t| !words.contains(t.word.as_str())));
+        // 知っている語を打つ途中や、助詞をつけたときに、切る所がずれる語は入れない(`cat|ha`、`kubernetes|ha`)
+        for bad in [
+            "cath",
+            "kubernete",
+            "architec",
+            "singha",
+            "claudette",
+            "liam",
+        ] {
+            assert!(!words.contains(bad), "{bad}");
+        }
     }
 
     #[test]

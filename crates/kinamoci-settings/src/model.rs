@@ -66,11 +66,16 @@ pub struct PackRow {
 }
 
 /// 「辞書パック」のページに出す辞書(ID・名前・説明)。
-const PACKS: [(&str, &str, &str); 7] = [
+const PACKS: [(&str, &str, &str); 8] = [
     ("mozc", "Mozc", "基本の辞書"),
     ("sudachi", "Sudachi", "Mozc にない名詞を足す"),
     ("zipcode", "地名", "郵便番号データの町の名前などを足す"),
     ("english", "英単語", "日本語と英語を自動で見分けるのに使う"),
+    (
+        "english-wiki",
+        "英単語(名前など)",
+        "英語版 Wikipedia でよく使われる名前や語を、見分けに足す",
+    ),
     (
         "names",
         "固有名詞",

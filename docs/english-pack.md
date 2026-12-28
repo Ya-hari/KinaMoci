@@ -37,6 +37,31 @@ kinamoci-dictool build-pack work/packs/ejdict.tsv --source ejdict --source kinam
 kinamoci-dictool licenses build/english.kmdic   # CC0-1.0 と NOTICE.txt が出る
 ```
 
+## 英語版 Wikipedia の語(english-wiki.kmdic)
+
+EJDict-hand にない名前や新しい語(`chicago` `kathleen` `grafana` `online` など)は、**別のパック** `english-wiki.kmdic` に入れる。もとの一覧は `data/english/wikipedia-words.tsv`。どちらも **CC BY-SA 4.0** なので、EJDict-hand(CC0)のパックや、Tatoeba(CC BY)の表とは、ファイルを分ける。
+
+- 既定でオン。オン・オフは、設定 `conversion.english_detect` で、`english.kmdic` と一緒に決まる
+- 英単語の辞書と同じように使う(切る所を決める・英字のまま出す・打ち間違いとして直さない)。ただし **`Converter::english_prefix`(英単語を打っている途中か)には使わない。** 使うと、日本語の打ち間違いを「英単語の途中」とみなして、直さなくなる(試しの 500 問で 35.1% → 31.5%)
+- 小文字で打った語は、小文字のまま出す(`chicago`)。`github` と打って `GitHub` を候補に出すのは、ここではしない
+- `build-pack` に `--extra-cost 1500` を渡し、英単語の辞書の語より出にくくする
+
+入れる語は、英語版 Wikipedia の本文(2026-12-01 のダンプの約 1 割、692,823 記事)の **100 記事以上** に出て、英単語の辞書にない語。次のものは除く:
+
+- 3 字以下の語、英単語の辞書と読みが同じ語
+- 日本語のローマ字の途中に見える 6 字以下の語(`demon` は「でも」+ `n`)
+- **知っている語を打つ途中や、うしろの日本語とのつながりで、切る所がずれる語**: `cath`(`cat` + 「は」の `h`)、`kubernete`(`kubernetes` + 「は」が「社」になる)、`singha`(`sing` + 「は」)、`claudette`(`claude` + 「って」)、`liam`(`parliament` の途中)。ただし、出た記事の数がずっと多い名前は残す
+
+全部かなとして読める語(`online` は「おんぃね」)は、打ったキーがはっきり英語で、日本語の読みとしてほとんど使われないものだけを、印 `k` で入れる。
+
+```sh
+kinamoci-dictool import-ejdict --words data/english/wikipedia-words.tsv -o work/packs/english-wiki.tsv
+kinamoci-dictool build-pack work/packs/english-wiki.tsv --source wikipedia-en --name english-wiki \
+  --description "英語版 Wikipedia でよく使われる語(名前など)" --extra-cost 1500 -o build/english-wiki.kmdic
+```
+
+一覧を作り直すのは `scripts/corpus/enwiki.py`(ダンプが要るので、CI では作らない)。**作り直したら、`enwiki.py questions` で作る問題(`terms.txt` の語とよく使う 2000 語に、助詞や「する」など 20 通りを続けたもの)を、`kinamoci-eval --english-check --failures` で足す前とあとに測り、新しく外れる問題がないことを確かめる。**
+
 ## 辞書の符号
 
 辞書の読みの符号は、**全角の英字(`Ａ`〜`Ｚ`・`ａ`〜`ｚ`)を、半角の英字と同じ符号にする**(`kinamoci-dict` の `kana.rs`)。入力中の読みは、かなにならない英字を全角で持つため。符号を読みに戻すと、半角になる。作った辞書の読み方は変わらない(使える文字が増えただけ)。

@@ -63,7 +63,7 @@ struct Step {
     edit: bool,
 }
 
-const MAX_DICTS: usize = 7;
+const MAX_DICTS: usize = 8;
 type Tries = [Option<NodeId>; MAX_DICTS];
 
 pub struct Fuzzy {
@@ -213,7 +213,6 @@ impl Fuzzy {
         let mut unknown: HashMap<(usize, usize, String), ()> = HashMap::new();
         let dictionaries = converter.dictionaries();
         assert!(dictionaries.len() <= MAX_DICTS);
-        let english = converter.english_dictionary();
         let cap = STATE_CAP;
         // 読みは、たどった拍の連なりから、語が見つかったときだけ組み立てる
         let mut arena: Vec<(u32, u16)> = Vec::new();
@@ -238,7 +237,10 @@ impl Fuzzy {
             for (i, (slot, d)) in roots.iter_mut().zip(dictionaries).enumerate() {
                 // 英単語の辞書は、たどらない(直した語を英単語にしない。打ったままの英単語は、いつもの変換が引く)
                 // 文学パックとオタクパックも、いつもたどらない
-                if Some(i) != english && !converter.never_corrects(i) && !converter.is_disabled(i) {
+                if !converter.is_english_dictionary(i)
+                    && !converter.never_corrects(i)
+                    && !converter.is_disabled(i)
+                {
                     *slot = Some(d.trie().root());
                 }
             }
@@ -367,7 +369,7 @@ impl Fuzzy {
                 continue;
             }
             // 打ち間違いを直した語は、英単語にしない(英語の打ち間違いは直さない)
-            if edited && english == Some(d) {
+            if edited && converter.is_english_dictionary(d) {
                 continue;
             }
             for entry in dictionaries[d].entries(group) {

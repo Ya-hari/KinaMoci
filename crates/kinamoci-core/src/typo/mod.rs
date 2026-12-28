@@ -133,7 +133,6 @@ impl TypoCorrector {
 
     /// 打った字の位置のうち、直してよいところ(いまの変換で怪しい語の近く)。
     fn allowed(&self, converter: &Converter, typed: &str, base: &Conversion) -> Vec<bool> {
-        let english = converter.english_dictionary();
         let len = typed.len();
         // 打った i 字までが、かな何字になるか
         let mut counts = vec![0usize; len + 1];
@@ -147,7 +146,7 @@ impl TypoCorrector {
             let (from, to) = (done, done + n);
             done = to;
             // 英単語の辞書の語は、正しく打った英語なので、怪しいとしない
-            let english_word = matches!(seg.origin, Origin::Dictionary { dictionary, .. } if Some(dictionary) == english);
+            let english_word = matches!(seg.origin, Origin::Dictionary { dictionary, .. } if converter.is_english_dictionary(dictionary));
             // 取り込んだ辞書の語は、コストが大きいだけで、打ち間違いではない
             let imported = seg.origin == Origin::Imported && n >= 3;
             let odd = !english_word
