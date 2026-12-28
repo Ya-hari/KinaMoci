@@ -315,11 +315,11 @@ impl Pack {
         if meta["name"] != *self.id {
             return Err("別の辞書です".into());
         }
-        // 版が書かれていない META もある(版を足す前に作ったパック)
-        match meta.get("pack_version") {
-            Some(v) if *v != self.pack_version => Err("版が、一覧と違います".into()),
-            _ => Ok(()),
+        // 版が書かれていない META は、版 1(版を足す前に作ったパック)。サーバーも、同じ決まりで読む
+        if *meta.get("pack_version").unwrap_or(&1.into()) != self.pack_version {
+            return Err("版が、一覧と違います".into());
         }
+        Ok(())
     }
 }
 
@@ -742,7 +742,7 @@ mod tests {
     #[test]
     fn github_からも取れる() {
         let dir = Dir::new("github");
-        let body = dictionary(json!({"name": "otaku"}));
+        let body = dictionary(json!({"name": "otaku", "pack_version": 3}));
         let release = |tag: &str, draft: bool| json!({"tag_name": tag, "draft": draft, "prerelease": true, "html_url": "", "body": null, "assets": []});
         let list = json!([
             release("v1.1.0", false),
