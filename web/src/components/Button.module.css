@@ -2,37 +2,25 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 52px;
+  min-height: 50px;
   padding: 0 24px;
-  border-radius: 6px;
+  border-radius: 3px;
   font-weight: 700;
-  font-size: 16px;
+  font-size: 15px;
   text-decoration: none;
   cursor: pointer;
 }
 
 .primary,
-.primary:hover,
-.flat,
-.flat:hover {
+.primary:hover {
   border: none;
   background: var(--accent);
-  color: #FFF8E8;
+  color: #FFFFFF;
 }
 
-.primary {
-  box-shadow: 0 var(--depth) 0 var(--accent-deep);
-}
-
-.plain,
-.plain:hover {
-  border: 1.5px solid var(--ink);
-  background: var(--surface);
-  color: var(--ink);
-}
-
-.outline {
-  border: 1.5px solid var(--ink);
+.outline,
+.outline:hover {
+  border: 1px solid var(--ink);
   background: transparent;
   color: var(--ink);
 }

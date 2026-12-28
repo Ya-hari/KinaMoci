@@ -1,65 +1,58 @@
-.header {
-  border-bottom: 1px solid var(--line);
-}
-
 .inner {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 16px 24px;
+  padding: 20px 28px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px 28px;
 }
 
 .brand,
 .brand:hover {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   color: var(--ink);
   text-decoration: none;
 }
 
 .name {
-  font-family: var(--font-latin);
-  font-weight: 800;
-  font-size: 22px;
-  letter-spacing: -0.02em;
-}
-
-.nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 24px;
-  font-size: 14px;
+  font-size: 18px;
   font-weight: 700;
 }
 
+.nav {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 20px;
+  font-size: 14px;
+}
+
 .nav a {
-  padding: 12px 0;
+  padding: 6px 0;
   color: var(--ink);
   text-decoration: none;
 }
 
+.nav a:hover {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+
 .nav a[aria-current] {
   color: var(--accent-text);
-  border-bottom: 2px solid var(--accent-text);
+  font-weight: 700;
 }
 
 /* 狭い画面では、ロゴと色の切り替えを 1 段目に、ナビを 2 段目に置く */
-@media (max-width: 1000px) {
+@media (max-width: 960px) {
   .nav {
     order: 1;
     flex-basis: 100%;
-  }
-}
-
-/* スマホの幅では、項目の間を詰めて、ナビを 2 段に収める */
-@media (max-width: 480px) {
-  .nav {
-    column-gap: 16px;
+    justify-content: flex-start;
   }
 }

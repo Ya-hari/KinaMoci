@@ -30,7 +30,7 @@ interface HeaderProps {
 
 export function Header({ top = false, current }: HeaderProps) {
   return (
-    <header className={styles.header}>
+    <header>
       <div className={styles.inner}>
         <a href={top ? '#top' : '/'} aria-label="KinaMoci トップへ" className={styles.brand}>
           <Logo />

@@ -1,22 +1,22 @@
-import { motion } from 'motion/react'
+import type { ReactNode } from 'react'
 import { REPOSITORY_URL, type SiteData } from '../../shared/releases'
-import { LinkButton } from '../components/Button'
+import { Catch } from '../components/Catch'
+import { Desktop } from '../components/Desktop'
+import { DownloadButton } from '../components/DownloadButton'
+import { FeatureCard } from '../components/FeatureCard'
 import { Footer } from '../components/Footer'
 import { Header } from '../components/Header'
 import { Notice } from '../components/Notice'
+import { Player } from '../components/Player'
 import { ReleaseCard } from '../components/ReleaseCard'
 import { Reveal } from '../components/Reveal'
-import { TypingDemo } from '../components/TypingDemo'
-import { usePress } from '../components/usePress'
+import { VoiceDemo } from '../components/VoiceDemo'
+import { FEATURES } from '../demo/features'
 import styles from './Top.module.css'
-
-/** 最新の setup.exe と Linux 版。worker/index.ts が GitHub のファイルへ飛ばす */
-const DOWNLOAD_URL = '/download/windows'
-const LINUX_DOWNLOAD_URL = '/download/linux'
 
 /** worker/index.ts が HTML に入れた、リリースの情報。まだないとき(公開してすぐなど)は null */
 const data: SiteData | null = JSON.parse(document.getElementById('site-data')?.textContent || 'null')
-const latestVersion = data?.releases[0]?.version
+const latest = data?.releases[0]
 
 export function Top() {
   return (
@@ -25,12 +25,15 @@ export function Top() {
       <main>
         <Notice wrapper={styles.notice} />
         <Hero />
+        <Screens />
         <Features />
+        <Voice />
         <Privacy />
         <Install />
         <CodeSigning />
         <News />
         <Questions />
+        <Typing />
       </main>
       <Footer />
     </>
@@ -40,105 +43,90 @@ export function Top() {
 function Hero() {
   return (
     <section id="top" className={styles.hero}>
-      <Reveal>
-        <h1 className={styles.catch}>
-          <span>急いで打っても、</span>
-          <span>ちゃんとした文になる。</span>
-        </h1>
-      </Reveal>
-      <Reveal order={1}>
-        <p className={styles.lead}>打ち間違いを吸収し、日本語と英語を自動で見分ける日本語入力です。Windows と Linux(fcitx5・実験的)で使えます。</p>
-      </Reveal>
-      <Reveal order={2} className={styles.actions}>
-        <LinkButton look="primary" href={DOWNLOAD_URL} className={styles.download}>
-          <span>ダウンロード</span>
-          <span className={styles.downloadNote}>Windows 10・11 / 無料</span>
-        </LinkButton>
-        <LinkButton look="plain" href={REPOSITORY_URL} className={styles.source}>
-          ソースを見る
-        </LinkButton>
-      </Reveal>
-      <Reveal order={3}>
-        <p className={styles.facts}>
-          {data && latestVersion && (
-            <>
-              最新の版 {latestVersion} ・ 累計 <strong>{data.downloads.toLocaleString('ja-JP')}</strong> ダウンロード ・{' '}
-            </>
-          )}
-          オープンソース ・ 打った文字は送りません
+      <Catch />
+      <Reveal className={styles.intro}>
+        <p className={styles.lead}>
+          打ち間違いを吸収し、日本語と英語を自動で見分ける日本語入力です。Windows と Linux(fcitx5・実験的)で使えます。
         </p>
+        <div className={styles.actions}>
+          <DownloadButton look="ink" note="Windows・Linux / 無料" release={latest}>
+            ダウンロード
+          </DownloadButton>
+          <a href={REPOSITORY_URL} className={styles.source}>
+            ソースを見る
+          </a>
+        </div>
       </Reveal>
-      <Reveal order={4} className={styles.demo}>
-        <TypingDemo />
+      <p className={styles.facts}>
+        {data && latest && (
+          <>
+            最新の版 {latest.version} ・ 累計 <strong>{data.downloads.toLocaleString('ja-JP')}</strong> ダウンロード ・{' '}
+          </>
+        )}
+        オープンソース ・ 打った文字は送りません
+      </p>
+    </section>
+  )
+}
+
+function Screens() {
+  return (
+    <section aria-label="打っている様子" className={styles.screens}>
+      <Reveal>
+        <Desktop />
+      </Reveal>
+      <Reveal>
+        <Player src="/media/kinamoci-1.0.0.mp4" poster="/media/kinamoci-1.0.0-poster.jpg" label="紹介の動画" />
       </Reveal>
     </section>
   )
 }
 
+function Title({ children }: { children: ReactNode }) {
+  return (
+    <Reveal>
+      <h2 className={styles.title}>{children}</h2>
+    </Reveal>
+  )
+}
+
 function Features() {
   return (
-    <section id="features" className={styles.features}>
-      <div className={styles.featuresInner}>
-        <Reveal>
-          <h2 className={styles.featuresTitle}>できること</h2>
+    <section id="features" className={styles.section}>
+      <Title>できること</Title>
+      <p className={styles.featuresLead}>手を止めて変換を直す回数を、できるだけ減らします。どれも設定でオフにできます。</p>
+      <div className={styles.features}>
+        {FEATURES.map((feature, i) => (
+          <Reveal key={feature.title} order={i % 2}>
+            <FeatureCard feature={feature} order={i} />
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function Voice() {
+  return (
+    <section id="voice" className={styles.voice}>
+      <div className={styles.voiceInner}>
+        <Reveal className={styles.voiceText}>
+          <h2>
+            声も、文字も、
+            <br />
+            外に出ない。
+          </h2>
+          <p>
+            話した言葉を、その場で文字に。話している間は下書きが出つづけ、話し終わると文の全体を直して確定します。認識も変換も
+            PC の中で動きます。
+          </p>
+          <p className={styles.voiceNote}>
+            実験的な機能で、はじめはオフです。設定画面の「音声入力」でオンにすると、認識のモデル(約 690
+            MB)を一度だけダウンロードします。始めるのは Ctrl+Alt+H(変えられます)。
+          </p>
         </Reveal>
-
-        <div className={styles.feature}>
-          <Reveal className={styles.featureText}>
-            <h3>
-              打ち間違えても、
-              <br />
-              そのまま変換。
-            </h3>
-            <p>押し間違いや抜けを、前後の言葉から直します。違ったら Esc で、打ったとおりに戻せます。</p>
-          </Reveal>
-          <Reveal order={1} className={styles.example}>
-            <span className={styles.keys}>
-              kyouha <span className={styles.typo}>amgea</span> furusou
-            </span>
-            <span className={styles.converted}>今日は雨が降りそう</span>
-          </Reveal>
-        </div>
-
-        <div className={`${styles.feature} ${styles.featureReversed}`}>
-          <Reveal order={1} className={styles.example}>
-            <span className={styles.keys}>kinou pushshita commit</span>
-            <span className={styles.converted}>昨日pushしたcommit</span>
-          </Reveal>
-          <Reveal className={styles.featureText}>
-            <h3>
-              英単語は、
-              <br />
-              英字のまま。
-            </h3>
-            <p>英単語は英字のまま。切り替えのキーを押さずに、そのまま続けて打てます。</p>
-          </Reveal>
-        </div>
-
-        <div className={styles.feature}>
-          <Reveal className={styles.featureText}>
-            <h3>
-              選ぶたびに、
-              <br />
-              覚えていく。
-            </h3>
-            <p>選んだ言葉を覚えます。Ctrl+F7 で、名前や専門の言葉も登録できます。</p>
-          </Reveal>
-          <Reveal order={1} className={`${styles.example} ${styles.dictionary}`}>
-            <div className={styles.word}>
-              <span>きなもち</span>
-              <strong>KinaMoci</strong>
-            </div>
-            <div className={styles.word}>
-              <span>やーはり</span>
-              <strong>やーはり</strong>
-            </div>
-            <span className={styles.caption}>ユーザー辞書(Ctrl+F7)</span>
-          </Reveal>
-        </div>
-
-        <Reveal>
-          <p className={styles.more}>ほかにも、ライブ変換や予測変換。どれも設定でオフにできます。</p>
+        <Reveal order={1} className={styles.voiceDemo}>
+          <VoiceDemo />
         </Reveal>
       </div>
     </section>
@@ -159,20 +147,22 @@ const PROMISES = [
 
 function Privacy() {
   return (
-    <section id="privacy" className={styles.privacy}>
-      <div className={styles.privacyInner}>
-        <Reveal>
-          <h2>打った文字は、外に出ない。</h2>
-        </Reveal>
-        <div className={styles.promises}>
-          {PROMISES.map(({ title, text }, i) => (
-            <Reveal key={title} order={i} className={styles.promise}>
-              <h3>{title}</h3>
-              <p>{text}</p>
-            </Reveal>
-          ))}
-        </div>
+    <section id="privacy" className={styles.section}>
+      <Title>
+        <span>打った文字は、</span>
+        <span>外に出ない。</span>
+      </Title>
+      <div className={styles.promises}>
+        {PROMISES.map(({ title, text }, i) => (
+          <Reveal key={title} order={i} className={styles.promise}>
+            <h3>{title}</h3>
+            <p>{text}</p>
+          </Reveal>
+        ))}
       </div>
+      <a href="/privacy" className={styles.more}>
+        プライバシーポリシーを読む
+      </a>
     </section>
   )
 }
@@ -186,55 +176,55 @@ const STEPS = [
 function Install() {
   return (
     <section id="install" className={styles.install}>
-      <div className={styles.steps}>
-        <Reveal>
-          <h2 className={styles.title}>入れ方</h2>
-        </Reveal>
-        <ol>
-          {STEPS.map(({ title, text }, i) => (
-            <li key={title}>
-              <Reveal order={i} className={styles.step}>
-                <span className={styles.stepNumber}>{i + 1}</span>
-                <div className={styles.stepText}>
-                  <span className={styles.stepTitle}>{title}</span>
-                  <span className={styles.stepNote}>{text}</span>
-                </div>
-              </Reveal>
-            </li>
-          ))}
-        </ol>
-        <Reveal className={styles.linux}>
-          <h3>Linux(fcitx5・実験的)</h3>
-          <p>
-            配布物(.tar.zst)を展開して、<code>./install.sh</code> を動かします。Debian 13・Ubuntu 24.04・Fedora・Arch
-            などで使えます。くわしくは、<a href="/guide#linux">使い方の「Linux 版」</a>を見てください。
-          </p>
-          <a href={LINUX_DOWNLOAD_URL}>Linux 版をダウンロード</a>
-        </Reveal>
-      </div>
-      <Reveal order={1} className={styles.latestColumn}>
-        <motion.div className={styles.latest} {...usePress('card')}>
-          {latestVersion && (
+      <div className={styles.installInner}>
+        <div className={styles.steps}>
+          <Title>入れ方</Title>
+          <ol>
+            {STEPS.map(({ title, text }, i) => (
+              <li key={title}>
+                <Reveal order={i} className={styles.step}>
+                  <span className={styles.stepNumber}>{i + 1}</span>
+                  <div className={styles.stepText}>
+                    <span className={styles.stepTitle}>{title}</span>
+                    <span className={styles.stepNote}>{text}</span>
+                  </div>
+                </Reveal>
+              </li>
+            ))}
+          </ol>
+          <Reveal className={styles.linux}>
+            <h3>Linux(fcitx5・実験的)</h3>
+            <p>
+              配布物(.tar.zst)を展開して、<code>./install.sh</code> を動かします。Debian 13・Ubuntu 24.04・Fedora・Arch
+              などで使えます。くわしくは、<a href="/guide#linux">使い方の「Linux 版」</a>を見てください。
+            </p>
+            <a href="/download/linux" className={styles.linuxDownload}>
+              Linux 版をダウンロード
+            </a>
+          </Reveal>
+        </div>
+        <Reveal order={1} className={styles.latest}>
+          {latest && (
             <>
               <span className={styles.latestLabel}>最新の版</span>
-              <span className={styles.latestVersion}>{latestVersion}</span>
+              <span className={styles.latestVersion}>{latest.version}</span>
             </>
           )}
-          <span className={styles.latestNote}>Windows 10・11(64 ビット)</span>
+          <span>Windows 10・11(64 ビット)・Linux(fcitx5・実験的)</span>
           {data && (
-            <span className={styles.downloads}>
+            <span>
               累計ダウンロード <strong>{data.downloads.toLocaleString('ja-JP')}</strong> 回
             </span>
           )}
-          <LinkButton look="flat" href={DOWNLOAD_URL}>
+          <DownloadButton look="accent" release={latest}>
             setup.exe をダウンロード
-          </LinkButton>
+          </DownloadButton>
           <p className={styles.caution}>
             まだ署名がなく(申請の準備中)、Windows が警告を出すことがあります。打てなくなったら、スタートメニューの「KinaMoci
             の復旧」から戻せます。
           </p>
-        </motion.div>
-      </Reveal>
+        </Reveal>
+      </div>
     </section>
   )
 }
@@ -303,20 +293,18 @@ function CodeSigning() {
 
 function News() {
   return (
-    <section id="news" className={styles.news}>
-      <div className={styles.newsInner}>
-        <Reveal>
-          <h2 className={styles.title}>更新情報</h2>
-        </Reveal>
+    <section id="news" className={styles.section}>
+      <Title>更新情報</Title>
+      <div className={styles.releases}>
         {data?.releases.map((release, i) => (
           <Reveal key={release.version}>
             <ReleaseCard release={release} latest={i === 0} />
           </Reveal>
         ))}
-        <a href={`${REPOSITORY_URL}/releases`} className={styles.allNews}>
-          すべての更新を見る
-        </a>
       </div>
+      <a href={`${REPOSITORY_URL}/releases`} className={styles.more}>
+        すべての更新を見る
+      </a>
     </section>
   )
 }
@@ -347,18 +335,33 @@ const QUESTIONS = [
 
 function Questions() {
   return (
-    <section id="faq" className={styles.questions}>
-      <Reveal>
-        <h2 className={styles.title}>よくある質問</h2>
-      </Reveal>
-      <div className={styles.questionGrid}>
+    <section id="faq" className={styles.section}>
+      <Title>よくある質問</Title>
+      <div className={styles.questions}>
         {QUESTIONS.map(({ question, answer }, i) => (
-          <Reveal key={question} order={i} className={styles.question}>
+          <Reveal key={question} order={i % 2} className={styles.question}>
             <h3>{question}</h3>
             <p>{answer}</p>
           </Reveal>
         ))}
       </div>
+    </section>
+  )
+}
+
+/** 急ぎ打ちへの入口 */
+function Typing() {
+  return (
+    <section aria-label="タイピング" className={styles.section}>
+      <Reveal>
+        <a href="/typing" className={styles.typing}>
+          <span className={styles.typingText}>
+            <strong>急ぎ打ち</strong>
+            <span>正確さより、速さ。間違えても止まらずに打ち切ろう。</span>
+          </span>
+          <span className={styles.typingStart}>タイピングを始める</span>
+        </a>
+      </Reveal>
     </section>
   )
 }

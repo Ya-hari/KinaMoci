@@ -64,7 +64,7 @@ export function TypingResult() {
           <LinkButton look="primary" href="/typing" className={styles.again}>
             もう一度
           </LinkButton>
-          <ActionButton look="plain" onClick={() => void saveMapImage(lookOf)}>
+          <ActionButton look="outline" onClick={() => void saveMapImage(lookOf)}>
             地図を画像で保存
           </ActionButton>
           <a href="/" className={styles.top}>

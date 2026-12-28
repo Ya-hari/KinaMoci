@@ -1,37 +1,40 @@
 .group {
   display: flex;
-  border: 1.5px solid var(--ink);
-  border-radius: 6px;
-  overflow: hidden;
+  gap: 2px;
+  padding: 3px;
+  background: var(--surface);
+  border: 1px solid var(--window-line);
+  border-radius: 8px;
 }
 
 .option {
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
   padding: 0;
   border: none;
+  border-radius: 5px;
   background: transparent;
-  color: var(--ink);
+  color: var(--muted2);
   cursor: pointer;
-  transition: color 0.2s;
+  transition: color 0.3s;
 }
 
 .option[aria-pressed='true'] {
-  color: var(--bg);
+  color: var(--ink);
 }
 
 .option:focus-visible {
-  outline-offset: -5px;
+  outline-offset: 1px;
 }
 
 .mark {
   position: absolute;
   inset: 0;
-  background: var(--ink);
+  border-radius: 5px;
+  background: var(--surface2);
 }
 
 /* 印は、動いている間も、絵の下を通る */
