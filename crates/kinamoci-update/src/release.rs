@@ -7,7 +7,7 @@ use crate::channel::{Channel, Stage, version_from_tag};
 
 /// リリースの一覧を読む URL。読むだけで、こちらから送るものはない
 pub const RELEASES_URL: &str =
-    "https://api.github.com/repos/Ya-hari/KinaMoci-ime/releases?per_page=30";
+    "https://api.github.com/repos/Ya-hari/KinaMoci-ime/releases?per_page=100";
 /// 添付のファイルの URL は、ここで始まるものだけを使う
 pub const DOWNLOAD_PREFIX: &str = "https://github.com/Ya-hari/KinaMoci-ime/releases/download/";
 /// リリースのページ(手で入れるときの案内)

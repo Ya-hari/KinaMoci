@@ -4168,6 +4168,7 @@ name = "kinamoci-update"
 version = "1.0.0"
 dependencies = [
  "aws-lc-sys",
+ "kinamoci-dict",
  "semver",
  "serde",
  "serde_json",

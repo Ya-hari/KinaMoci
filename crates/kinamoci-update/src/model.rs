@@ -96,9 +96,9 @@ impl From<HttpError> for ModelError {
 }
 
 /// `url` の `from` バイト目から先を、多くても `max` バイト、`out` に書く
-type Fetch<'a> = &'a dyn Fn(&str, u64, u64, &mut dyn Write) -> Result<u64, HttpError>;
+pub(crate) type Fetch<'a> = &'a dyn Fn(&str, u64, u64, &mut dyn Write) -> Result<u64, HttpError>;
 /// ハッシュと証明の束から、来歴を確かめる
-type Prove<'a> = &'a dyn Fn(&str, &str) -> Result<(), VerifyError>;
+pub(crate) type Prove<'a> = &'a dyn Fn(&str, &str) -> Result<(), VerifyError>;
 
 impl Model {
     /// 音声入力のモデル(Haas-ja-v1.5 公式版、int8)
@@ -164,14 +164,7 @@ impl Model {
         fetch: Fetch<'_>,
         prove: Prove<'_>,
     ) -> Result<(), ModelError> {
-        let part = beside(dir, ".part");
-        fs::create_dir_all(&part)?;
-        let lock = File::create(part.join(LOCK))?;
-        match lock.try_lock() {
-            Ok(()) => {}
-            Err(fs::TryLockError::WouldBlock) => return Err(ModelError::Busy),
-            Err(fs::TryLockError::Error(e)) => return Err(e.into()),
-        }
+        let part = Part::open(dir)?;
 
         let mut bundle = Vec::new();
         let name = format!("{}.sigstore.json", self.tag);
@@ -183,22 +176,46 @@ impl Model {
 
         let mut done = 0;
         for file in &self.files {
-            let fetched = self.fetch_file(file, &part, cancel, fetch, &mut |n| {
+            part.fetch(file, &self.url(&file.name), cancel, fetch, &mut |n| {
                 on_progress(done + n);
-            });
-            if cancel.load(Ordering::Relaxed) {
-                return Err(ModelError::Cancelled);
-            }
-            fetched?;
+            })?;
             done += file.size;
         }
-        fs::write(part.join(MARKER), &self.tag)?;
+        fs::write(part.path().join(MARKER), &self.tag)?;
+        part.place(dir)
+    }
+}
 
+/// `<置き場所>.part`。そろうまで、ここに取る。開いている間は、ほかの画面から同じ場所に取れない
+pub(crate) struct Part {
+    path: PathBuf,
+    lock: File,
+}
+
+impl Part {
+    pub(crate) fn open(dir: &Path) -> Result<Self, ModelError> {
+        let path = beside(dir, ".part");
+        fs::create_dir_all(&path)?;
+        let lock = File::create(path.join(LOCK))?;
+        match lock.try_lock() {
+            Ok(()) => Ok(Self { path, lock }),
+            Err(fs::TryLockError::WouldBlock) => Err(ModelError::Busy),
+            Err(fs::TryLockError::Error(e)) => Err(e.into()),
+        }
+    }
+
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// フォルダごと、`dir` に名前を変える。前のものがあれば、入れ替える
+    pub(crate) fn place(self, dir: &Path) -> Result<(), ModelError> {
+        let Self { path, lock } = self;
         // 印のファイルは、開いたままだとフォルダの名前を変えられない
         drop(lock);
-        fs::remove_file(part.join(LOCK))?;
+        fs::remove_file(path.join(LOCK))?;
         let old = set_aside(dir)?;
-        if let Err(e) = fs::rename(&part, dir) {
+        if let Err(e) = fs::rename(&path, dir) {
             if let Some(old) = old {
                 let _ = fs::rename(old, dir);
             }
@@ -210,17 +227,32 @@ impl Model {
         Ok(())
     }
 
-    /// 1 つを `part` に取り、ハッシュを確かめる。`on_progress` には、このファイルの取ってあるバイト数が届く
-    fn fetch_file(
+    /// 1 つを取り、ハッシュを確かめる。途中まであれば、続きから。
+    /// `on_progress` には、このファイルの取ってあるバイト数が届く
+    pub(crate) fn fetch(
         &self,
         file: &ModelFile,
-        part: &Path,
+        url: &str,
         cancel: &AtomicBool,
         fetch: Fetch<'_>,
         on_progress: &mut dyn FnMut(u64),
     ) -> Result<(), ModelError> {
-        let path = part.join(&file.name);
-        let url = self.url(&file.name);
+        let fetched = self.fetch_inner(file, url, cancel, fetch, on_progress);
+        if cancel.load(Ordering::Relaxed) {
+            return Err(ModelError::Cancelled);
+        }
+        fetched
+    }
+
+    fn fetch_inner(
+        &self,
+        file: &ModelFile,
+        url: &str,
+        cancel: &AtomicBool,
+        fetch: Fetch<'_>,
+        on_progress: &mut dyn FnMut(u64),
+    ) -> Result<(), ModelError> {
+        let path = self.path.join(&file.name);
         let mut have = len(&path);
         if have > file.size {
             fs::remove_file(&path)?;
@@ -235,7 +267,7 @@ impl Model {
                     on_progress: &mut *on_progress,
                 },
             };
-            match fetch(&url, have, file.size - have, &mut out) {
+            match fetch(url, have, file.size - have, &mut out) {
                 Ok(n) if have + n == file.size => break,
                 // 正しく終わったのに短い。一覧と違うものが置いてある
                 Ok(_) => {

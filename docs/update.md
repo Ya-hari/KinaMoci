@@ -47,7 +47,7 @@ alpha → rc → 正式版の 3 段階。作り方は [release.md](release.md) �
 - **版の順:** semver の順(`1.1.0-alpha.3` < `1.1.0-rc.1` < `1.1.0`)。先行版の印は `alpha.N` と `rc.N` だけを認める(前に使っていた `beta.N` も読めるが、もう作らない。rc と同じ扱い)
 - **通道:** Stable は正式な版だけ、RC は正式と rc、Alpha は全部。設定ファイルに書く文字は、RC も `beta` のまま(Beta を選んでいた人はそのまま RC になり、1.0.0 に戻しても読める)
 - **添付:** URL が `https://github.com/Ya-hari/KinaMoci-ime/releases/download/<タグ>/<名前>` のものだけを使う。先行版の印と、GitHub の「先行リリース」の印が食い違うリリースは使わない
-- **つなぎ方:** WinHTTP(Windows のプロキシの設定に従う。TLS 1.2・1.3)。読んでよい相手は `api.github.com` と `github.com` だけ(添付のファイルは、GitHub の中で別の場所に転送される)
+- **つなぎ方:** WinHTTP(Windows のプロキシの設定に従う。TLS 1.2・1.3)。読んでよい相手は `api.github.com`・`github.com`・`pkg.kinamoci.app`(辞書パックだけ)(添付のファイルは、GitHub の中で別の場所に転送される)
 - **本物かの確かめ:** `sigstore-verify`(Apache-2.0)。鍵の一覧(sigstore の trusted root)は部品に入っているものを使い、ネットから取り直さない。作り手は、このリポジトリの `release.yml` か `prerelease.yml` で、`refs/heads/main` から動いたものだけ
 - **鍵が古いとき:** 知らない公開の記録・証明書をたどれない、のときは `suggests_manual_install()` が真になる。画面は、ファイルを消したうえで「手で入れてください」とリリースのページを案内する。偽物の恐れ(ハッシュ・作り手・署名が合わない)と、どちらでもファイルは使わない
 - **暗号の部品:** `aws-lc-sys` は 0.39 以上(OpenSSL のライセンスが外れた版)。Windows x64 で NASM がないときは、aws-lc に入っている組み立て済みのアセンブリを使う(`prebuilt-nasm`)
@@ -68,6 +68,24 @@ alpha → rc → 正式版の 3 段階。作り方は [release.md](release.md) �
 モデルを足すときは、`models/<タグ>.json` と `<タグ>.md`(リリースの説明文)、`Model` の関数、`model.yml` の選択肢を足す。置き場所は、利用者ごとの `%LOCALAPPDATA%\KinaMoci\` の下に、モデルごとのフォルダを 1 つ使う。リリースの作り方は [release.md](release.md) の「モデルのリリース」。
 
 手で試す: `cargo run -p kinamoci-update --example model -- voice <置き場所>`(リリース `voice-v1` ができてから。zenz は `voice` を `zenz` に変え、`zenz-v1` ができてから)。
+
+## 辞書パックのダウンロード(`src/pack.rs`)
+
+pkg.kinamoci.app の一覧を読み、辞書パックを入れる部品。**まだ画面からは使っていない**(置き場所も、一覧を作る `packs.yml` もこれから)。つなぐのは、利用者が押したときだけにする。
+
+- **`Index::fetch`:** 一覧(`packs/v1/index.json`)と証明(`index.sigstore.json`)を取り、`main` の `packs.yml` が作ったものかを確かめてから読む。`setup.exe` やモデルの証明は認めない。公開の途中で 2 つが食い違うことがあるので、合わなければ 1 回だけ取り直す
+- **古い一覧に戻されていないか:** 見た一覧の通し番号(`serial`)を `<パックのフォルダ>\last-serial.txt` に書き、それより小さいものは使わない
+- **`Index::offers`:** 本体が知っている ID のうち、IME の版と品詞の体系が合うものを、ID ごとに 1 つ選ぶ。先行版(`1.1.0-rc.1`)は `1.1.0` として比べる
+- **`Index::install`:** 大きさ・ハッシュ・辞書として全部の語を読めるか・ID・品詞の体系を確かめ、`<パックのフォルダ>\<ID>\<版>\<ID>.kmdic` に置く。全部通るまで、この場所には現れない。途中で切れたら、次は続きから取る
+- **pkg につながらないとき:** `PackError::suggests_github()` が真になる。画面で押してもらったら、`Source::GitHub` で、いちばん番号の大きい `packs-<serial>` のリリースから取る。自分からは切り替えない
+
+一覧を作る側(`packs.yml`)が守ること:
+
+- `release` は `packs-<serial>`。GitHub のリリースには、`index.json`・`index.sigstore.json` と、**一覧にある全部のパック**を `<ID>-<版>.kmdic` の名前で添付する(変わっていないパックも)
+- `pos_system_id` は、連接表の値を、16 桁の小文字の 16 進で書く
+- 一覧は 1 MiB まで、パックは 1 つ 256 MiB まで
+
+手で試す(公開してから): `cargo run -p kinamoci-update --example pack -- pkg build/mozc.kmcon <置き場所> [ID]`
 
 ## 設定画面の引数(`src/update_check.rs`)
 

@@ -8,6 +8,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+# ダウンロードした辞書パックが、辞書として読めるかを確かめる
+kinamoci-dict = { workspace = true }
 # 版の比べ方(0.6.0-alpha.1 < 0.6.0-rc.1 < 0.6.0)
 semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }

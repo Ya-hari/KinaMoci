@@ -24,6 +24,9 @@ pub const ALLOWED_SIGNERS: &[&str] = &[
 /// モデルのリリース(`voice-v1` など)を作るワークフロー。setup.exe の証明には使わせない
 pub const MODEL_SIGNERS: &[&str] =
     &["https://github.com/Ya-hari/KinaMoci-ime/.github/workflows/model.yml@refs/heads/main"];
+/// 辞書パックの一覧を作るワークフロー。setup.exe やモデルの証明には使わせない
+pub const PACK_SIGNERS: &[&str] =
+    &["https://github.com/Ya-hari/KinaMoci-ime/.github/workflows/packs.yml@refs/heads/main"];
 /// GitHub Actions の証明の発行元
 pub const ISSUER: &str = "https://token.actions.githubusercontent.com";
 
@@ -94,11 +97,16 @@ pub fn sha256_file(path: &Path) -> std::io::Result<String> {
         }
         hasher.update(&buf[..n]);
     }
-    Ok(hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect())
+    Ok(hex(&hasher.finalize()))
+}
+
+/// 中身の SHA-256(小文字の 16 進)
+pub fn sha256_bytes(bytes: &[u8]) -> String {
+    hex(&Sha256::digest(bytes))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// ハッシュと来歴の両方を確かめる。`file_name` は `SHA256SUMS.txt` に書かれた名前
@@ -252,11 +260,13 @@ mod tests {
     }
 
     #[test]
-    fn モデルのワークフローでは_setup_の証明を認めない() {
-        assert!(matches!(
-            verify_provenance_by(SETUP_050, BUNDLE_050, MODEL_SIGNERS),
-            Err(VerifyError::Forged(_))
-        ));
+    fn ほかのワークフローでは_setup_の証明を認めない() {
+        for signers in [MODEL_SIGNERS, PACK_SIGNERS] {
+            assert!(matches!(
+                verify_provenance_by(SETUP_050, BUNDLE_050, signers),
+                Err(VerifyError::Forged(_))
+            ));
+        }
     }
 
     #[test]
