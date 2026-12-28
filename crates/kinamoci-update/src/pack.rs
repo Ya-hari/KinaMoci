@@ -378,7 +378,16 @@ fn is_hex(text: &str, len: usize) -> bool {
 }
 
 fn download(url: &str, from: u64, max: u64, out: &mut dyn io::Write) -> Result<u64, HttpError> {
-    http::get_from(url, "application/octet-stream", from, max, out)
+    http::get_from(url, accept(url), from, max, out)
+}
+
+/// 欲しい形。リリースの一覧(GitHub の API)は、`application/octet-stream` を頼むと、415 で断る
+fn accept(url: &str) -> &'static str {
+    if url == release::RELEASES_URL {
+        "application/vnd.github+json"
+    } else {
+        "application/octet-stream"
+    }
 }
 
 fn fetch_bytes(url: &str, max: u64, fetch: Fetch<'_>) -> Result<Vec<u8>, PackError> {
@@ -557,6 +566,13 @@ mod tests {
 
     fn bytes(v: &Value) -> Vec<u8> {
         v.to_string().into_bytes()
+    }
+
+    #[test]
+    fn the_release_list_is_asked_for_as_json() {
+        assert_eq!(accept(release::RELEASES_URL), "application/vnd.github+json");
+        let index = format!("{PKG_PREFIX}v1/{INDEX_NAME}");
+        assert_eq!(accept(&index), "application/octet-stream");
     }
 
     #[test]

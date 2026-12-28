@@ -4144,6 +4144,7 @@ dependencies = [
  "gpui-kit",
  "gpui-pre",
  "kinamoci-core",
+ "kinamoci-dict",
  "kinamoci-ipc",
  "kinamoci-server",
  "kinamoci-update",

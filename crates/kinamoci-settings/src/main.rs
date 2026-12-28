@@ -9,6 +9,7 @@ mod imported_section;
 mod installed;
 mod model;
 mod open;
+mod pack_section;
 mod theme;
 mod trace;
 mod uninstall;
