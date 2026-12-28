@@ -276,7 +276,8 @@ result: { "enabled": true, "output": <SendKey と同じ形> }   // query と、�
 
 言語バーの項目(`GUID_LBI_INPUTMODE`)を、DLL が足す(`lang_bar.rs`)。サーバーとの約束は、変わらない。
 
-- 「あ」(ひらがな)と「A」(英数)を出す。アイコンは、そのつど GDI で描く。色は、Windows がタスクバーの明暗に合わせる
+- 「あ」(ひらがな)と「A」(英数)を出す。アイコンは、そのつど GDI で描く。文字の色は、描くときに Windows の設定を読んで決める(`taskbar_theme.rs`): ハイコントラストなら Windows の文字の色(`COLOR_WINDOWTEXT`)、「Windows モード」が暗ければ白、ほかは黒。設定が変わったら、見えない窓が知らせを受けて、描き直しを頼む
+- `TF_LBI_STYLE_TEXTCOLORICON`(Windows に塗り替えてもらう印)は使わない。[白黒 2 色のアイコンだけの印](https://learn.microsoft.com/en-us/windows/win32/tsf/tf-lbi-style--constants)で、KinaMoci のような、[Windows が IME に求める 32 ビットのアイコン](https://learn.microsoft.com/en-us/windows/apps/develop/input/input-method-editor-requirements)には効かない
 - 文字は、タスクバーの文字(時計など)になじむように、標準の太さにする(「A」は Segoe UI、「あ」は Yu Gothic UI)。大きさは、タスクバーの拡大率に合わせる(100% で 16 画素、200% で 32 画素)
 - **左クリック**: 半角/全角キーと同じ(`toggle_mode`。入力中なら、先に確定する)。**切り替わるのは、いま打っているアプリだけ**
 - **右クリック**: 「ひらがな」「英数」「使い方」「設定を開く」「KinaMoci の復旧」「KinaMoci について」。AppContainer のアプリと昇格したアプリでは、ほかのプログラムを開く項目を、選べない

@@ -13,7 +13,7 @@ use windows::Win32::UI::TextServices::{
     GUID_LBI_INPUTMODE, ITfLangBarItem_Impl, ITfLangBarItemButton, ITfLangBarItemButton_Impl,
     ITfLangBarItemMgr, ITfLangBarItemSink, ITfMenu, ITfSource, ITfSource_Impl, ITfThreadMgr,
     TF_LANGBARITEMINFO, TF_LBI_CLK_LEFT, TF_LBI_CLK_RIGHT, TF_LBI_ICON, TF_LBI_STYLE_BTN_BUTTON,
-    TF_LBI_STYLE_SHOWNINTRAY, TF_LBI_STYLE_TEXTCOLORICON, TF_LBI_TOOLTIP, TfLBIClick,
+    TF_LBI_STYLE_SHOWNINTRAY, TF_LBI_TOOLTIP, TfLBIClick,
 };
 use windows::Win32::UI::WindowsAndMessaging::HICON;
 use windows::core::{BOOL, BSTR, ComObject, GUID, IUnknown, Interface, Ref, Result, implement};
@@ -23,6 +23,7 @@ use crate::guids::CLSID_KINAMOCI;
 use crate::log::log;
 use crate::mode_icon;
 use crate::mode_menu::{self, Command};
+use crate::taskbar_theme::{self, Watcher};
 use crate::text_service::TextService;
 
 /// 通知先は 1 つだけなので、番号は決まった値でよい。
@@ -56,6 +57,8 @@ pub struct ModeButton {
     /// 表示が変わったことを知らせる先(言語バー)
     sink: RefCell<Option<ITfLangBarItemSink>>,
     mode: Cell<Mode>,
+    /// タスクバーの色が変わったことの知らせ。`remove` で手放す(この項目と、互いに持ち合うので)
+    theme: RefCell<Option<Watcher>>,
     _keep: KeepLoaded,
 }
 
@@ -70,12 +73,23 @@ pub fn add(
         service: RefCell::new(Some(service)),
         sink: RefCell::new(None),
         mode: Cell::new(mode),
+        theme: RefCell::new(None),
         _keep: KeepLoaded::new(),
     });
     let item: ITfLangBarItemButton = button.to_interface();
     if let Err(e) = call!(manager.AddItem(&item)) {
         button.release();
         return Err(e);
+    }
+    let shown = button.clone();
+    // 知らせを受け取れなくても、表示はする
+    match Watcher::new(move || shown.redraw(TF_LBI_ICON)) {
+        Ok(watcher) => {
+            if let Ok(mut theme) = button.theme.try_borrow_mut() {
+                *theme = Some(watcher);
+            }
+        }
+        Err(e) => log!("{e}"),
     }
     Ok(button)
 }
@@ -102,6 +116,8 @@ impl ModeButton {
         drop(service);
         let sink = self.sink.try_borrow_mut().ok().and_then(|mut s| s.take());
         drop(sink);
+        let theme = self.theme.try_borrow_mut().ok().and_then(|mut t| t.take());
+        drop(theme);
     }
 
     /// 入力モードが変わっていたら、表示を描き直してもらう。
@@ -109,9 +125,14 @@ impl ModeButton {
         if self.mode.replace(mode) == mode {
             return;
         }
+        self.redraw(TF_LBI_ICON | TF_LBI_TOOLTIP);
+    }
+
+    /// 言語バーに、`what`(`TF_LBI_*`)を読み直してもらう。
+    fn redraw(&self, what: u32) {
         let sink = self.sink.try_borrow().ok().and_then(|s| s.clone());
         if let Some(sink) = sink
-            && let Err(e) = call!(sink.OnUpdate(TF_LBI_ICON | TF_LBI_TOOLTIP))
+            && let Err(e) = call!(sink.OnUpdate(what))
         {
             log!("could not update the mode indicator: {e}");
         }
@@ -131,9 +152,8 @@ impl ITfLangBarItem_Impl for ModeButton_Impl {
             let mut info = TF_LANGBARITEMINFO {
                 clsidService: CLSID_KINAMOCI,
                 guidItem: GUID_LBI_INPUTMODE,
-                dwStyle: TF_LBI_STYLE_BTN_BUTTON
-                    | TF_LBI_STYLE_SHOWNINTRAY
-                    | TF_LBI_STYLE_TEXTCOLORICON,
+                // `TF_LBI_STYLE_TEXTCOLORICON` は付けない(白黒 2 色のアイコンだけの印。`taskbar_theme.rs`)
+                dwStyle: TF_LBI_STYLE_BTN_BUTTON | TF_LBI_STYLE_SHOWNINTRAY,
                 ..TF_LANGBARITEMINFO::default()
             };
             // 最後の 0 を残す
@@ -199,7 +219,8 @@ impl ITfLangBarItemButton_Impl for ModeButton_Impl {
 
     fn GetIcon(&self) -> Result<HICON> {
         guarded("GetIcon", || {
-            mode_icon::create(label(self.mode.get())).ok_or_else(windows::core::Error::from_thread)
+            mode_icon::create(label(self.mode.get()), taskbar_theme::ink())
+                .ok_or_else(windows::core::Error::from_thread)
         })
     }
 
@@ -256,6 +277,7 @@ mod tests {
             service: RefCell::new(None),
             sink: RefCell::new(None),
             mode: Cell::new(Mode::Hiragana),
+            theme: RefCell::new(None),
             _keep: KeepLoaded::new(),
         });
         let item: ITfLangBarItemButton = button.to_interface();
@@ -285,6 +307,7 @@ mod tests {
             service: RefCell::new(None),
             sink: RefCell::new(None),
             mode: Cell::new(Mode::Hiragana),
+            theme: RefCell::new(None),
             _keep: KeepLoaded::new(),
         });
         let source: ITfSource = button.to_interface();

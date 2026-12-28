@@ -10,29 +10,34 @@ use windows::Win32::UI::Accessibility::{HCF_HIGHCONTRASTON, HIGHCONTRASTW};
 use windows::Win32::UI::WindowsAndMessaging::{
     SPI_GETHIGHCONTRAST, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW,
 };
-use windows::core::w;
+use windows::core::{PCWSTR, w};
 
-/// Windows の「透明効果」が入っているか(個人用設定 → 色)。読めなければ、入っていないとする。
-fn transparency_enabled() -> bool {
+/// Windows の「個人用設定 → 色」の値。読めなければ `None`。
+pub(crate) fn personalize(name: PCWSTR) -> Option<u32> {
     let mut value: u32 = 0;
     let mut size = std::mem::size_of::<u32>() as u32;
-    // SAFETY: `value` は、`size` バイトの有効な書き込み先
+    // SAFETY: `value` は、`size` バイトの有効な書き込み先。`name` は、呼ぶ側が渡す 0 で終わる文字列
     let result = unsafe {
         RegGetValueW(
             HKEY_CURRENT_USER,
             w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
-            w!("EnableTransparency"),
+            name,
             RRF_RT_REG_DWORD,
             None,
             Some((&raw mut value).cast::<c_void>()),
             Some(&mut size),
         )
     };
-    result.is_ok() && value != 0
+    result.is_ok().then_some(value)
+}
+
+/// Windows の「透明効果」が入っているか。読めなければ、入っていないとする。
+fn transparency_enabled() -> bool {
+    personalize(w!("EnableTransparency")).is_some_and(|value| value != 0)
 }
 
 /// ハイコントラストか。
-fn high_contrast() -> bool {
+pub(crate) fn high_contrast() -> bool {
     let mut info = HIGHCONTRASTW {
         cbSize: std::mem::size_of::<HIGHCONTRASTW>() as u32,
         ..HIGHCONTRASTW::default()
