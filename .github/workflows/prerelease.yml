@@ -245,3 +245,17 @@ jobs:
           commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)
           [ "$commit" = "$GITHUB_SHA" ] || { echo "::error::タグが、ビルドしたコミットを指していません($commit)"; exit 1; }
           echo "ハッシュ・来歴・先行リリースの印・タグ: OK"
+
+  # rc は、apt と dnf の置き場所(pkg.kinamoci.app)の rc にも上げる。alpha は置かない
+  pkg:
+    needs: [plan, publish]
+    if: ${{ inputs.channel == 'rc' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: pkg.yml を動かす
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: gh workflow run pkg.yml --repo "$GITHUB_REPOSITORY" --ref main -f "tag=v$VERSION" -f publish=true

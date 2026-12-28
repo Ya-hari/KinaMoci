@@ -266,3 +266,18 @@ jobs:
             dist/*.tar.zst
             dist/*.tar.zst.sha256
           retention-days: 7
+
+  # apt と dnf の置き場所(pkg.kinamoci.app)に上げる。別の実行にするので、そちらが失敗しても、このリリースは失敗にならず、
+  # そちらだけをやり直せる
+  pkg:
+    needs: [release-please, package-linux]
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: pkg.yml を動かす
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: gh workflow run pkg.yml --repo "$GITHUB_REPOSITORY" --ref main -f "tag=$TAG" -f publish=true

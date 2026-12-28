@@ -1,6 +1,6 @@
 # pkg.kinamoci.app の設計
 
-**状態: 設計(2026-12-28)。作ったのは、`.deb` と `.rpm` を作る仕組み([7 章](#7-pr-の分け方と順番)の 1)だけで、まだ公開していない。** 1.1.0 に入れる予定で、1.1.0 のリリース([#355](https://github.com/Ya-hari/KinaMoci-ime/pull/355))は、これがそろうまで出さない。
+**状態: 設計(2026-12-28)。`.deb`・`.rpm` と、apt・dnf の置き場所に上げる仕組み([7 章](#7-pr-の分け方と順番)の 1 と 4)は作ったが、まだ何も公開していない。** 1.1.0 に入れる予定で、1.1.0 のリリース([#355](https://github.com/Ya-hari/KinaMoci-ime/pull/355))は、これがそろうまで出さない。
 
 `pkg.kinamoci.app` は、Cloudflare R2 のバケット `kinamoci-pkg` に置いた静的なファイルを、そのまま出すだけの場所。動かすプログラムは、[落とされた回数を数える小さな Worker](#6-落とされた回数を数える)だけ。配るのは次の 2 つ。
 
@@ -220,7 +220,7 @@ Linux には設定画面がない。1.1.0 では、パックは `.deb`・`.rpm` 
 - 作るのは `scripts/linux/package-native.sh`、中身の一覧は `packaging/linux/package/nfpm.yaml`。CI の `linux-packages` が、公開した 1.0.0 の `.tar.zst` を詰め直し、Debian 13・Ubuntu 24.04・Fedora 45 のコンテナで、入れる・サーバーを動かす・更新する・消す・入れ直すを確かめる(`scripts/linux/test-package.sh`)。デスクトップで打つところは未確認
 - 手で作るとき(Linux で): `scripts/linux/get-nfpm.sh /tmp/nfpm` のあと、`PATH=/tmp/nfpm:$PATH scripts/linux/package-native.sh <.tar.zst> <出力先>`
 - **大きさ:** 1.0.0 の中身で、`.deb` は 114 MB、`.rpm` は 118 MB(`.tar.zst` は 85 MB)。nfpm の zstd は、強い設定(19)でも 104 MB までしか減らず、時間が大きく延びるので、既定のままにした。1 章の見込み(1 版 100 MB)より少し大きい
-- ファイル名の `~` は、GitHub のリリースに添付すると別の文字に変わるおそれがある(未確認。`pkg.yml` を作るときに確かめる)
+- GitHub のリリースに添付するときは、ファイル名の `~` を `.` に変える(GitHub が `~` を受け付けないため。置き場所では `~` のまま)
 - **サーバーの起動:** パッケージは root で入るので、使う人のサービスをその場で起動できない。`systemctl --global enable` で全員に登録し、次のログインから動くようにする。Fedora の決まり(preset)に合うかは未確認。更新では登録し直さないので、管理者が外したら、外れたままになる。root やログイン画面のユーザーでは起動しない(`ConditionUser=!@system`。新しい GDM が使う一時的なユーザーでの動きは未確認)。1 人だけ止めるときは `systemctl --user mask kinamoci-server.service`
 
 ### 今の `.tar.zst` と `install.sh` との関係
@@ -286,6 +286,9 @@ repo_gpgcheck=1
 gpgkey=https://pkg.kinamoci.app/keys/kinamoci-archive-keyring.asc
 ```
 
+- **RC も試す人**は、apt では `Suites: stable rc`、dnf では `sudo dnf config-manager setopt kinamoci-rc.enabled=1` とする(`kinamoci.repo` に、はじめはオフの `kinamoci-rc` も入れておく)。`rc` には正式な版を置かないので、`stable` も一緒に使わないと、正式な版が届かない
+- **やめるとき**は、パッケージと一緒に、置き場所の設定(`kinamoci.sources` か `kinamoci.repo`)も消す。`.deb` を消すと公開鍵も消えるので、設定だけが残ると `apt update` がエラーになる
+
 どちらも、入れたあとにログインし直し、`fcitx5-configtool` で KinaMoci を足す。最初の公開鍵は HTTPS だけで守られるので、気になる人は、指紋を README と見比べる。次からの更新は、`apt upgrade` と `dnf upgrade` で届く。
 
 ## 4. GitHub Actions
@@ -302,7 +305,9 @@ gpgkey=https://pkg.kinamoci.app/keys/kinamoci-archive-keyring.asc
 
 ### `pkg.yml` の流れ
 
-1. `release.yml`(RC は `prerelease.yml`)が、最後に `pkg.yml` を呼ぶ。R2 が止まっていても、Windows 版のリリースは失敗にならない。`pkg.yml` だけをやり直せる
+作ったもの: [pkg.yml](../.github/workflows/pkg.yml)、目次と署名は `scripts/linux/pkg-repo.py`(検査は `test-pkg-repo.sh`。CI の `linux-repo` が動かす)。シークレットか公開鍵が足りないときは、公開の手順だけを飛ばし、警告を出して成功で終わる。そろえてから、同じタグでもう一度動かせばよい。
+
+1. `release.yml`(RC は `prerelease.yml`)が、最後に `pkg.yml` を別の実行として動かす。R2 が止まっていても、Windows 版のリリースは失敗にならない。`pkg.yml` だけをやり直せる
 2. リリースから `.tar.zst` を取り、来歴の証明を確かめる
 3. `.deb` と `.rpm` に詰め、`.rpm` に署名する
 4. **公開の前に、コンテナで入れてみる**(Debian 13・Ubuntu 24.04・Fedora)。入る、サーバーが動く、消せる、まで
@@ -327,7 +332,8 @@ GitHub の環境(environment)`pkg` を作り、`main` からだけ使えるよ�
 
 | 名前 | 中身 |
 |---|---|
-| `PKG_GPG_SUBKEY` | 署名用の副鍵 |
+| `PKG_GPG_SUBKEY` | 署名用の副鍵(主鍵の秘密鍵は入れない。入っていると、`pkg.yml` が止まる) |
+| `PKG_GPG_PASSPHRASE` | 副鍵のパスフレーズ |
 | `R2_ACCOUNT_ID` | Cloudflare のアカウントの ID |
 | `R2_ACCESS_KEY_ID`・`R2_SECRET_ACCESS_KEY` | R2 の鍵。権限は「Object Read & Write」、対象は `kinamoci-pkg` だけ |
 
