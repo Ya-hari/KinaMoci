@@ -133,9 +133,72 @@ def find_data(cfg):
     sys.exit("学習のデータ(dataset.json の format が zenz-scratch-v1)が、入力に見つかりません")
 
 
-def read_jsonl(path, limit):
-    with gzip.open(path, "rt", encoding="utf-8") as f:
+SPLIT_FILES = [f"{s}{ext}" for s in ("train", "val") for ext in (".bin", ".idx.npy", ".plen.npy")]
+TOKENIZER_FILES = ["vocab.json", "merges.txt", "tokenizer_config.json", "special_tokens_map.json"]
+
+
+def find_file(d: Path, name: str):
+    """d の中の name を探す。見つからなければ None。
+
+    Kaggle は、上げた .gz を展開して置くことがある。そのため .gz のない名前も見る。
+    展開したものが、同じ名前のフォルダの中に 1 つだけ入っている場合も見る。
+    """
+    stem = name[:-3] if name.endswith(".gz") else name
+    for c in dict.fromkeys([name, stem, stem + ".gz"]):
+        p = d / c
+        if p.is_file():
+            return p
+        if p.is_dir():
+            inner = [q for q in sorted(p.rglob("*")) if q.is_file()]
+            if len(inner) == 1:
+                return inner[0]
+    return None
+
+
+def open_text(path):
+    """gzip なら展開して、そうでなければそのまま、文字として読む。名前ではなく、中身の始めの 2 バイトで見分ける。"""
+    with open(path, "rb") as f:
+        magic = f.read(2)
+    if magic == b"\x1f\x8b":
+        return gzip.open(path, "rt", encoding="utf-8")
+    return open(path, encoding="utf-8")
+
+
+def read_jsonl(d: Path, name: str, limit):
+    path = find_file(d, name)
+    if path is None:
+        sys.exit(f"{d / name} が見つかりません(.gz のない名前も探しました)")
+    with open_text(path) as f:
         return [json.loads(line) for _, line in zip(range(limit), f)]
+
+
+def check_data(data_dir: Path, cfg):
+    """学習の前に、要るファイルが全部あるかを見る。足りないものの一覧を返す(空なら全部ある)。"""
+    used = sorted({n for p in cfg["phases"] for n in p["weights"]})
+    missing = [f"{n}/{f}" for n in used for f in SPLIT_FILES if not (data_dir / n / f).is_file()]
+    missing += [
+        f"{n}/val.jsonl.gz(か val.jsonl)"
+        for n in cfg["val_exact_sources"]
+        if n in used and find_file(data_dir / n, "val.jsonl.gz") is None
+    ]
+    missing += [f"tokenizer/{f}" for f in TOKENIZER_FILES if not (data_dir / "tokenizer" / f).is_file()]
+    return missing
+
+
+def check_main(cfg):
+    """`train.py --check [config.json]`: データセットの中のファイルを一覧で出して、足りないものがあれば 1 で終わる。"""
+    data_dir, _ = find_data(cfg)
+    print("データ:", data_dir)
+    for p in sorted(data_dir.rglob("*")):
+        if p.is_file():
+            print(f"  {p.relative_to(data_dir)}  {p.stat().st_size:,} バイト")
+    missing = check_data(data_dir, cfg)
+    if missing:
+        print("足りないもの:", *missing, sep="\n  ")
+        sys.exit(1)
+    for n in cfg["val_exact_sources"]:
+        print(f"  {n} の検証用の文: {find_file(data_dir / n, 'val.jsonl.gz').relative_to(data_dir)}")
+    print("要るファイルは全部あります")
 
 
 def phase_at(cfg, frac):
@@ -329,9 +392,14 @@ def export(run, model, cfg, state, data_dir, info):
 
 
 def main():
+    args = sys.argv[1:]
+    check = "--check" in args
+    args = [a for a in args if a != "--check"]
     cfg = dict(DEFAULTS)
-    if len(sys.argv) > 1:
-        cfg |= json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    if args:
+        cfg |= json.loads(Path(args[0]).read_text(encoding="utf-8"))
+    if check:
+        return check_main(cfg)
     run = Run(cfg)
     if run.world > 1:
         dist.init_process_group("nccl" if CUDA else "gloo")
@@ -345,6 +413,9 @@ def main():
     from transformers import AutoTokenizer, GPT2Config, GPT2LMHeadModel
 
     data_dir, manifest = find_data(cfg)
+    missing = check_data(data_dir, cfg)
+    if missing:
+        sys.exit(f"データ {data_dir} に、足りないファイルがあります: " + "、".join(missing))
     run.log(
         f"{cfg['name']}: torch {torch.__version__}、transformers {transformers.__version__}、"
         f"{torch.cuda.get_device_name(device) if CUDA else 'CPU'} ×{run.world}、データ {data_dir}",
@@ -425,7 +496,7 @@ def main():
     if run.main:
         for n in cfg["val_exact_sources"]:
             if n in val:
-                exact_rows[n] = read_jsonl(data_dir / n / "val.jsonl.gz", cfg["val_exact_samples"])
+                exact_rows[n] = read_jsonl(data_dir / n, "val.jsonl.gz", cfg["val_exact_samples"])
 
     raw = model
     if run.world > 1:

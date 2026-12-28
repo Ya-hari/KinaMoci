@@ -14,7 +14,8 @@ from pathlib import Path
 INTRO = """# KinaMoci の一から学習するモデル(B): 最初の小さな試し
 
 - 設定: **Accelerator は GPU T4 ×2**。Internet は要らない
-- 入力: データセット(tokenize_data.py の出力。dataset.json があるもの)
+- 入力: データセット(tokenize_data.py の出力。dataset.json があるもの)。
+  Kaggle が val.jsonl.gz を展開して val.jsonl にしていても読める。学習の前に、ファイルの一覧と足りないものを出す
 - 1 時間以内に、S1・S2(5 分ずつ)、S0(25 分)、S0 の続き(5 分)を順に回す。変換の正しさはまだ見ない。
   一から学習が始まるか、速さ、続きから回せるか、メモリ、材料ごとの検証を見る
 - 学習のデータのライセンスは CC BY-SA 4.0 など(データセットの README.md)。学習したモデルも **CC BY-SA 4.0**
@@ -55,6 +56,13 @@ def config(name, minutes):
         json.dump(cfg, f, indent=2)
     return path
 print(RUNS)
+"""
+
+CHECK = """# 学習の前に、データセットの中のファイルを一覧で出す。足りないものがあれば、ここで止まる
+import subprocess
+r = subprocess.run(["python", "/kaggle/working/train.py", "--check", config(RUNS[0][0], RUNS[0][1])])
+if r.returncode != 0:
+    raise RuntimeError("データセットに足りないファイルがあります(上の一覧)。学習は始めていません")
 """
 
 RUN = """import torch, subprocess, time
@@ -106,6 +114,7 @@ def main():
             markdown(INTRO),
             code(CONFIG),
             code("%%writefile /kaggle/working/train.py\n" + train),
+            code(CHECK),
             code(RUN),
             code(SUMMARY),
         ],
