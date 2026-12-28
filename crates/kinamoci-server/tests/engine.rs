@@ -32,7 +32,7 @@ fn the_real_engine_loads_in_the_background_and_converts() {
     let state = Arc::new(ServerState::new("test", None));
     assert_eq!(state.engine_state(), EngineState::NotConnected);
     let started = Instant::now();
-    state.start_engine_loading(dir);
+    state.start_engine_loading(dir, None);
     // 読み込みは、別のスレッド。読み込み中も、状態を答えられる
     assert!(matches!(
         state.engine_state(),
@@ -72,7 +72,7 @@ fn the_real_engine_loads_in_the_background_and_converts() {
 #[test]
 fn a_missing_data_dir_ends_in_the_error_state() {
     let state = Arc::new(ServerState::new("test", None));
-    state.start_engine_loading(std::env::temp_dir().join("kinamoci-no-such-data-dir"));
+    state.start_engine_loading(std::env::temp_dir().join("kinamoci-no-such-data-dir"), None);
     let started = Instant::now();
     while state.engine_state() == EngineState::Loading {
         assert!(started.elapsed() < Duration::from_secs(10));

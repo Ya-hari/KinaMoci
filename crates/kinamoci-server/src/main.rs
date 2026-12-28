@@ -290,7 +290,10 @@ fn main() {
             .imported()
             .configure(dir, data_dir.clone(), std::env::current_exe().ok());
     }
-    state.start_engine_loading(data_dir);
+    let packs_dir = value_of("--packs")
+        .map(std::path::PathBuf::from)
+        .or_else(kinamoci_ipc::settings::packs_dir);
+    state.start_engine_loading(data_dir, packs_dir);
     if let Some(path) = value_of("--user-dictionary")
         .map(std::path::PathBuf::from)
         .or_else(kinamoci_server::userdict_store::default_path)

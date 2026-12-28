@@ -67,6 +67,22 @@ pub struct DictionaryInfo {
     /// 出どころ
     #[serde(default)]
     pub sources: Vec<DictionarySource>,
+    /// パックの版([`pack_version`])
+    #[serde(default = "first_pack_version")]
+    pub pack_version: u32,
+}
+
+/// 版が書かれていないパックの版。版を足す前に作ったものがある(リリース `names-v1` の `names.kmdic`)
+fn first_pack_version() -> u32 {
+    1
+}
+
+/// 辞書の META に書かれた、パックの版(`data/packs/versions.toml`)。書かれていなければ 1、数でなければ 0。
+pub fn pack_version(meta: &Value) -> u32 {
+    match meta.get("pack_version") {
+        None => first_pack_version(),
+        Some(v) => v.as_u64().and_then(|v| v.try_into().ok()).unwrap_or(0),
+    }
 }
 
 /// 辞書の出どころ(`sources.toml` の 1 つ)。
@@ -89,6 +105,7 @@ impl DictionaryInfo {
             id: id.into(),
             name: name.into(),
             enabled: true,
+            pack_version: pack_version(&meta),
             license: text(&meta, "license"),
             sources: meta["sources"]
                 .as_array()

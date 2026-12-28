@@ -179,6 +179,9 @@ enum Command {
         /// 元データを取得した場所の親(`<この場所>/<ID>/` の中の、`notices` の文書を META に入れる)
         #[arg(long, default_value = "work/sources")]
         sources_dir: PathBuf,
+        /// パックの版の一覧(`data/packs/versions.toml`)。`--name` のパックがあれば、META の `pack_version` に入れる
+        #[arg(long, default_value = "data/packs/versions.toml")]
+        versions: PathBuf,
         /// パックの名前(META の `name`)
         #[arg(long)]
         name: String,
@@ -346,6 +349,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             source_ids,
             sources,
             sources_dir,
+            versions,
             name,
             domain,
             description,
@@ -360,6 +364,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             source_ids: &source_ids,
             sources: &sources,
             sources_dir: &sources_dir,
+            versions: &versions,
             name: &name,
             domain: &domain,
             description: &description,
@@ -520,6 +525,7 @@ struct BuildPackArgs<'a> {
     source_ids: &'a [String],
     sources: &'a Path,
     sources_dir: &'a Path,
+    versions: &'a Path,
     name: &'a str,
     domain: &'a str,
     description: &'a str,
@@ -556,6 +562,12 @@ fn build_pack(args: &BuildPackArgs) -> Result<(), Box<dyn Error>> {
         .map_err(|e| format!("{} を読めません: {e}", args.input.display()))?;
     let origin = args.input.display().to_string();
     let mut meta = meta;
+    if let Some(version) = pack::version_of(args.versions, args.name)? {
+        let mut value: serde_json::Value = serde_json::from_str(&meta)?;
+        value["pack_version"] = version.into();
+        meta = value.to_string();
+        println!("パックの版             {version}");
+    }
     let entries = if args.words {
         let words = pack::parse_words(&text, &origin, &connection)?;
         let mut value: serde_json::Value = serde_json::from_str(&meta)?;

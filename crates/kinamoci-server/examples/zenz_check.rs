@@ -92,7 +92,7 @@ fn main() {
     let dir = PathBuf::from(&args[0]);
     let every: usize = args.get(4).map_or(1, |a| a.parse().expect("何問おき"));
     let pause: Option<usize> = args.get(5).map(|a| a.parse().expect("何打鍵ごと"));
-    let converter = engine::load(&dir).expect("engine").converter;
+    let converter = engine::load(&dir, None).expect("engine").converter;
     engine::load_language_model(&dir, &converter).expect("language model");
     engine::warm_up(&converter);
 

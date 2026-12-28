@@ -616,10 +616,10 @@ fn warning_text(code: &str, english: bool) -> Option<&'static str> {
             "The KinaMoci server could not be stopped. End kinamoci-server in Task Manager."
         }
         ("datakept", false) => {
-            "学習の記録・打ち間違いの記録・ユーザー辞書・取り込んだ辞書・モデルのどれかを消せませんでした。%LOCALAPPDATA%\\KinaMoci の中の learning・typo-log・dictionaries・voice-model・zenz-model フォルダと、%APPDATA%\\KinaMoci\\user-dictionary.tsv を、手で消してください。"
+            "学習の記録・打ち間違いの記録・ユーザー辞書・取り込んだ辞書・辞書パック・モデルのどれかを消せませんでした。%LOCALAPPDATA%\\KinaMoci の中の learning・typo-log・dictionaries・packs・voice-model・zenz-model フォルダと、%APPDATA%\\KinaMoci\\user-dictionary.tsv を、手で消してください。"
         }
         ("datakept", true) => {
-            "The learning data, typo log, user dictionary, imported dictionaries or models could not be deleted. Delete the learning, typo-log, dictionaries, voice-model and zenz-model folders in %LOCALAPPDATA%\\KinaMoci and %APPDATA%\\KinaMoci\\user-dictionary.tsv yourself."
+            "The learning data, typo log, user dictionary, imported dictionaries, dictionary packs or models could not be deleted. Delete the learning, typo-log, dictionaries, packs, voice-model and zenz-model folders in %LOCALAPPDATA%\\KinaMoci and %APPDATA%\\KinaMoci\\user-dictionary.tsv yourself."
         }
         ("task", false) => {
             "ログオンのときの起動のタスクを消せませんでした。タスクスケジューラの KinaMoci フォルダから消してください。"

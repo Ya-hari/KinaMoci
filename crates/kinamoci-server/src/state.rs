@@ -479,13 +479,13 @@ impl ServerState {
         });
     }
 
-    /// エンジンの読み込みを、別のスレッドで始める。読み込み中は `loading`、できたら `running`、失敗したら `error`。
-    pub fn start_engine_loading(self: &Arc<Self>, data_dir: PathBuf) {
+    /// エンジンの読み込みを、別のスレッドで始める(`packs_dir` は、あとから入れた辞書パックの置き場所)。読み込み中は `loading`、できたら `running`、失敗したら `error`。
+    pub fn start_engine_loading(self: &Arc<Self>, data_dir: PathBuf, packs_dir: Option<PathBuf>) {
         self.set_engine_state(EngineState::Loading);
         let state = Arc::clone(self);
         std::thread::spawn(move || {
             let started = Instant::now();
-            match crate::engine::load(&data_dir) {
+            match crate::engine::load(&data_dir, packs_dir.as_deref()) {
                 Ok(loaded) => {
                     crate::log!(
                         "engine loaded in {:?} from {}",

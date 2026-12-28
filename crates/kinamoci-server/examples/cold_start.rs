@@ -1,7 +1,7 @@
 //! 起動してすぐの変換の時間を測る(`docs/ime.md` の「起動の直後」)。入力の中身は、固定の短い文だけ。
 //!
 //! ```text
-//! cargo run --release -p kinamoci-server --example cold_start -- "C:\Program Files\KinaMoci\data" [--warm]
+//! cargo run --release -p kinamoci-server --example cold_start -- "C:\Program Files\KinaMoci\data" [--warm] [--packs <あとから入れたパックのフォルダ>]
 //! ```
 
 use std::path::PathBuf;
@@ -26,9 +26,16 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let dir = PathBuf::from(&args[0]);
     let warm = args.iter().any(|a| a == "--warm");
+    let packs = args
+        .iter()
+        .position(|a| a == "--packs")
+        .map(|i| PathBuf::from(&args[i + 1]));
     let t = Instant::now();
-    let loaded = engine::load(&dir).expect("engine");
+    let loaded = engine::load(&dir, packs.as_deref()).expect("engine");
     println!("dictionaries: {:?}", t.elapsed());
+    for d in &loaded.dictionaries {
+        println!("  {} (version {})", d.id, d.pack_version);
+    }
     let converter = loaded.converter;
     if warm {
         let t = Instant::now();
