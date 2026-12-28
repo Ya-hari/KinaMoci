@@ -1,8 +1,8 @@
-# no-transform は、Cloudflare がページにスクリプトを差し込まないようにするため。Google のドメインは、Google アナリティクス(worker/analytics.ts)のために許す
+# no-transform は、Cloudflare がページにスクリプトを差し込まないようにするため。Google のドメインは、Google アナリティクス(worker/analytics.ts)のために許す。media-src の blob: は、紹介の動画(src/components/Player.tsx)のため
 /*
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate, no-transform
-  Content-Security-Policy: default-src 'none'; script-src 'self' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: https://www.googletagmanager.com https://*.google-analytics.com; connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src 'self' blob:; img-src 'self' blob: https://www.googletagmanager.com https://*.google-analytics.com; connect-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff
 /assets/*

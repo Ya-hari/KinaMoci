@@ -1,0 +1,37 @@
+.voice {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.wave {
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+}
+
+.wave span {
+  flex: 1 1 0;
+  max-width: 5px;
+  border-radius: 3px;
+  background: #F2DCD5;
+}
+
+.text {
+  /* 狭い画面で 2 行になっても、高さを変えない */
+  min-height: calc(3.2em + 36px);
+  padding: 18px 20px;
+  background: var(--card);
+  border-radius: 3px;
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.draft {
+  color: #9A8E84;
+  text-decoration: underline dotted;
+  text-underline-offset: 5px;
+}

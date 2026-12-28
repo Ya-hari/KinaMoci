@@ -39,5 +39,46 @@ export const inertia = {
   wheelMultiplier: 1,
 } as const
 
-/** ヒーローの打つデモの速さ(2 で 2 倍の速さ) */
+/** 候補の窓の出方 */
+export const popup = {
+  from: { opacity: 0, y: -4, scale: 0.97 },
+  to: { opacity: 1, y: 0, scale: 1 },
+  transition: { duration: 0.14, ease: 'easeOut' },
+} as const
+
+/** ダウンロードのメニュー。行は上から少しずつ遅れて出る */
+export const menu = {
+  panel: { duration: 0.16, ease: 'easeOut' },
+  row: { duration: 0.22, ease: [0.2, 0.8, 0.3, 1.2] },
+  /** 隣の行と、何秒ずらすか */
+  stagger: 0.045,
+  /** ⌄ が回る速さ */
+  arrow: { duration: 0.18 },
+} as const
+
+/** デスクトップの画面 */
+export const desktop = {
+  open: { duration: 0.34, ease: [0.16, 1, 0.3, 1] },
+  close: { duration: 0.3, ease: [0.4, 0, 0.7, 0.2] },
+  /** 開くとき、下の並びのアイコンが 2 回跳ねる */
+  bounce: { y: [0, -16, 0, -6, 0], times: [0, 0.3, 0.55, 0.75, 1], duration: 0.62 },
+  /** 下の並びのアイコンに乗せたとき */
+  hover: { type: 'spring', stiffness: 520, damping: 22, mass: 0.7 },
+  /** 隠し要素で、窓・下の並び・メニューバーの順に崩れ落ちるところ */
+  fall: {
+    window: { y: 560, rotate: 9, transition: { duration: 1.1, ease: [0.5, 0, 0.9, 0.4] } },
+    dock: { y: 200, rotate: -6, transition: { duration: 1, ease: [0.5, 0, 0.9, 0.4], delay: 0.25 } },
+    menuBar: { y: 620, rotate: 4, transition: { duration: 1, ease: [0.5, 0, 0.9, 0.4], delay: 0.45 } },
+  },
+} as const
+
+/** 動画のプレーヤー */
+export const player = {
+  /** さわらないと、何 ms で操作の帯を隠すか */
+  idle: 2200,
+  bar: { duration: 0.3, ease: 'easeOut' },
+  button: { duration: 0.25, ease: [0.2, 1.2, 0.4, 1] },
+} as const
+
+/** トップの打つ動きの速さ(2 で 2 倍の速さ) */
 export const demoSpeed = 1

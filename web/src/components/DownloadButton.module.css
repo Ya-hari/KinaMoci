@@ -1,0 +1,158 @@
+.group {
+  position: relative;
+  display: inline-flex;
+  align-items: stretch;
+}
+
+.ink {
+  --button: var(--ink);
+  --label: var(--bg);
+  --divider: color-mix(in srgb, var(--bg) 22%, var(--ink));
+  --height: 56px;
+}
+
+.accent {
+  --button: var(--accent);
+  --label: #FFFFFF;
+  --divider: color-mix(in srgb, #FFFFFF 22%, var(--accent));
+  --height: 50px;
+  display: flex;
+}
+
+.main,
+.main:hover,
+.toggle {
+  min-height: var(--height);
+  background: var(--button);
+  color: var(--label);
+}
+
+.main {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+  border-radius: 3px 0 0 3px;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ink .main {
+  align-items: flex-start;
+  padding: 0 24px 0 28px;
+  font-size: 16px;
+}
+
+.note {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.toggle {
+  width: 48px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-left: 1px solid var(--divider);
+  border-radius: 0 3px 3px 0;
+  cursor: pointer;
+}
+
+/* 候補の窓(CandidateWindow.module.css)と同じ見た目 */
+.menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 5;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  background: var(--window);
+  border: 1px solid var(--window-line);
+  border-radius: 8px;
+  box-shadow: var(--window-shadow);
+  color: var(--window-ink);
+  font-size: 14px;
+}
+
+.accent .menu {
+  right: 0;
+  left: auto;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 4px;
+  color: var(--window-ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.number,
+.size {
+  font-size: 12px;
+}
+
+.number,
+.os,
+.size {
+  color: var(--window-sub);
+}
+
+.number {
+  width: 12px;
+}
+
+.os {
+  width: 4.6em;
+  font-size: 13px;
+}
+
+.format {
+  font-weight: 700;
+}
+
+.size {
+  margin-left: auto;
+  padding-left: 16px;
+}
+
+.row:is(:hover, :focus) {
+  background: var(--window-accent);
+  color: #FFFFFF;
+  outline: none;
+}
+
+.row:is(:hover, :focus) span {
+  color: inherit;
+}
+
+.proof {
+  margin-top: 4px;
+  padding: 8px 10px 6px;
+  border-top: 1px solid var(--window-line);
+  font-size: 12px;
+  color: var(--window-sub);
+}
+
+@media (max-width: 480px) {
+  .row {
+    gap: 7px;
+    padding: 9px 8px;
+    font-size: 13px;
+  }
+
+  .size {
+    padding-left: 4px;
+  }
+}

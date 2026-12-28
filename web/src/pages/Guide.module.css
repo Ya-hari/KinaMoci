@@ -16,7 +16,7 @@
 
 .heading h1 {
   font-size: 40px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .heading p {
@@ -62,7 +62,7 @@
 .document h2 {
   font-size: clamp(24px, 6vw, 32px);
   line-height: 1.4;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 /* 文書の中の節は h3 から始まる。プライバシーポリシーの h2 と同じ見た目にする */
@@ -72,7 +72,7 @@
   border-top: 1px solid var(--line);
   font-size: 22px;
   line-height: 1.5;
-  font-weight: 900;
+  font-weight: 700;
   color: inherit;
 }
 

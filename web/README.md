@@ -24,6 +24,8 @@ bun preview          # 公開するものと同じ形で見る(先に build す�
 | 動きの速さ、ばねの強さ、慣性の強さ | `src/motion.config.ts`(ここだけで調整できる) |
 | 色 | `src/styles/global.css` の CSS 変数 |
 | ページ | `src/pages/` |
+| トップで打っている様子(見出し、デスクトップ、できること、音声入力)の台本 | `src/demo/` |
+| 紹介の動画と表紙 | `public/media/`(1 ファイル 25 MiB まで) |
 | 急ぎ打ちのお手本の文と、1 文の秒数 | `src/typing/sentences.ts` |
 | 「使い方」に載せる文書 | `build/documents.ts` の `GUIDE_DOCUMENTS` |
 | ドメイン、Cron、ログの設定 | `cloudflare.config.ts` |
@@ -34,6 +36,8 @@ bun preview          # 公開するものと同じ形で見る(先に build す�
 - **ダウンロード:** ボタンはサイトの短い URL につなぎ、`worker/index.ts` が GitHub のリリースのファイルそのものへ 302 で飛ばす。行き先は、上の情報と一緒に KV に保存する。回数は GitHub が数える
   - `/download/windows`、`/download/windows-zip`、`/download/linux`: 最新の正式な版(先行版は含まない)の setup.exe、zip、Linux 版。Linux 版は 0.6.1 から(0.6.0 のものには、入れるスクリプトが入っていない)
   - `/download/0.5.2/windows`、`/download/0.5.2/windows-zip`: その版のもの
+- **紹介の動画:** `src/components/Player.tsx`。Cloudflare の静的なファイルは、途中からの読み込み(Range)に応えない(2026-12-28 に確認)。そのままでは飛ばす操作ができないので、再生を押したときに全部を読み込んでから流す。応えるようになれば、そのまま流す
+- **候補の窓の色:** `src/styles/global.css` の `--window…`。IME 本体の `crates/kinamoci-tsf/src/candidate_look.rs` と同じ値にする
 - **使い方:** ビルドのときに、最新の正式な版のタグから `docs/` の文書を読む。`main` から読まないのは、まだ出ていない機能を載せないため。新しい版を出しただけでは自動の公開は動かないので、出したあとに Cloudflare の画面でもう一度ビルドすると、文書が新しくなる
 - **プライバシーポリシー:** ビルドのときに、リポジトリの直下の `PRIVACY.md` から作る。ないときは `bun run deploy` が止まる
 - **検索と AI のための案内:** `sitemap.xml` は、ビルドのときに各ページの HTML の canonical から作る(`build/sitemap.ts`)。検索に出さないページには noindex を付ける。`robots.txt` と `llms.txt` は `public/` にある。機能や必要なものが変わったら、`llms.txt` も直す
@@ -76,7 +80,7 @@ GitHub の API は、トークンなしだと、同じ IP アドレスからの�
 
 ## ライセンス
 
-コードは、リポジトリのほかの部分と同じ MIT OR Apache-2.0 です。フォント(Zen Kaku Gothic New、Rethink Sans、IBM Plex Mono)は SIL Open Font License 1.1 です。使っているもののライセンスの全文は、ビルドすると `licenses/` にできます。
+コードは、リポジトリのほかの部分と同じ MIT OR Apache-2.0 です。フォント(IBM Plex Sans JP、IBM Plex Sans、IBM Plex Mono、Rethink Sans)は SIL Open Font License 1.1 です。使っているもののライセンスの全文は、ビルドすると `licenses/` にできます。
 
 作るときだけ使う依存には、次のものもあります。どれも Vite と Cloudflare の道具が使うもので、公開するファイルには入りません。
 

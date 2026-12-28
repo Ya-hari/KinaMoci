@@ -1,13 +1,12 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useId, useState } from 'react'
 import type { Platform, Release, ReleaseFile } from '../../shared/releases'
+import { megabytes } from '../lib/format'
 import { disclosure } from '../motion.config'
 import { ActionButton } from './Button'
 import prose from './Prose.module.css'
 import styles from './ReleaseCard.module.css'
 import { usePress } from './usePress'
-
-const CARD_DEPTH = 5
 
 /** OS の枠。shown を true にすると、その OS のファイルがある版のカードに出る */
 const PLATFORMS: { platform: Platform; label: string; shown: boolean }[] = [
@@ -18,15 +17,13 @@ const PLATFORMS: { platform: Platform; label: string; shown: boolean }[] = [
 
 const FILE_LABELS: Record<string, string> = { '.exe': 'インストーラー', '.zip': 'zip 版', '.tar.zst': '実験的' }
 
-const megabytes = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`
-
 export function ReleaseCard({ release, latest }: { release: Release; latest: boolean }) {
   const [open, setOpen] = useState(false)
   const bodyId = useId()
   const reduced = useReducedMotion()
 
   return (
-    <motion.article className={styles.card} {...usePress('card', CARD_DEPTH)}>
+    <motion.article className={styles.card} {...usePress('card')}>
       <div className={styles.heading}>
         <h3 className={styles.version}>{release.version}</h3>
         {latest && <span className={styles.latest}>最新</span>}
@@ -47,13 +44,13 @@ export function ReleaseCard({ release, latest }: { release: Release; latest: boo
             </div>
           )
         })}
-        {(release.hashUrl || release.provenanceUrl) && (
-          <div className={styles.proofs}>
-            {release.hashUrl && <a href={release.hashUrl}>ハッシュ(SHA256SUMS.txt)</a>}
-            {release.provenanceUrl && <a href={release.provenanceUrl}>来歴の証明(sigstore)</a>}
-          </div>
-        )}
       </div>
+      {(release.hashUrl || release.provenanceUrl) && (
+        <div className={styles.proofs}>
+          {release.hashUrl && <a href={release.hashUrl}>ハッシュ(SHA256SUMS.txt)</a>}
+          {release.provenanceUrl && <a href={release.provenanceUrl}>来歴の証明(sigstore)</a>}
+        </div>
+      )}
 
       <div>
         <div id={bodyId}>

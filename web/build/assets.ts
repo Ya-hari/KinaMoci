@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
 
 const WEB = resolve(import.meta.dirname, '..')
-const FONTS = ['zen-kaku-gothic-new', 'rethink-sans', 'ibm-plex-mono']
+const FONTS = ['ibm-plex-sans-jp', 'ibm-plex-sans', 'ibm-plex-mono', 'rethink-sans']
 
 /**
  * 今のブラウザはどれも woff2 を読めるので、同じ字の woff は配らない。

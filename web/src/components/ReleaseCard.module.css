@@ -1,105 +1,92 @@
 .card {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  padding: 28px;
+  gap: 14px;
+  padding: 26px 28px;
   background: var(--card);
-  border: 1.5px solid var(--ink);
-  border-radius: 10px;
-  box-shadow: 0 var(--depth) 0 var(--shadow-ink);
+  border: 1px solid var(--card-line);
+  border-radius: 8px;
 }
 
 .heading {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
+  align-items: baseline;
+  gap: 12px;
 }
 
 .version {
-  font-family: var(--font-latin);
-  font-weight: 800;
-  font-size: 30px;
-  line-height: 1;
+  font-size: 24px;
+  font-weight: 700;
 }
 
 .latest {
-  padding: 3px 8px;
+  padding: 2px 8px;
   background: var(--accent);
-  color: #FFF8E8;
-  border-radius: 3px;
+  border-radius: 4px;
+  color: #FFFFFF;
   font-size: 12px;
   font-weight: 700;
 }
 
 .date {
-  font-size: 14px;
-  color: var(--muted);
+  font-size: 13px;
+  color: var(--muted2);
 }
 
 .summary {
-  font-size: 16px;
-  line-height: 1.8;
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--muted);
 }
 
 .files {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  background: var(--bg);
-  border-radius: 8px;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  font-size: 13px;
 }
 
 .platform {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .os {
-  flex: 0 0 88px;
-  font-size: 13px;
-  font-weight: 700;
+  width: 4.5em;
+  color: var(--muted2);
 }
 
 .file,
 .file:hover {
   display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0 14px;
-  background: var(--card);
-  border: 1.5px solid var(--ink);
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--window-line);
   border-radius: 6px;
   color: var(--ink);
   text-decoration: none;
-  font-size: 14px;
-  font-weight: 700;
 }
 
 .format {
-  padding: 2px 6px;
-  background: var(--panel);
-  color: #FFF8E8;
-  border-radius: 3px;
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-weight: 700;
 }
 
 .size {
-  font-weight: 400;
-  color: var(--muted);
+  color: var(--muted2);
 }
 
 .proofs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
-  padding-top: 4px;
+  gap: 8px 20px;
   font-size: 13px;
+}
+
+.proofs a {
+  color: var(--muted2);
 }
 
 .body {
@@ -123,7 +110,7 @@
 }
 
 .toggle {
-  min-height: 44px;
+  min-height: 38px;
   padding: 0 16px;
-  font-size: 14px;
+  font-size: 13px;
 }

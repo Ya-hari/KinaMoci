@@ -68,7 +68,7 @@
 .release :is(h4, h5, h6) {
   margin-top: 16px;
   font-size: 16px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .release :is(h5, h6) {
@@ -108,7 +108,7 @@
   border-top: 1px solid var(--line);
   font-size: 24px;
   line-height: 1.5;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .document h3 {

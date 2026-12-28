@@ -1,40 +1,50 @@
 .footer {
-  background: var(--panel);
-  color: #D8CBB4;
+  margin-top: 128px;
+  border-top: 1px solid var(--line);
 }
 
 .inner {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 36px 24px 48px;
+  padding: 28px 28px 40px;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  font-size: 14px;
+  gap: 14px 24px;
+  font-size: 13px;
+  color: var(--muted2);
 }
 
 .license {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 4px 12px;
 }
 
 .name {
-  font-family: var(--font-latin);
-  font-weight: 800;
-  font-size: 18px;
-  color: #F3EBDD;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.name svg {
+  width: 18px;
+  height: 20px;
 }
 
 .links {
   display: flex;
   flex-wrap: wrap;
-  gap: 20px;
+  gap: 8px 18px;
 }
 
 .links a {
-  color: #F3EBDD;
+  color: var(--muted2);
+}
+
+.links a:hover {
+  color: var(--ink);
 }

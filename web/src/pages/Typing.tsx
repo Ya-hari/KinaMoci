@@ -133,7 +133,7 @@ export function Typing() {
         </div>
 
         <div className={styles.bottom}>
-          <ActionButton look="plain" className={styles.quit} onClick={() => location.assign('/')}>
+          <ActionButton look="outline" className={styles.quit} onClick={() => location.assign('/')}>
             やめる
           </ActionButton>
           <span className={styles.promise}>打った記録は、送ると決めるまでこのブラウザの外に出ません。</span>
