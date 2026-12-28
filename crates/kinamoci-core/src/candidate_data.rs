@@ -5,19 +5,27 @@
 //!
 //! 変換器に [`Converter::use_candidate_data`](crate::Converter::use_candidate_data) で付けたときだけ使う。付けない
 //! プログラム(IME の DLL)には、表は入らない。
+//!
+//! Wikipedia から作った英語のつづりの表(`data/english/wikipedia-spellings.tsv`)は、ライセンスが CC BY-SA なので埋め込まず、
+//! 別のファイルとして配る。サーバーが読んで [`Converter::attach_spellings`](crate::Converter::attach_spellings) で付ける。
 
 /// 1 つの表。1 行が「見出し・タブ・候補(タブ区切り)」で、見出しのバイト順に並んでいる。`#` の行は先頭にだけある。
 #[derive(Debug, Clone, Copy)]
-pub struct Table(&'static str);
+pub struct Table<'a>(&'a str);
 
-impl Table {
+impl<'a> Table<'a> {
+    /// ファイルから読んだ表。
+    pub fn new(text: &'a str) -> Table<'a> {
+        Table(text)
+    }
+
     /// 見出し `key` の候補(出す順)。なければ空。
-    pub fn get(self, key: &str) -> impl Iterator<Item = &'static str> {
+    pub fn get(self, key: &str) -> impl Iterator<Item = &'a str> {
         self.line(key).unwrap_or("").split('\t').skip(1)
     }
 
     /// 見出しが `key` の行。
-    fn line(self, key: &str) -> Option<&'static str> {
+    fn line(self, key: &str) -> Option<&'a str> {
         let text = self.0;
         let bytes = text.as_bytes();
         // 先頭の説明の行を飛ばす
@@ -57,17 +65,17 @@ fn end_of_line(bytes: &[u8], from: usize) -> usize {
 #[derive(Debug, Clone, Copy)]
 pub struct CandidateData {
     /// 読み → 記号
-    pub symbols: Table,
+    pub symbols: Table<'static>,
     /// 読み → 絵文字
-    pub emoji: Table,
+    pub emoji: Table<'static>,
     /// 読み → 顔文字
-    pub emoticons: Table,
+    pub emoticons: Table<'static>,
     /// 読み → 漢字 1 字
-    pub single_kanji: Table,
+    pub single_kanji: Table<'static>,
     /// よく使う字 → 旧字体・異体字など
-    pub variants: Table,
+    pub variants: Table<'static>,
     /// カタカナ語の読み → 英語のつづり
-    pub loanwords: Table,
+    pub loanwords: Table<'static>,
 }
 
 impl CandidateData {
@@ -110,6 +118,24 @@ mod tests {
                 assert_eq!(table.get(missing).count(), 0);
             }
         }
+    }
+
+    /// 配る Wikipedia の表: 並び順が正しく、カタカナ語の読みと、小文字の英単語の両方を引ける。
+    #[test]
+    fn the_wikipedia_spellings_are_sorted_and_found() {
+        let text = include_str!("../../../data/english/wikipedia-spellings.tsv");
+        let table = Table::new(text);
+        let lines: Vec<&str> = text.lines().filter(|l| !l.starts_with('#')).collect();
+        assert!(lines.len() > 40_000);
+        assert!(lines.is_sorted_by(|a, b| a.split('\t').next() < b.split('\t').next()));
+        for line in lines.iter().step_by(97) {
+            let (key, items) = line.split_once('\t').unwrap();
+            assert_eq!(table.get(key).collect::<Vec<_>>().join("\t"), items);
+        }
+        for (word, spelling) in [("github", "GitHub"), ("iphone", "iPhone"), ("html", "HTML")] {
+            assert_eq!(table.get(word).next(), Some(spelling));
+        }
+        assert_eq!(table.get("computer").count(), 0);
     }
 
     #[test]

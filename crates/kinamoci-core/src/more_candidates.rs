@@ -2,6 +2,8 @@
 //!
 //! 1 位がカタカナ語なら、英語のつづりを 1 位のすぐあとに入れる(`アクセスポイント` → `access point`。[`loanwords`])。
 //!
+//! 1 位が小文字の英単語なら、ふつうの書き方を 1 位のすぐあとに入れる(`github` → `GitHub`。[`usual_style`])。
+//!
 //! ほかは、今までの候補(変換の N-best → ひらがな → カタカナ)のあとに、次の順で足す。
 //!
 //! 1. 読みがぴったり合う記号と絵文字の、はじめの [`FRONT`] 個(後ろに埋もれないように、前に出す)
@@ -10,7 +12,7 @@
 //! 4. 単漢字と、1 位の字を旧字体・異体字にしたもの
 //! 5. 記号・絵文字の残りと、顔文字
 //!
-//! 英語のつづりと 1・4・5 は、変換器に表を付けたときだけ([`candidate_data`](crate::candidate_data))。
+//! 英語のつづり・書き方と 1・4・5 は、変換器に表を付けたときだけ([`candidate_data`](crate::candidate_data))。
 //! 打っている途中(ライブ変換・予測)では使わない。打鍵の時間は変わらない。
 
 use std::collections::HashSet;
@@ -29,6 +31,9 @@ pub const FRONT: usize = 9;
 /// 前に出す中で、絵文字のために空けておく数(記号が多い読みでも、絵文字が見えるように)。
 const FRONT_EMOJI: usize = 4;
 
+/// 英語のつづりを、多くても何個出すか。
+const MAX_SPELLINGS: usize = 3;
+
 /// 前に出さなかった記号と絵文字を、それぞれ多くても何個足すか(`きごう`・`はた` などは、とても多い)。
 pub const MAX_REST: usize = 100;
 
@@ -41,7 +46,15 @@ pub fn append(converter: &Converter, reading: &str, list: &mut Vec<String>) -> H
     let first = list.first().cloned().unwrap_or_default();
     let mut marks = HashSet::new();
 
-    let mut english = data.map_or_else(Vec::new, |d| loanwords(d.loanwords, &segments));
+    let more = converter.spellings();
+    // Wikipedia の表は語が多いので、1 位がカタカナで始まるときだけ使う(`がん` → `癌` に、関係のない英語を足さない)
+    let katakana = first.starts_with(|c| ('ァ'..='ヶ').contains(&c));
+    let tables: Vec<Table> = data
+        .map(|d| d.loanwords)
+        .into_iter()
+        .chain(more.filter(|_| katakana))
+        .collect();
+    let mut english = loanwords(&tables, &segments);
     english.retain(|e| !list.contains(&e.text));
     marks.extend(english.iter().map(|e| e.text.clone()));
     // 1 位がその語のカタカナのときだけ、1 位のすぐあとに出す(`がん` → `癌` のときの `gun` は、じゃまになる)
@@ -50,6 +63,18 @@ pub fn append(converter: &Converter, reading: &str, list: &mut Vec<String>) -> H
         list.len().min(1)..list.len().min(1),
         front.into_iter().map(|e| e.text),
     );
+    if let Some(styled) = more.and_then(|table| usual_style(table, &first)) {
+        // 後ろのほうにもうあるなら(`html` の大文字の形)、2 番目に動かす
+        match list.iter().position(|c| *c == styled) {
+            Some(at) => {
+                list.remove(at);
+            }
+            None => {
+                marks.insert(styled.clone());
+            }
+        }
+        list.insert(1, styled);
+    }
 
     let mut seen: HashSet<String> = list.iter().cloned().collect();
     // 新しく足したら `true`
@@ -125,7 +150,10 @@ struct Loanword {
 /// 文節の頭の語(いくつかの語の並びでもよい。`アクセス` + `ポイント`)の、英語のつづり。いちばん長く表にある読みだけを使う。
 ///
 /// 後ろに残る語は、かなのままのもの(助詞など)だけ。1 語ずつの英語をつなげて作ることはしない(違うつづりになりやすい)。
-fn loanwords(table: Table, segments: &[Segment]) -> Vec<Loanword> {
+///
+/// 表がいくつかあるときは、いちばん長い読みを、前の表から順に出す(大文字と小文字だけが違うつづりは、前の表のものだけ)。
+/// 多くても [`MAX_SPELLINGS`] 個。
+fn loanwords(tables: &[Table], segments: &[Segment]) -> Vec<Loanword> {
     for n in (1..=segments.len()).rev() {
         let (word, rest) = segments.split_at(n);
         if rest.iter().any(|s| s.surface != s.reading) {
@@ -134,18 +162,38 @@ fn loanwords(table: Table, segments: &[Segment]) -> Vec<Loanword> {
         let reading: String = word.iter().map(|s| s.reading.as_str()).collect();
         let tail: String = rest.iter().map(|s| s.surface.as_str()).collect();
         let katakana = kana::hiragana_to_katakana(&reading) + &tail;
-        let found: Vec<Loanword> = table
-            .get(&reading)
-            .map(|spelling| Loanword {
-                text: format!("{spelling}{tail}"),
-                katakana: katakana.clone(),
-            })
-            .collect();
-        if !found.is_empty() {
-            return found;
+        let mut spellings: Vec<&str> = Vec::new();
+        for spelling in tables.iter().flat_map(|t| t.get(&reading)) {
+            if !spellings.iter().any(|s| s.eq_ignore_ascii_case(spelling)) {
+                spellings.push(spelling);
+            }
+        }
+        if !spellings.is_empty() {
+            return spellings
+                .into_iter()
+                .take(MAX_SPELLINGS)
+                .map(|spelling| Loanword {
+                    text: format!("{spelling}{tail}"),
+                    katakana: katakana.clone(),
+                })
+                .collect();
         }
     }
     Vec::new()
+}
+
+/// 1 位 `first` が、小文字の英単語(後ろに助詞などが続いてもよい)なら、ふつうの書き方にしたもの(`githubを` → `GitHubを`)。
+fn usual_style(table: Table, first: &str) -> Option<String> {
+    let end = first
+        .find(|c: char| !c.is_ascii_lowercase())
+        .unwrap_or(first.len());
+    let (word, tail) = first.split_at(end);
+    // `git-lfs` や `web2` の一部は、替えない
+    if word.is_empty() || tail.starts_with(|c: char| c.is_ascii()) {
+        return None;
+    }
+    let style = table.get(word).next()?;
+    Some(format!("{style}{tail}"))
 }
 
 /// 打ったローマ字の英数字の形: `neko`・`Neko`・`NEKO`・`ｎｅｋｏ`・`ＮＥＫＯ`。英字がなければ空。
@@ -411,6 +459,52 @@ mod tests {
             assert_eq!(list[1], english, "{list:?}");
             assert_eq!(list[2], reading, "今までの候補は、そのまま続く");
             assert!(marks.contains(english) && !marks.contains(first));
+        }
+    }
+
+    #[test]
+    fn the_wikipedia_table_adds_spellings_and_usual_styles() {
+        let converter = mini_with(&[
+            ("ぐらふぁな", 1, 1, 100, "グラファナ"),
+            ("あくせす", 1, 1, 100, "アクセス"),
+            ("がん", 1, 1, 100, "癌"),
+        ]);
+        converter.use_candidate_data();
+        converter.attach_spellings(
+            "# 見出し\ngithub\tGitHub\nあくせす\tAccess\tAXS\nがん\tGunn\nぐらふぁな\tGrafana\n"
+                .into(),
+        );
+        let (list, marks) = appended(&converter, "ぐらふぁな", "グラファナ");
+        assert_eq!(list[1], "Grafana");
+        assert!(marks.contains("Grafana"));
+        // 前からある表のつづりが先。大文字と小文字だけの違いは、重ねない
+        let (list, _) = appended(&converter, "あくせす", "アクセス");
+        assert_eq!(list[1..3], ["access", "AXS"]);
+        assert!(!list.contains(&"Access".to_string()));
+        // 1 位がカタカナでなければ、Wikipedia の表は使わない
+        let (list, _) = appended(&converter, "がん", "癌");
+        assert!(!list.contains(&"Gunn".to_string()));
+
+        // 小文字で打った語は、1 位はそのまま、2 番目にふつうの書き方
+        for (first, styled) in [("github", "GitHub"), ("githubを", "GitHubを")] {
+            let mut list = vec![first.to_string(), "ほか".into()];
+            let marks = append(&converter, "ぎてゅｂ", &mut list);
+            assert_eq!(list[..3], [first, styled, "ほか"]);
+            assert!(marks.contains(styled));
+        }
+        // もうある候補は、2 番目に動かす。覚えられるまま
+        let mut list = vec!["github".to_string(), "ほか".into(), "GitHub".into()];
+        let marks = append(&converter, "ぎてゅｂ", &mut list);
+        assert_eq!(list[..3], ["github", "GitHub", "ほか"]);
+        assert_eq!(list.iter().filter(|c| *c == "GitHub").count(), 1);
+        assert!(!marks.contains("GitHub"));
+        for first in ["github-x", "github2", "GitHub", "gitlab", "を"] {
+            let mut list = vec![first.to_string()];
+            append(&converter, "ぎてゅｂ", &mut list);
+            assert!(
+                !list[1..].iter().any(|c| c.starts_with("GitHub")),
+                "{first}"
+            );
         }
     }
 

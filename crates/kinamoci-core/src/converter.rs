@@ -12,7 +12,7 @@ use std::sync::{Arc, OnceLock, RwLock};
 use kinamoci_dict::ngram::NgramModel;
 use kinamoci_dict::{Connection, Dictionary};
 
-use crate::candidate_data::CandidateData;
+use crate::candidate_data::{CandidateData, Table};
 use crate::lattice::{Lattice, Node, Origin, UnknownWord};
 use crate::penalty::{Penalties, PosKinds};
 use crate::ranked::RankedWord;
@@ -201,6 +201,8 @@ pub struct Converter {
     pub(crate) first_words: OnceLock<crate::predict::FirstWords>,
     /// 候補に足す記号・絵文字などの表。付けなければ使わない
     candidate_data: OnceLock<CandidateData>,
+    /// Wikipedia から作った英語のつづりの表([`Converter::attach_spellings`])
+    spellings: OnceLock<String>,
     /// 打ったキーが英語か日本語かを見分ける表。付けなければ、見分けない
     typed_lang: OnceLock<TypedLang>,
 }
@@ -273,6 +275,7 @@ impl Converter {
             language_model: OnceLock::new(),
             first_words: OnceLock::new(),
             candidate_data: OnceLock::new(),
+            spellings: OnceLock::new(),
             typed_lang: OnceLock::new(),
         })
     }
@@ -280,6 +283,16 @@ impl Converter {
     /// Space で変換したときの候補に、埋め込みの記号・絵文字・顔文字・単漢字・異体字の表を使う。
     pub fn use_candidate_data(&self) {
         self.candidate_data.get_or_init(CandidateData::builtin);
+    }
+
+    /// Wikipedia から作った英語のつづりの表(`data/english/wikipedia-spellings.tsv` の中身)を付ける。2 回目からは何もしない。
+    pub fn attach_spellings(&self, table: String) -> bool {
+        self.spellings.set(table).is_ok()
+    }
+
+    /// 付けた、英語のつづりの表。
+    pub(crate) fn spellings(&self) -> Option<Table<'_>> {
+        self.spellings.get().map(|text| Table::new(text))
     }
 
     /// 候補に足す記号・絵文字などの表([`Converter::use_candidate_data`] を呼んだときだけ)。

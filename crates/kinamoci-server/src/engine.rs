@@ -41,6 +41,9 @@ pub const LANGUAGE_MODEL_FILE: &str = "lm.kmlm";
 /// 打ったキーが英語か日本語かを見分ける表(`data/english/typed-lang.tsv`)。なくても動く。
 pub const TYPED_LANG_FILE: &str = "typed-lang.tsv";
 
+/// 候補に出す英語のつづりの表(`data/english/wikipedia-spellings.tsv`。CC BY-SA なので、プログラムに埋め込まない)。なくても動く。
+pub const SPELLINGS_FILE: &str = "wikipedia-spellings.tsv";
+
 /// 読み込んだエンジン。
 pub struct Loaded {
     pub converter: Converter,
@@ -86,6 +89,7 @@ pub fn load(data_dir: &Path) -> Result<Loaded, String> {
     converter.set_penalties(Penalties::default());
     converter.use_candidate_data();
     attach_typed_lang(data_dir, &converter)?;
+    attach_spellings(data_dir, &converter)?;
     Ok(Loaded {
         converter,
         dictionaries: infos,
@@ -122,6 +126,17 @@ fn attach_typed_lang(data_dir: &Path, converter: &Converter) -> Result<(), Strin
         .and_then(|text| TypedLang::parse(&text))
         .map_err(|e| format!("英語の見分けの表 {} を開けません: {e}", path.display()))?;
     converter.attach_typed_lang(table);
+    Ok(())
+}
+
+/// `data_dir` に、英語のつづりの表があれば、読んで変換器に付ける。なければ、その候補が出ないだけ。
+fn attach_spellings(data_dir: &Path, converter: &Converter) -> Result<(), String> {
+    let path = data_dir.join(SPELLINGS_FILE);
+    if path.exists() {
+        let table = std::fs::read_to_string(&path)
+            .map_err(|e| format!("英語のつづりの表 {} を開けません: {e}", path.display()))?;
+        converter.attach_spellings(table);
+    }
     Ok(())
 }
 

@@ -74,6 +74,7 @@ notices = []
 # - 本文の約 1 割(692,823 記事)から、語ごとの、出た記事の数と書き方を数えた。文章は含まない
 # - 英語版 Wikipedia の語の一覧(data/english/wikipedia-words.tsv)と、そこから作る辞書パック(english-wiki.kmdic)に使う。どちらも CC BY-SA 4.0
 # - EJDict-hand(CC0)・自作の一覧の辞書や、Tatoeba(CC BY)の表とは、ファイルを分ける。作り方は scripts/corpus/enwiki.py
+# - 英語のつづりの表(data/english/wikipedia-spellings.tsv)にも使う。日本語版の 2026-12-01 の題と言語間のリンクも使う。作り方は scripts/corpus/wiki_spellings.py
 
 [sources.zipcode]
 name = "日本郵便 郵便番号データ(KEN_ALL、UTF-8 版)"

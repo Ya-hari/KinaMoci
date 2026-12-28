@@ -55,6 +55,7 @@ DATA_FILES=(
     mozc.kmcon
     lm.kmlm
     typed-lang.tsv
+    wikipedia-spellings.tsv
 )
 
 for d in "${DATA_FILES[@]}"; do
@@ -139,7 +140,7 @@ install -m 0644 "${THIRD_PARTY_LICENSES}" "${STAGE}/usr/share/licenses/kinamoci/
     {
         echo "# 辞書と言語モデルのライセンス"
         echo ""
-        echo "usr/share/kinamoci/data/ の辞書・連接表・言語モデル(lm.kmlm)・英語の見分けの表(typed-lang.tsv)の出典です。同梱が必要な文書は usr/share/licenses/kinamoci/data/ にあります。"
+        echo "usr/share/kinamoci/data/ の辞書・連接表・言語モデル(lm.kmlm)・英語の見分けの表(typed-lang.tsv)・英語のつづりの表(wikipedia-spellings.tsv)の出典です。同梱が必要な文書は usr/share/licenses/kinamoci/data/ にあります。"
         echo ""
         "${DICTOOL}" licenses "${DATA_FILES[@]}" --format markdown
     } > "${STAGE}/usr/share/licenses/kinamoci/DATA-LICENSES.md"
