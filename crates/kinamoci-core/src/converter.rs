@@ -141,13 +141,17 @@ const LONG_ENGLISH_READING: usize = 4;
 
 /// 設定(`packs.<名前>`)でオンオフできる辞書パックの名前(META の `name`)と、既定で使うか。
 /// 基本の辞書はいつも使い、英単語の辞書は [`Converter::set_english_enabled`] で決める。
-pub const SWITCHABLE_PACKS: [(&str, bool); 5] = [
+pub const SWITCHABLE_PACKS: [(&str, bool); 6] = [
     ("sudachi", true),
+    (JMDICT, true),
     ("zipcode", true),
     ("names", true),
     (LITERATURE, false),
     (OTAKU, true),
 ];
+
+/// ふつうの言葉のパック(JMdict)の名前。
+const JMDICT: &str = "jmdict";
 
 /// 文学パックの名前。
 const LITERATURE: &str = "literature";
@@ -344,9 +348,9 @@ impl Converter {
         self.english_enabled.store(enabled, Ordering::Relaxed);
     }
 
-    /// 打ち間違いを直した先に使わない辞書か(文学パックとオタクパック。直した語を、古い表記やあだ名の正式名にしない)。
+    /// 打ち間違いを直した先に使わない辞書か(JMdict・文学・オタクのパック。直した語を、あまり使わない語、古い表記、あだ名の正式名にしない)。
     pub(crate) fn never_corrects(&self, index: usize) -> bool {
-        [LITERATURE, OTAKU]
+        [JMDICT, LITERATURE, OTAKU]
             .iter()
             .any(|name| self.switch_of(name).and_then(|s| s.index) == Some(index))
     }
@@ -1115,6 +1119,7 @@ mod tests {
 
         let converter = mini_with_packs(&[
             ("sudachi", &[("ほげ", "保下")]),
+            ("jmdict", &[("ほげ", "帆毛")]),
             ("zipcode", &[("ほげ", "保気")]),
             ("english", &[("ぷｓｈ", "push")]),
             ("english-wiki", &[("ぢｓこｒｄ", "discord")]),

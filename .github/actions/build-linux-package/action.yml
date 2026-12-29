@@ -53,6 +53,10 @@ runs:
           --source zipcode --name zipcode --description "日本郵便 郵便番号データ(地名)" \
           --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic \
           --connection build/mozc.kmcon -o build/zipcode.kmdic
+        target/release/kinamoci-dictool build-pack data/packs/jmdict.tsv \
+          --source jmdict --name jmdict --description "JMdict から選んだ、ほかの辞書にない言葉" \
+          --extra-cost 1000 --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic \
+          --base build/zipcode.kmdic --connection build/mozc.kmcon -o build/jmdict.kmdic
         target/release/kinamoci-dictool build-pack data/packs/literature.tsv \
           --source aozora --name literature --description "青空文庫のルビから作った、小説の古い表記" \
           --sources-dir data/packs --extra-cost 4000 --base build/base-mozc.kmdic --base build/sudachi.kmdic \

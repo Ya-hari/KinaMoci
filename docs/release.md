@@ -107,6 +107,8 @@ scripts/release/insert-contributors.sh notes.md contributors.md > notes-new.md
 
 地名パック(`zipcode.kmdic`)は、リリースのビルドで、リポジトリの `data/packs/zipcode.tsv` から作る(`kinamoci-dictool build-pack`。ネットワークは使わない。郵便番号データは毎月更新され、古い版は配られないので、リリースのたびには取り直さない)。TSV を作り直すのは、`scripts/fetch/zipcode.sh` と `import-zipcode` で、[packs.md](packs.md) を見る。基本の辞書にある語を除くので、`--base` には、`base-mozc.kmdic` と `sudachi.kmdic` の両方を渡す。
 
+ふつうの言葉のパック(`jmdict.kmdic`)は、リポジトリの `data/packs/jmdict.tsv` から作る(ネットワークは使わない)。`build-pack` には `--extra-cost 1000` を渡す。JMdict を新しくしたら、[packs.md](packs.md) の手順で作り直す。
+
 文学パック(`literature.kmdic`)も、リポジトリの `data/packs/literature.tsv` から作る(ネットワークは使わない)。`build-pack` には `--extra-cost 4000` を渡す。作り直し方は [packs.md](packs.md)。
 
 オタクパック(`otaku.kmdic`)は、手で書いた `data/packs/otaku.tsv` から作る。読みと表記だけの表なので、`build-pack` に `--words` と `--extra-cost -5000` を渡す(理由は [packs.md](packs.md))。語の足し方は [data/packs/otaku/README.md](../data/packs/otaku/README.md)。

@@ -57,7 +57,7 @@ foreach ($path in $binaries + (Join-Path $OnnxRuntimeDir 'onnxruntime.dll')) {
 # 版の情報(製品名・版・説明・著作権)が入っていること。コード署名の申し込みで要る
 & (Join-Path $PSScriptRoot 'check-version-info.ps1') -Version $Version -Files $binaries
 
-$data = 'base-mozc.kmdic', 'sudachi.kmdic', 'zipcode.kmdic', 'english.kmdic', 'english-wiki.kmdic', 'english-wiktionary.kmdic', 'names.kmdic', 'literature.kmdic', 'otaku.kmdic', 'mozc.kmcon', 'lm.kmlm', 'typed-lang.tsv', 'wikipedia-spellings.tsv', 'zenz.gguf', 'zenz.gguf.meta.json'
+$data = 'base-mozc.kmdic', 'sudachi.kmdic', 'jmdict.kmdic', 'zipcode.kmdic', 'english.kmdic', 'english-wiki.kmdic', 'english-wiktionary.kmdic', 'names.kmdic', 'literature.kmdic', 'otaku.kmdic', 'mozc.kmcon', 'lm.kmlm', 'typed-lang.tsv', 'wikipedia-spellings.tsv', 'zenz.gguf', 'zenz.gguf.meta.json'
 foreach ($d in $data) { Add-File (Join-Path $DataDir $d) "data\$d" }
 
 # bin\ と data\ の SHA-256 の一覧。install.ps1 が、入れ直しのとき、270MB の辞書を読み直さずに「同じ内容か」を決めるのに使う

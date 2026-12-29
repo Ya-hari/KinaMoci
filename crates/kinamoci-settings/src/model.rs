@@ -66,9 +66,14 @@ pub struct PackRow {
 }
 
 /// 「辞書パック」のページに出す辞書(ID・名前・説明)。
-const PACKS: [(&str, &str, &str); 9] = [
+const PACKS: [(&str, &str, &str); 10] = [
     ("mozc", "Mozc", "基本の辞書"),
     ("sudachi", "Sudachi", "Mozc にない名詞を足す"),
+    (
+        "jmdict",
+        "ふつうの言葉",
+        "ほかの辞書にない言葉や言い回し(「環状交差点」「枚挙に暇がない」など)を足す",
+    ),
     ("zipcode", "地名", "郵便番号データの町の名前などを足す"),
     ("english", "英単語", "日本語と英語を自動で見分けるのに使う"),
     (
