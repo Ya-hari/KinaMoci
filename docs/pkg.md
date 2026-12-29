@@ -486,7 +486,7 @@ INSERT INTO pkg_downloads (file, count) VALUES (?1, 1)
 1. 管理画面の D1 で、データベース `kinamoci-pkg` を作る
 2. 出てきた ID を、`web/pkg/cloudflare.config.ts` の `bindings.d1({ id: '…', name: 'kinamoci-pkg' })` に書く(ID は秘密ではない)。PR でよい
 3. `web/pkg` で `bunx cf d1 migrations apply <ID>` を実行し、表を作る
-4. `web` で `bun run deploy:pkg` を実行する。Worker と 4 つのルートができる。D1 の ID がないときと、数える設定なのに `PRIVACY.md` に `pkg.kinamoci.app` のことがないときは、止まる
+4. `web` で `bun run deploy:pkg --routes` を実行する。Worker と 4 つのルートができる。D1 の ID がないときと、数える設定なのに `PRIVACY.md` に `pkg.kinamoci.app` のことがないときは、止まる
 5. 管理画面の Worker `kinamoci-pkg` → Settings → Domains & Routes で、**4 つのルートを、どれも「Fail open」にする。** 設定のファイルには書けない
 6. 同じ Settings の Observability で、Workers Logs がオフになっているか見る
 
@@ -510,10 +510,31 @@ INSERT INTO pkg_downloads (file, count) VALUES (?1, 1)
 **3. 数え始める**(ポリシーがサイトに出たあと、RC を出す前)
 
 1. `web/pkg/cloudflare.config.ts` の `COUNTING` を `'on'` にする PR をマージし、`bun run deploy:pkg` を実行する
-2. ルートの「Fail open」が残っているか見る(もう一度公開したときに戻らないかは未確認なので、公開のたびに見る)
+2. 4 つのルートが失敗オープン(Fail open)か確かめる(下の「公開し直すとき」)
 3. RC が出たら、D1 の `pkg_downloads` に行ができているか見る
 
 止めるときは、`'off'` に戻して、もう一度公開する。
+
+**公開し直すとき**
+
+`cf deploy` は、公開のたびにルートを設定の内容で置き換え、**失敗クローズに戻す**(2026-12-28 に起きた。[Cloudflare への報告](https://github.com/cloudflare/workers-sdk/issues/17151))。失敗クローズのままだと、アカウントの無料枠(1 日 10 万回)を使い切ったときに、ファイルの代わりにエラー 1027 が返る。設定のファイルには、失敗オープンを書けない。
+
+| したいこと | コマンド(`web` で) | ルート |
+|---|---|---|
+| Worker のコードや `COUNTING` を変える | `bun run deploy:pkg` | 触らない |
+| ルートやログの設定を変える | `bun run deploy:pkg --routes` | 失敗クローズに戻るので、管理画面で 4 つとも失敗オープンに直す |
+
+どちらも、`--dry-run` を付けると公開せずに確かめられる。
+
+公開のあと、4 つとも失敗オープンかを `bun run check:pkg-routes` で確かめる。1 つでも違えば、エラーで止まる。`deploy:pkg` も最後に同じ確認をし、トークンがなければ「未確認」と出してエラーで終わる(公開は済んでいる)。トークンは、画面にも履歴にも残らないように、PowerShell 7 で次のように渡す。
+
+```powershell
+$env:KINAMOCI_ROUTES_TOKEN = Read-Host "トークン" -MaskInput
+bun run check:pkg-routes
+Remove-Item Env:KINAMOCI_ROUTES_TOKEN
+```
+
+トークンは、管理画面の API tokens で作る。対象はゾーン `kinamoci.app` だけ、権限は **Workers Routes の Read** だけにする。ファイルには書かない。
 
 ### 置き場所の比べ方
 

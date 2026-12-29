@@ -1,16 +1,14 @@
 import { bindings, defineConfig, triggers } from 'cf/config'
+import { ROUTES, WORKER } from './routes.ts'
 import * as entrypoint from './worker.ts' with { type: 'cf-worker' }
-
-/** 本体のファイルがあるところだけ。一覧のファイル(InRelease、repomd.xml、index.json など)は R2 から直接出す */
-const ROUTES = ['apt/pool', 'rpm/stable/x86_64/Packages', 'rpm/rc/x86_64/Packages', 'packs/files']
 
 export default defineConfig({
   worker: {
-    name: 'kinamoci-pkg',
+    name: WORKER,
     compatibilityDate: '2026-12-01',
     entrypoint,
-    // 公開したら、ルートごとに管理画面で「Fail open」にする(ここには書けない)
-    triggers: ROUTES.map((path) => triggers.fetch({ pattern: `pkg.kinamoci.app/${path}/*`, zone: 'kinamoci.app' })),
+    // ルートを変えたら、bun run deploy:pkg --routes で公開し、管理画面で「失敗オープン」に直す(ここには書けない)
+    triggers: ROUTES.map((pattern) => triggers.fetch({ pattern, zone: 'kinamoci.app' })),
     workersDev: false,
     previewUrls: false,
     // 新しい Worker は、書かないとアクセスの記録(IP アドレスも入る)が残るので、必ず切っておく
