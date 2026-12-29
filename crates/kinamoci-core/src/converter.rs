@@ -130,9 +130,10 @@ impl Conversion {
     }
 }
 
-/// 英語版 Wikipedia から作った語(名前など)の辞書パックの名前。CC BY-SA なので、英単語の辞書とは分ける。
+/// 英単語の辞書に足す辞書パックの名前。英語版 Wikipedia から作った語(名前など)と、英語版 Wiktionary から作った語。
+/// どちらも CC BY-SA なので、英単語の辞書とは分ける。
 /// 語が多いので、打っている途中の英単語かどうか([`Converter::english_prefix`])には使わない(打ち間違いの直しが止まるため)。
-const ENGLISH_WIKI: &str = "english-wiki";
+const ENGLISH_ADDED: [&str; 2] = ["english-wiki", "english-wiktionary"];
 
 /// 続くキーとつながると拗音になるときも、英単語の終わりとみなす読みの長さ(最後の英字を含む)。
 /// これより短いと、日本語の一部と重なりやすい(`got` の `ごｔ`、`sir` の `しｒ`、`hiker` の `ひけｒ`)。
@@ -187,8 +188,8 @@ pub struct Converter {
     imported: RwLock<Arc<[Arc<Dictionary>]>>,
     /// 英単語の辞書の番号(辞書パックの名前が `english`)
     english: Option<usize>,
-    /// 英語版 Wikipedia の語の辞書の番号([`ENGLISH_WIKI`])。英単語の辞書と一緒にオン・オフする
-    english_wiki: Option<usize>,
+    /// 英単語の辞書に足した辞書の番号([`ENGLISH_ADDED`])。英単語の辞書と一緒にオン・オフする
+    english_added: [Option<usize>; ENGLISH_ADDED.len()],
     /// 英単語の辞書を使うか(設定 `conversion.english_detect`。サーバーが切り替える)
     english_enabled: AtomicBool,
     /// 設定でオンオフできる辞書パック([`SWITCHABLE_PACKS`] の順)
@@ -262,7 +263,7 @@ impl Converter {
             user_dictionary: OnceLock::new(),
             imported: RwLock::new(Arc::new([])),
             english: named("english"),
-            english_wiki: named(ENGLISH_WIKI),
+            english_added: ENGLISH_ADDED.map(named),
             english_enabled: AtomicBool::new(true),
             packs: SWITCHABLE_PACKS.map(|(name, enabled)| PackSwitch {
                 index: named(name),
@@ -312,17 +313,22 @@ impl Converter {
             .filter(|_| self.english_enabled.load(Ordering::Relaxed))
     }
 
-    /// `index` 番目が、英単語の辞書か(足した [`ENGLISH_WIKI`] も含む)。
+    /// `index` 番目が、英単語の辞書か(足した [`ENGLISH_ADDED`] も含む)。
     pub fn is_english_dictionary(&self, index: usize) -> bool {
-        self.english == Some(index) || self.english_wiki == Some(index)
+        self.english == Some(index) || self.english_added.contains(&Some(index))
+    }
+
+    /// 英単語の辞書の番号(足したものも含む)。
+    fn english_indexes(&self) -> impl Iterator<Item = usize> {
+        std::iter::once(self.english)
+            .chain(self.english_added)
+            .flatten()
     }
 
     /// 使っている英単語の辞書(足したものも含む)。
     fn english_dictionaries(&self) -> impl Iterator<Item = &Dictionary> {
         let enabled = self.english_enabled.load(Ordering::Relaxed);
-        [self.english, self.english_wiki]
-            .into_iter()
-            .flatten()
+        self.english_indexes()
             .filter(move |_| enabled)
             .map(|i| &self.dictionaries[i])
     }
@@ -557,7 +563,7 @@ impl Converter {
         let english = self.english_enabled.load(Ordering::Relaxed);
         if english {
             crate::romaji_word::add_nodes(&mut lattice, self.unknown);
-            for index in [self.english, self.english_wiki].into_iter().flatten() {
+            for index in self.english_indexes() {
                 crate::romaji_word::add_keyed_words(&mut lattice, &self.dictionaries[index], index);
             }
         }
@@ -1079,18 +1085,24 @@ mod tests {
         let converter = mini_with_packs(&[
             ("english", &[("ぷｓｈ", "push")]),
             ("english-wiki", &[("ぢｓこｒｄ", "discord")]),
+            ("english-wiktionary", &[("こでｃ", "codec")]),
         ]);
         for index in 0..converter.dictionaries().len() {
             assert_eq!(converter.is_english_dictionary(index), index > 0);
         }
-        assert!(converter.is_english_word("ぷｓｈ") && converter.is_english_word("ぢｓこｒｄ"));
+        assert!(
+            ["ぷｓｈ", "ぢｓこｒｄ", "こでｃ"]
+                .iter()
+                .all(|w| converter.is_english_word(w))
+        );
         assert!(converter.english_word_ends("ぢｓこｒｄ", "discord", false));
         assert!(converter.english_prefix("ぷｓ"));
-        assert!(!converter.english_prefix("ぢｓ"));
+        assert!(!converter.english_prefix("ぢｓ") && !converter.english_prefix("こで"));
         assert_eq!(converter.convert("ぢｓこｒｄ").text(), "discord");
+        assert_eq!(converter.convert("こでｃ").text(), "codec");
         converter.set_english_enabled(false);
         assert!(!converter.is_english_word("ぢｓこｒｄ"));
-        assert!(converter.is_disabled(1) && converter.is_disabled(2));
+        assert!((1..4).all(|index| converter.is_disabled(index)));
         assert_ne!(converter.convert("ぢｓこｒｄ").text(), "discord");
     }
 
@@ -1106,6 +1118,7 @@ mod tests {
             ("zipcode", &[("ほげ", "保気")]),
             ("english", &[("ぷｓｈ", "push")]),
             ("english-wiki", &[("ぢｓこｒｄ", "discord")]),
+            ("english-wiktionary", &[("こでｃ", "codec")]),
             ("names", &[("ほげ", "保毛")]),
             ("literature", &[("ほげ", "帆影")]),
             ("otaku", &[("ほげ", "ホゲ太郎")]),

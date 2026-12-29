@@ -278,3 +278,158 @@ evernote
 roblox
 chromebook	n
 airpods
+#
+# 英語まじりの文で崩れた語(2026-12-29 に測って足した)
+airtable
+applet
+argocd
+axios
+backoff
+backpropagation
+bazel
+beethoven		Beethoven
+bezos		Bezos
+bios
+bot
+centos
+certbot
+chmod
+chocolatey
+chown
+circleci
+clickhouse
+cmd
+cobol
+codespace
+containerd
+cors
+csrf
+cygwin
+debuff
+deliverable
+dlc
+drizzle
+drupal
+dynamodb
+eminem		Eminem
+enum
+fargate
+fastapi
+finetuning
+firestore
+firmware
+fluentd
+fortnite		Fortnite
+fullname
+hadoop
+happybirthday
+haproxy
+huggingface
+intellij
+ipython
+istio
+iterator
+jvm
+jwt
+keras
+langchain
+malloc
+mariadb
+memcached
+mingw
+minify
+mobx
+msvc
+msys
+mypy
+nim
+nuxt
+oauth
+offboarding
+ollama
+onnx
+openid
+pipenv
+podman
+proxmox
+pyenv
+qemu
+quantization
+rabbitmq
+rollup
+rubocop
+runbook
+segfault
+sequelize
+sharding
+sitemap
+sklearn
+softmax
+sourcetree
+splatoon		Splatoon
+stallman		Stallman
+stdin
+stdout
+struct
+submodule
+tensor
+thankyou
+tokenizer
+torvalds		Torvalds
+traefik
+trpc
+turing		Turing
+twilio
+typedef
+uber		Uber
+valorant		Valorant
+vuejs
+webrtc
+winget
+xcode
+xss
+zapier
+zendesk
+zig
+#
+# 同じく崩れた語のうち、全部かなとして読める綴り。日本語が英語に化けないかを 1 語ずつ測り、化けないものだけ
+# (外した語: 「看板」の kanban、「〜が目を」の game、「朝なら」の asana、memo・node・camera など。docs/english-pack.md)
+adele	k	Adele
+beyonce	k	Beyonce
+biome	k
+cache	k
+chicago	k	Chicago
+code	k
+coffee	k
+coroutine	k
+cuda	k
+favicon	k
+gitea	k
+icon	k
+inference	k
+invite	k
+julia	k
+late	k
+lennon	k	Lennon
+lesson	k
+london	k	London
+lua	k
+maintenance	k
+makefile	k
+maven	k
+message	k
+minikube	k
+monorepo	k
+movie	k
+nice	k
+nolan	k	Nolan
+office	k
+openapi	k
+page	k
+pulumi	k
+rihanna	k	Rihanna
+sale	k
+sudo	k
+tarantino	k	Tarantino
+uefi	k
+weapon	k

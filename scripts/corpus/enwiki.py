@@ -220,6 +220,10 @@ def words(args):
     terms = [l.split("\t")[0].strip() for l in open(args.terms, encoding="utf-8") if l.strip() and l[0] != "#"]
     known = entries(args, None, "known")
     have = {surface for _, surface in known}
+    if args.only:  # Wiktionary の語を足すときは、もうある Wikipedia の語も「知っている語」
+        known += entries(args, [l.rstrip("\n") for l in open(args.wikipedia, encoding="utf-8") if l[0] != "#"], "wikipedia")
+        have = {surface for _, surface in known}
+        only = {l.split("\t", 1)[0] for l in open(args.only, encoding="utf-8") if l[0] != "#"}
     readings = {reading for reading, _ in known}
     listed = {t.lower() for t in terms}
 
@@ -227,6 +231,8 @@ def words(args):
         w for w, (n, *_) in lex.items()
         if n >= args.min_articles and re.fullmatch(r"[a-z]{3,20}", w) and w not in have and w not in listed
     ]
+    if args.only:  # 本文では大文字で始めるほうが多い語(人の名前など)は、入れない
+        candidates = [w for w in candidates if w in only and not (lex[w][1] != w and lex[w][2] >= 0.5)]
     # 全部かなとして読める語(`online` は「おんぃね」)は、打ったキーが、はっきり英語で、小文字で書き、
     # 日本語の読みとしてほとんど使われないものだけ
     japanese = dict(l.rstrip("\n").split("\t") for l in open(args.readings, encoding="utf-8"))
@@ -238,7 +244,7 @@ def words(args):
         reading = kana(w)
         if reading is None or score(w) < KEYED_SCORE or int(japanese.get(reading, 0)) * 20 > n:
             continue
-        if style == w or seen < 5:
+        if not args.only and (style == w or seen < 5):
             keyed.add(w)
     found = entries(args, [f"{w}\tk" if w in keyed else w for w in sorted({*candidates, *keyed})], "new")
 
@@ -289,7 +295,7 @@ def words(args):
         chosen.append(f"{w}\tk" if w in keyed else w)
     chosen = sorted(set(chosen))
     with open(args.out, "w", encoding="utf-8", newline="\n") as o:
-        o.write(
+        o.write(WIKTIONARY_HEAD if args.only else
             "# 英語版 Wikipedia でよく使われる語のうち、英単語の辞書(EJDict-hand と terms.txt)にないもの。CC BY-SA 4.0(コードとは別のライセンス)\n"
             "# 出典: 英語版 Wikipedia の執筆者(https://en.wikipedia.org/)。版と変更点は sources.toml の [sources.wikipedia-en] と THIRD-PARTY-NOTICES.md\n"
             "# scripts/corpus/enwiki.py が作った(手で直さない)。語<TAB>印(k は、打ったキーで引く語)\n"
@@ -297,6 +303,12 @@ def words(args):
         o.write("\n".join(chosen) + "\n")
     print(len(chosen), "語。うち、打ったキーで引く語", sum(c.endswith("\tk") for c in chosen))
 
+
+WIKTIONARY_HEAD = (
+    "# 英語版 Wiktionary にあるふつうの英単語と変化形のうち、英単語の辞書と wikipedia-words.tsv にないもの。CC BY-SA 4.0(コードとは別のライセンス)\n"
+    "# 出典: 英語版 Wiktionary の執筆者(https://en.wiktionary.org/)。よく使う語かは、英語版 Wikipedia で数えた。版と変更点は sources.toml と THIRD-PARTY-NOTICES.md\n"
+    "# scripts/corpus/enwiki.py words --only が作った(手で直さない)\n"
+)
 
 # 知っている語のあとに続ける形(読み, 表記)
 FOLLOW = [(p + "みる", p + "見る") for p in "はがをにでとのも"] + [("ってなに", "って何")]
@@ -334,6 +346,8 @@ def main():
     p.add_argument("--typed-lang", default=ROOT / "data/english/typed-lang.tsv")
     p.add_argument("--min-articles", type=int, default=MIN_ARTICLES)
     p.add_argument("--out", default=ROOT / "data/english/wikipedia-words.tsv")
+    p.add_argument("--only", help="wiktionary.py en が作った英語の一覧。この中の語だけを選ぶ(data/english/wiktionary-words.tsv を作るとき)")
+    p.add_argument("--wikipedia", default=ROOT / "data/english/wikipedia-words.tsv", help="--only のときに除く、もうある語")
     p.set_defaults(run=words)
     q = sub.add_parser("questions")
     q.add_argument("--common", type=int, default=2000)

@@ -49,6 +49,7 @@ DATA_FILES=(
     zipcode.kmdic
     english.kmdic
     english-wiki.kmdic
+    english-wiktionary.kmdic
     names.kmdic
     literature.kmdic
     otaku.kmdic

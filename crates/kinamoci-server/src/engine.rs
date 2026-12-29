@@ -30,6 +30,11 @@ pub const DICTIONARY_FILES: &[(&str, &str, &str)] = &[
         "english-wiki",
         "英単語(英語版 Wikipedia)",
     ),
+    (
+        "english-wiktionary.kmdic",
+        "english-wiktionary",
+        "英単語(英語版 Wiktionary)",
+    ),
     ("names.kmdic", "names", "固有名詞(Wikipedia)"),
     ("literature.kmdic", "literature", "文学(青空文庫のルビ)"),
     ("otaku.kmdic", "otaku", "オタク"),

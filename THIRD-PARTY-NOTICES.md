@@ -28,6 +28,17 @@ KinaMoci のリポジトリと実行ファイルに含まれる、第三者の�
 - ライセンス: Creative Commons 表示-継承 4.0 国際(CC BY-SA 4.0)。<https://creativecommons.org/licenses/by-sa/4.0/deed.ja>。改変して配るときは、同じライセンスで配る必要があります
 - 無保証です。Wikipedia や執筆者の関与や許可を示すものではありません
 
+## 英語版 Wiktionary の語(`english-wiktionary.kmdic`)
+
+**このファイルと、もとの一覧は、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**
+
+- 対象: [data/english/wiktionary-words.tsv](data/english/wiktionary-words.tsv) と、そこから作った、配布するパッケージの `data\english-wiktionary.kmdic`
+- 中身: 英語版 Wiktionary の見出しにある、ふつうの英単語と、その変化形(複数形・過去形など)の一覧。意味の文と例文は含みません
+- 出典: Wiktionary 英語版の執筆者(<https://en.wiktionary.org/>)。2026-12-01 のダンプ。よく使う語かどうかは、Wikipedia 英語版(<https://en.wikipedia.org/>)に出た記事の数で決めました
+- 変更: 古い語・まれな語・方言・俗語と、今の英単語の辞書にある語、名前、日本語のローマ字と見分けにくい語を除き、読みと品詞とコストを付けています
+- ライセンス: Creative Commons 表示-継承 4.0 国際(CC BY-SA 4.0)。<https://creativecommons.org/licenses/by-sa/4.0/deed.ja>。改変して配るときは、同じライセンスで配る必要があります
+- 無保証です。Wiktionary や執筆者の関与や許可を示すものではありません
+
 ## 英語のつづりと書き方の表(`wikipedia-spellings.tsv`)
 
 **このファイルは、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**

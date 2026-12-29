@@ -62,6 +62,48 @@ kinamoci-dictool build-pack work/packs/english-wiki.tsv --source wikipedia-en --
 
 一覧を作り直すのは `scripts/corpus/enwiki.py`(ダンプが要るので、CI では作らない)。**作り直したら、`enwiki.py questions` で作る問題(`terms.txt` の語とよく使う 2000 語に、助詞や「する」など 20 通りを続けたもの)を、`kinamoci-eval --english-check --failures` で足す前とあとに測り、新しく外れる問題がないことを確かめる。**
 
+## 英語版 Wiktionary の語(english-wiktionary.kmdic)
+
+ここまでの 2 つにない、ふつうの英単語と変化形(`codec` `touchpad` `subroutine` `rescheduling` など)10,357 語。もとの一覧は `data/english/wiktionary-words.tsv`。**CC BY-SA 4.0** で、ほかのパックとはファイルを分ける。使い方と、オン・オフは `english-wiki.kmdic` と同じ。
+
+- 英語版 Wiktionary に小文字の見出しがある語だけ。どの意味も古い・まれ・方言・俗語などのもの、別のつづり、略語は入れない
+- 英語版 Wikipedia(約 1 割)の **10 記事以上** に出た語。本文で大文字から始めるほうが多い語(人の名前など)は入れない
+- 3 字以下の語、全部かなとして読める語、日本語のローマ字の途中に見える語、知っている語を打つ途中で切る所がずれる語は、上と同じ決まりで外す
+
+10 記事以上と 20 記事以上(5,811 語)を比べた(2026-12-29)。日本語だけの文では、どちらも 1 つも変わらなかったので、多いほうにした。
+
+| セット | 足す前 | 20 以上 | 10 以上 | 10 以上で新しく外れた |
+|---|---:|---:|---:|---:|
+| 英語まじりの文(397 問) | 70.8% | 71.3% | 71.5% | 0 |
+| IT の語(1,160 問) | 89.7% | 90.0% | 90.0% | 0 |
+| 知っている語 + 助詞など(18,531 問) | 92.7% | 92.7% | 92.7% | 0(直った 3) |
+| 足す語から選んだ 900 語 + 助詞など | 35.1% | 65.9% | 87.6% | 1 |
+| 日本語だけの文(323 問) | 91.3% | 91.3% | 91.3% | 0 |
+
+```sh
+python3 -I scripts/packs/wiktionary.py en <ダンプ>     # work/packs/wiktionary-english.tsv(docs/lexicon.md)
+python3 -I scripts/corpus/enwiki.py words --only work/packs/wiktionary-english.tsv --min-articles 10 \
+  --lexicon lex.tsv --out data/english/wiktionary-words.tsv
+```
+
+## 英語まじりの文で崩れた語(terms.txt)
+
+英語まじりの文を打って崩れた語(2026-12-29、198 語)のうち、辞書にない語を `terms.txt` に足した。
+
+- 読めない綴り(`containerd` など)は 111 語。`stderr` は「hostで」を、`paris` は「パリ植物園」を崩すので外した。`gg` と `ok` は短すぎるので入れない
+- **全部かなとして読める綴りは 70 語のうち 39 語だけ**(印 `k`)。1 語ずつ、その綴りがローマ字の一部になる日本語(「試みろ」と `miro` など)を、ヘボン式と訓令式で打って比べた
+- 日本語が英語に化けたので外した語: `kanban`(看板)、`game`(トムが目を)、`asana`(朝なら)、`image`(今激アツ)、`guide`(もち食いで)、`miro` `memo` `node` `mode` `bun` `ninja` `obama` など
+- カタカナ語をそのまま打った形なので外した語: `camera` `cafe` `picasso` `madonna`
+
+| セット | 足す前 | 足したあと |
+|---|---:|---:|
+| 英語まじりの文(397 問) | 73.8% | 80.4% |
+| IT の語(1,160 問) | 90.0% | 91.7% |
+| 日本語だけの文(323 問) | 91.3% | 91.3%(変わった文 0) |
+| Tatoeba の日本語の文(10,000 問) | 68.2% | 68.2%(変わった文 0) |
+
+残っている弱い所: `moviesは` をヘボン式で打つと「movie社」になる(`sales` `pages` `codes` も)。「すっぱげ」「ぱげっと」は `page` が混じる。
+
 ## 辞書の符号
 
 辞書の読みの符号は、**全角の英字(`Ａ`〜`Ｚ`・`ａ`〜`ｚ`)を、半角の英字と同じ符号にする**(`kinamoci-dict` の `kana.rs`)。入力中の読みは、かなにならない英字を全角で持つため。符号を読みに戻すと、半角になる。作った辞書の読み方は変わらない(使える文字が増えただけ)。
