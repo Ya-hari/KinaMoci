@@ -3,7 +3,7 @@
   worktree ごとに、大きさ・PR の状態・残っている作業を一覧にする。何も消さない。
 
 .DESCRIPTION
-  片づけの決まりは CLAUDE.md の「使い終わった worktree」を参照。`git fetch` もしない(読むだけ)。
+  片づけの決まりは CLAUDE.md の「使い終わった worktree とブランチ」を参照。`git fetch` もしない(読むだけ)。
   PR の状態は `gh` で読む。`gh` がない、つながらないときは「不明」になる。
 
   見立て:
