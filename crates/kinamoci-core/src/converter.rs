@@ -1094,9 +1094,9 @@ mod tests {
         assert_ne!(converter.convert("ぢｓこｒｄ").text(), "discord");
     }
 
-    /// 配る辞書は 8 つ。打ち間違いを直す処理が、辞書の数で止まらない。
+    /// 打ち間違いを直す処理が、辞書の数で止まらない(配る辞書は 8 つ。これから増えるので、もっと多い数で確かめる)。
     #[test]
-    fn all_eight_shipped_dictionaries_work_with_typo_absorption() {
+    fn many_dictionaries_work_with_typo_absorption() {
         use crate::romaji::RomajiTable;
         use crate::session::{Key, KeyEvent, Session};
         use crate::testutil::mini_with_packs;
@@ -1109,6 +1109,9 @@ mod tests {
             ("names", &[("ほげ", "保毛")]),
             ("literature", &[("ほげ", "帆影")]),
             ("otaku", &[("ほげ", "ホゲ太郎")]),
+            ("more-1", &[("ほげ", "歩毛")]),
+            ("more-2", &[("ほげ", "穂毛")]),
+            ("more-3", &[("きょうは", "今日は")]),
         ]);
         for enabled in [false, true] {
             for (name, _) in SWITCHABLE_PACKS {
