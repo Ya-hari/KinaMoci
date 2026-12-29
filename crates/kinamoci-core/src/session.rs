@@ -342,6 +342,22 @@ fn ends_with_common_it_word(keys: &str) -> bool {
         .any(|word| keys.ends_with(word))
 }
 
+/// 入れ替わりを調べる、末尾の打鍵のまとまりの数。守る英単語の長さの上限でもある。
+const SWAP_WINDOW: usize = 8;
+
+/// 入れ替わりの良し悪しを比べる読みに含める、入れ替わりより前の打鍵の数。
+const SWAP_CONTEXT: usize = 12;
+
+/// 入れ替わりとみなさない英単語の、最小の長さ(`is` `us` は、日本語の入れ替わりでもできる)。
+const MIN_SWAP_WORD: usize = 3;
+
+/// 入れ替えた読みが、これだけ点が良くなければ、直さない。
+const SWAP_MARGIN: f64 = 6000.0;
+
+/// 末尾の `s`(です・ます・わたし)のときの差。ほかの子音もこの値にすると、「〜があr」(ある)の途中で、
+/// 「がらr」と見えることが増える。
+const SWAP_LAST_S_MARGIN: f64 = 3000.0;
+
 /// `chars` をローマ字にする。`breaks`(`chars` の先頭を `offset` とした添え字)の前で、保留中のローマ字を確定させる。
 fn compose(table: &Arc<RomajiTable>, chars: &[char], breaks: &[usize], offset: usize) -> Composer {
     let mut composer = Composer::new(Arc::clone(table));
@@ -537,6 +553,8 @@ impl InputBuffer {
         self.fix = saved;
         if typing_english {
             self.clear_fix();
+            // 英単語の頭に見えても、入れ替わりかもしれない(`watais|no` の `sno` は `snow` の頭)
+            self.fix_swap(converter);
             return;
         }
         // clean[i]: 打った i 字までで、保留中のローマ字がない
@@ -548,6 +566,10 @@ impl InputBuffer {
         }
         let settled = clean.iter().rposition(|&c| c).unwrap_or(0);
         if settled == self.fix_settled {
+            // 直した語のすぐあとに子音が残ったときも、入れ替わりかもしれない(`deu` を「です」に直したあとの `s`)
+            if self.fix.last().is_none_or(|f| f.end == settled) {
+                self.fix_swap(converter);
+            }
             return;
         }
         self.fix_settled = settled;
@@ -585,6 +607,106 @@ impl InputBuffer {
             }));
         }
         self.fix = fix;
+        if self.fix.is_empty() {
+            self.fix_swap(converter);
+        }
+    }
+
+    /// 母音と子音の入れ替わり([`InputBuffer::swapped_pair`])があれば、直す。
+    fn fix_swap(&mut self, converter: &Converter) {
+        if let Some(fix) = self.swapped_pair(converter) {
+            self.fix.retain(|f| f.end <= fix.start);
+            self.fix.push(fix);
+            // 続きを打つと、英単語になるかもしれない。次の打鍵で、必ず調べ直す
+            self.fix_settled = 0;
+        }
+    }
+
+    /// 母音と子音の入れ替わりのせいで、かなにならずに残った子音(`watais` の `is`、`soudeus` の `us`)。
+    ///
+    /// [`TypoCorrector`] が見ない所だけを見る: 残った子音からあとが英単語の頭に見えるとき(`sno` は `snow`)と、
+    /// 残った子音が末尾で、まだ保留中のとき。入れ替えると全部かなになり、変換の点がはっきり良くなるときだけ直す。
+    fn swapped_pair(&self, converter: &Converter) -> Option<Fix> {
+        let len = self.raw.len();
+        let composer = compose(&self.table, &self.raw, &[], 0);
+        // 打鍵のまとまりの(始まり, 打った字の数, かな)。末尾の保留中のローマ字も、1 つと数える
+        let mut chunks: Vec<(usize, usize, &str)> = Vec::new();
+        let mut at = 0;
+        for chunk in composer.chunks() {
+            let count = chunk.romaji.chars().count();
+            chunks.push((at, count, &chunk.kana));
+            at += count;
+        }
+        let pending = composer.pending().chars().count();
+        if at + pending != len {
+            return None;
+        }
+        if pending > 0 {
+            chunks.push((at, pending, ""));
+        }
+        let is_word = |range: std::ops::Range<usize>| {
+            let mut word = compose(&self.table, &self.raw[range], &[], 0);
+            word.flush();
+            converter.is_english_word(&fullwidth_letters(&word.kana()))
+        };
+        let mut best: Option<(f64, Fix)> = None;
+        for pair in chunks.windows(2).rev().take(SWAP_WINDOW) {
+            let ((vowel, 1, _), (consonant, 1, kana)) = (pair[0], pair[1]) else {
+                continue;
+            };
+            let last = kana.is_empty();
+            let key = self.raw[consonant];
+            // 前にも打っているときだけ。末尾の `n` は、「ん」でもある
+            if vowel == 0
+                || !matches!(self.raw[vowel], 'a' | 'i' | 'u' | 'e' | 'o')
+                || !key.is_ascii_lowercase()
+                || matches!(key, 'a' | 'i' | 'u' | 'e' | 'o')
+                || (last && key == 'n')
+                || !kana.chars().all(|c| c.is_ascii_alphabetic())
+            {
+                continue;
+            }
+            // もう英単語ができている(`snow`、`air` `team`)
+            let starts = chunks.iter().map(|c| c.0);
+            if (consonant + MIN_SWAP_WORD..=len).any(|end| is_word(consonant..end))
+                || starts
+                    .clone()
+                    .filter(|&s| s <= vowel && s + SWAP_WINDOW > consonant)
+                    .any(|s| consonant + 1 - s >= MIN_SWAP_WORD && is_word(s..consonant + 1))
+            {
+                continue;
+            }
+            let mut raw = self.raw.clone();
+            raw.swap(vowel, consonant);
+            let start = starts
+                .clone()
+                .find(|&s| s + SWAP_CONTEXT >= consonant)
+                .unwrap_or(0)
+                .min(vowel);
+            let swapped = compose(&self.table, &raw[start..], &[], 0).kana();
+            if swapped.chars().any(|c| c.is_ascii_alphabetic()) {
+                continue;
+            }
+            let plain = compose(&self.table, &self.raw[start..], &[], 0).kana();
+            self.publish_keys();
+            let margin = if last && key == 's' {
+                SWAP_LAST_S_MARGIN
+            } else {
+                SWAP_MARGIN
+            };
+            let before = crate::typo::reading_score(converter, &fullwidth_letters(&plain));
+            let after = crate::typo::reading_score(converter, &swapped) + margin;
+            if after < before && best.as_ref().is_none_or(|(score, _)| after < *score) {
+                let kana = compose(&self.table, &raw[vowel..=consonant], &[], 0).kana();
+                let fix = Fix {
+                    start: vowel,
+                    end: consonant + 1,
+                    kana: kana.chars().collect(),
+                };
+                best = Some((after, fix));
+            }
+        }
+        best.map(|(_, fix)| fix)
     }
 
     /// 打ったとおりの読み(直した語を使わない)の、保留中のローマ字を除いた文字数。
@@ -1281,7 +1403,10 @@ fn with_shown_buffer(shown: &[LiveClause], buffer: &InputBuffer) -> String {
     let mut text =
         if !buffer.fix.is_empty() && converted == buffer.settled_reading().chars().count() {
             let mut text: String = shown.iter().map(|c| c.surface.as_str()).collect();
-            text.extend(buffer.text().chars().skip(buffer.typed_settled_count()));
+            // 末尾の保留中のローマ字まで直したときは(`watais` の `is`)、残りはない
+            if buffer.fix.last().is_none_or(|f| f.end < buffer.raw.len()) {
+                text.extend(buffer.text().chars().skip(buffer.typed_settled_count()));
+            }
             text
         } else {
             with_shown(shown, &buffer.text())
@@ -5461,6 +5586,64 @@ mod tests {
         assert_eq!(preedit_text(&out), FIXED);
         let out = key(&mut s, Key::Enter, Some(&engine));
         assert_eq!(out.committed.as_deref(), Some(FIXED));
+    }
+
+    /// 打って、Enter で確定した文字列。
+    fn commit_typed(engine: &Converter, keys: &str) -> String {
+        let mut s = typo_session(true);
+        type_str(&mut s, keys, Some(engine));
+        let out = key(&mut s, Key::Enter, Some(engine));
+        out.committed.unwrap_or_default()
+    }
+
+    /// 打ち間違いの途中の「わたい」が、辞書の語(渡井)になる変換器。
+    fn swap_engine(english: &[(&str, &str)]) -> Converter {
+        crate::testutil::mini_with_words_and_packs(
+            &[
+                ("わたい", 4, 4, 5000, "渡井"),
+                ("わたし", 4, 4, 1000, "私"),
+                ("の", 8, 8, 200, "の"),
+            ],
+            &[("english", english)],
+        )
+    }
+
+    /// 母音と子音の入れ替わりで残った子音が、末尾にあるときも、英単語の頭に見えるときも直す。
+    #[test]
+    fn a_swapped_vowel_and_consonant_is_fixed_at_the_end_and_before_an_english_looking_tail() {
+        let engine = swap_engine(&[("ｓのｗ", "snow")]);
+        // `si` を `is`、`su` を `us` と打った。`sno` は `snow` の頭に見える
+        for (keys, fixed) in [
+            ("watais", "私"),
+            ("gakuseideus", "学生です"),
+            ("wataisno", "私の"),
+        ] {
+            assert_eq!(commit_typed(&engine, keys), fixed, "{keys}");
+            // 入力中も同じに見える(直した子音を、あとに残さない)
+            let mut s = typo_session(true);
+            let shown = type_str(&mut s, keys, Some(&engine));
+            assert_eq!(preedit_text(&shown), fixed, "{keys}");
+        }
+    }
+
+    #[test]
+    fn a_finished_english_word_is_not_taken_for_a_swap() {
+        // 残った子音から始まる語と、入れ替える 2 打を含む語
+        let engine = swap_engine(&[("ｓのｗ", "snow"), ("たいｓ", "tais")]);
+        for keys in ["wataisnow", "watais"] {
+            let text = commit_typed(&engine, keys);
+            assert!(!text.contains('私'), "{keys}: {text}");
+        }
+    }
+
+    #[test]
+    fn deleting_the_swapped_key_returns_to_what_was_typed() {
+        let engine = swap_engine(&[]);
+        let mut s = typo_session(true);
+        type_str(&mut s, "watais", Some(&engine));
+        let out = key(&mut s, Key::Backspace, Some(&engine));
+        // 消したあとは、固定していない部分を、かなで見せる
+        assert_eq!(preedit_text(&out), "わたい");
     }
 
     #[test]
