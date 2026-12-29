@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """候補に出す英語のつづりの表(data/english/wikipedia-spellings.tsv)を、Wikipedia の題と、英語版の本文の書き方から作る。
 
-説明は docs/english-pack.md の「英語のつづりと書き方の表」。できる表は CC BY-SA 4.0(このスクリプトはコードのライセンス)。
+説明は docs/dev/english-pack.md の「英語のつづりと書き方の表」。できる表は CC BY-SA 4.0(このスクリプトはコードのライセンス)。
 
   python3 -I wiki_spellings.py links <jawiki のダンプの場所> --out links.tsv
   python3 -I wiki_spellings.py table --links links.tsv --lexicon lex.tsv --counts known.tsv new.tsv

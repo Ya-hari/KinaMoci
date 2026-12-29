@@ -26,11 +26,11 @@
 - **個人的な文、仕事の文、他人の名前、パスワードは、書かないでください。** Issue はだれでも読めます。変換や打ち間違いの報告は、同じ症状が出る短い作り話の文に置き換えてください
 - ログや `status.ps1` の結果を貼る前に、ユーザー名・パス・SID などの個人の情報を消してください
 - **脆弱性は、公開の Issue に書かないでください。** [SECURITY.md](SECURITY.md) の、非公開の報告を使ってください
-- 日本語が入力できなくなったときは、先に [docs/recovery.md](docs/recovery.md) の手順で戻してください
+- 日本語が入力できなくなったときは、先に [docs/guide/recovery.md](docs/guide/recovery.md) の手順で戻してください
 
 ## 開発の手順
 
-Rust 1.95 以降が必要です。辞書の作り方は [README](README.md#辞書を作る) にあります。
+Rust 1.95 以降が必要です。辞書の作り方は [docs/dev/build.md](docs/dev/build.md#辞書を作る) にあります。
 
 ```sh
 cargo fmt --all --check
@@ -43,7 +43,7 @@ cargo deny check          # 依存のライセンス・入手先・脆弱性。c
 - コミットと Pull Request の題は [Conventional Commits](https://www.conventionalcommits.org/ja/) の形にします(`feat(core): ...`、`fix(windows): ...`、`docs: ...` など)。説明は日本語で構いません
 - CI は、変わったファイルを見て、要るジョブだけを動かします([classify-changes.sh](.github/scripts/classify-changes.sh))。マージに必要なのは、`ci-ok` と `attribution` です
 - `scripts/windows/` の PowerShell は、BOM 付きの UTF-8 で保存します(Windows PowerShell 5.1 のため。CI が確かめます)
-- IME の登録・解除は、普段使いの PC で試さないでください。手順は [docs/windows-safety-checklist.md](docs/windows-safety-checklist.md) です
+- IME の登録・解除は、普段使いの PC で試さないでください。手順は [docs/dev/windows-safety-checklist.md](docs/dev/windows-safety-checklist.md) です
 
 ## Pull Request の説明
 
@@ -71,4 +71,4 @@ Pull Request を作ると、テンプレート([pull_request_template.md](.githu
 
 ## 依存を足すとき
 
-`cargo deny check` が通ることを確かめてください。許可するライセンスは [deny.toml](deny.toml) にあります。一覧にないライセンスを足すときは、MIT OR Apache-2.0 のコードと一緒に配れることを、Pull Request で説明してください。GPL・LGPL などのコピーレフトの依存は、足せません。辞書の元データを足すときは、[docs/packs.md](docs/packs.md) の手順で、ライセンスを `sources.toml` に書きます。
+`cargo deny check` が通ることを確かめてください。許可するライセンスは [deny.toml](deny.toml) にあります。一覧にないライセンスを足すときは、MIT OR Apache-2.0 のコードと一緒に配れることを、Pull Request で説明してください。GPL・LGPL などのコピーレフトの依存は、足せません。辞書の元データを足すときは、[docs/dev/packs.md](docs/dev/packs.md) の手順で、ライセンスを `sources.toml` に書きます。

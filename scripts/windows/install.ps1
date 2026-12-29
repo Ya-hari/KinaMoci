@@ -7,7 +7,7 @@
 #   scripts\windows\install.ps1 -NoServer             # サーバーと辞書を入れずに、DLL だけ登録する(変換はできない。ひらがなで打てるだけ)
 #   scripts\windows\install.ps1 -LogonStart off       # ログオンのときに、サーバーを起動しない(入力を始めると、DLL が起動する)
 #   scripts\windows\install.ps1 -StartMenu off        # スタートメニューに「KinaMoci の設定」を出さない(「KinaMoci の復旧」は、常に出す)
-#   scripts\windows\install.ps1 -UpdateCheck off      # 新しい版が出ていないかを、確かめない(設定画面でも変えられる。docs\update.md)
+#   scripts\windows\install.ps1 -UpdateCheck off      # 新しい版が出ていないかを、確かめない(設定画面でも変えられる。docs\dev\update.md)
 # 3 つは、指定しなければ、前に入れたときのまま(初めてなら on)。
 #   -Report: setup.exe が使う。窓を出さずに昇格し、段階と失敗の理由を「##」の行で出し、Enter を待たない。
 #            記録は %TEMP%\KinaMoci-setup.log に残る。

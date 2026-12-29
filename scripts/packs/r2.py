@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""GitHub のリリースにあるパックと一覧を、R2(pkg.kinamoci.app)に置く(.github/workflows/packs.yml。決まりは docs/pkg.md)。
+"""GitHub のリリースにあるパックと一覧を、R2(pkg.kinamoci.app)に置く(.github/workflows/packs.yml。決まりは docs/dev/pkg.md)。
 
     python3 scripts/packs/r2.py <リリースの添付を置いたフォルダ>
 

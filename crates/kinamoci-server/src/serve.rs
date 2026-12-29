@@ -1,4 +1,4 @@
-//! 1 つの接続の処理。挨拶(`Hello`)・要求の振り分け・エラー応答。形は `docs/ipc.md`。
+//! 1 つの接続の処理。挨拶(`Hello`)・要求の振り分け・エラー応答。形は `docs/dev/ipc.md`。
 //!
 //! `Read` + `Write` なら何の上でも動く(本番は名前付きパイプ、テストはメモリ)。
 
@@ -426,7 +426,7 @@ mod tests {
         path
     }
 
-    /// 設定画面が、設定を書き換えて、ReloadSettings を送る流れ(`docs/settings.md`)を、実際の書き込みで確かめる。
+    /// 設定画面が、設定を書き換えて、ReloadSettings を送る流れ(`docs/dev/settings.md`)を、実際の書き込みで確かめる。
     #[test]
     fn writing_the_file_then_reload_applies_the_new_settings() {
         use kinamoci_ipc::settings::{Settings, Theme, save};

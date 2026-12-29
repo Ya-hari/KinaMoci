@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""apt と dnf の置き場所(pkg.kinamoci.app)を作る。設計は docs/pkg.md。GitHub Actions の pkg.yml が使う。
+"""apt と dnf の置き場所(pkg.kinamoci.app)を作る。設計は docs/dev/pkg.md。GitHub Actions の pkg.yml が使う。
 
 使い方:
   pkg-repo.py check-key  --public-key ASC --primary FPR --signing-key FPR

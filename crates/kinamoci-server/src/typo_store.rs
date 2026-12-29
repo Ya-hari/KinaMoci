@@ -1,4 +1,4 @@
-//! 打ち間違いの記録の保存(`%LOCALAPPDATA%\KinaMoci\typo-log\typo-log.tsv`)。形は `docs/typo-record.md`。
+//! 打ち間違いの記録の保存(`%LOCALAPPDATA%\KinaMoci\typo-log\typo-log.tsv`)。形は `docs/dev/typo-record.md`。
 //!
 //! - この PC の中にだけ残す。外には送らない(通信のコードは、ここにも、呼び出し側にもない)
 //! - 追記する。大きさが [`MAX_BYTES`] を超えそうなら、古い行から捨てる

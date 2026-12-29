@@ -1,6 +1,6 @@
 # zenz-form
 
-zenz を「サーバーに入れる」形と「別の実行ファイル(`kinamoci-zenz`)」の形で比べる実験です。製品にはつながりません。結果は [docs/zenz-correction-plan.md](../../docs/zenz-correction-plan.md) の「PR 1 の結果」。
+zenz を「サーバーに入れる」形と「別の実行ファイル(`kinamoci-zenz`)」の形で比べる実験です。製品にはつながりません。結果は [docs/plans/zenz-correction-plan.md](../../docs/plans/zenz-correction-plan.md) の「PR 1 の結果」。
 
 - **モデルの重みは、リポジトリに入れません**(`work/models/`。CC BY-SA 4.0)
 - ビルドに **cmake と libclang** が要るので、workspace の外に置いてあります(CI はビルドしません)

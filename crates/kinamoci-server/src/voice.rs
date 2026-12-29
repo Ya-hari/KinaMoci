@@ -1,4 +1,4 @@
-//! 音声入力のプロセス(`kinamoci-voice`)の起動・見張り・やり取り(`docs/voice-input.md`)。
+//! 音声入力のプロセス(`kinamoci-voice`)の起動・見張り・やり取り(`docs/dev/voice-input.md`)。
 //!
 //! - 使うときだけ起動する。使わなくなれば、プロセスが自分で終わる(メモリも戻る)
 //! - 頼む側([`Voice::start`]・[`Ticket`])は、待たない。やり取りは専用のスレッドが行い、様子は [`Ticket::view`] で見る

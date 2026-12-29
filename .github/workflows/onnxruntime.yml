@@ -2,7 +2,7 @@ name: ONNX Runtime
 
 # 音声入力(0.7.0。既定オフの実験的な機能)で使う onnxruntime.dll を作る。手で動かしたときだけ。
 # できたものは、実行の画面に成果物として残る。確かめてから専用のリリースに置き、build-package がそこから取る。
-# 公式のビルドを使わないのは、利用状況の収集が初めからオンのため。理由と決まりは docs/voice-input.md。
+# 公式のビルドを使わないのは、利用状況の収集が初めからオンのため。理由と決まりは docs/dev/voice-input.md。
 on:
   workflow_dispatch:
 

@@ -4,10 +4,10 @@
 # 使い方(リポジトリのルートで):
 #   cargo build --release -p kinamoci-tsf -p kinamoci-server -p kinamoci-settings -p kinamoci-voice -p kinamoci-dictool
 #   (crates\kinamoci-zenz に移って)cargo build --release
-#   gh release download onnxruntime-1.32.0 --dir build\onnxruntime   (音声入力の onnxruntime.dll。docs\voice-input.md)
+#   gh release download onnxruntime-1.32.0 --dir build\onnxruntime   (音声入力の onnxruntime.dll。docs\dev\voice-input.md)
 #   (build\ に辞書を作る。README の「辞書を作る」)
-#   gh release download lm-v1 --pattern lm.kmlm --dir build   (言語モデル。docs\corpus.md の「配るモデル」)
-#   gh release download names-v1 --pattern names.kmdic --dir build   (固有名詞パック。docs\packs.md)
+#   gh release download lm-v1 --pattern lm.kmlm --dir build   (言語モデル。docs\dev\corpus.md の「配るモデル」)
+#   gh release download names-v1 --pattern names.kmdic --dir build   (固有名詞パック。docs\dev\packs.md)
 #   gh release download zenz-v1 --pattern 'zenz.gguf*' --dir build   (zenz の補正のモデル)
 #   cargo about generate --workspace --locked -o THIRD-PARTY-LICENSES.html packaging/about.hbs
 #   cargo about generate --manifest-path crates/kinamoci-zenz/Cargo.toml -c about.toml --locked -o THIRD-PARTY-LICENSES-zenz.html packaging/about.hbs
@@ -70,12 +70,12 @@ foreach ($s in 'install.ps1', 'uninstall.ps1', 'status.ps1', 'recover.ps1', 'rec
     Add-File (Join-Path $root "scripts\windows\$s") "scripts\windows\$s"
 }
 foreach ($s in 'install.cmd', 'uninstall.cmd', 'status.cmd') { Add-File (Join-Path $root "packaging\zip\$s") $s }
-Add-File (Join-Path $root 'docs\install.md') 'INSTALL.md'
+Add-File (Join-Path $root 'docs\guide\windows.md') 'INSTALL.md'
 Add-File (Join-Path $root 'assets\brand\kinamoci.ico') 'kinamoci.ico'
 # install.ps1 が、「アプリと機能」の版に使う
 [IO.File]::WriteAllText((Join-Path $pkg 'VERSION'), "$Version`n")
-Add-File (Join-Path $root 'docs\recovery.md') 'docs\recovery.md'
-Add-File (Join-Path $root 'docs\windows-safety.md') 'docs\windows-safety.md'
+Add-File (Join-Path $root 'docs\guide\recovery.md') 'docs\recovery.md'
+Add-File (Join-Path $root 'docs\dev\windows-safety.md') 'docs\windows-safety.md'
 
 Add-File (Join-Path $root 'LICENSE-MIT') 'licenses\LICENSE-MIT'
 Add-File (Join-Path $root 'LICENSE-APACHE') 'licenses\LICENSE-APACHE'

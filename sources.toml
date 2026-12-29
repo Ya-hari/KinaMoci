@@ -187,7 +187,7 @@ notices = ["NOTICE.txt"]
 # - v2.5 の README には、ku-nlp/gpt2-small-japanese-char(CC BY-SA 4.0)を使ったとある(small は基盤のモデル、xsmall はトークナイザ)。
 #   v3.2 が同じかは書かれていないので、分かっていることとして NOTICE.txt に書く
 # - 重みは変えずに配る。コード(MIT OR Apache-2.0)とは別のファイルにして、ライセンスを分ける。重みはリポジトリに入れない
-# - まだ配布物には入れていない(docs/zenz-correction-plan.md)。どちらを使うかは、実機で打ち比べて決める
+# - まだ配布物には入れていない(docs/plans/zenz-correction-plan.md)。どちらを使うかは、実機で打ち比べて決める
 
 [sources.jmdict]
 name = "JMdict(JMdict_e。日本語と英語の部分)"
@@ -203,7 +203,7 @@ notices = ["LICENCE.txt"]
 # ライセンスの確認メモ(2026-12-29)
 # - 配布元の「GENERAL DICTIONARY LICENCE STATEMENT」に、CC BY-SA 4.0 とある。商用も、ソフトへの同梱もよい
 # - ソフトは、使ったことと出典を文書とサイトに書き、ライセンスの文書を同梱する(LICENCE.txt は、取得するときにページから作る)
-# - 新しい版に、定期的に更新する手順が要る。各マイナー版の前に新しくする(docs/release.md)
+# - 新しい版に、定期的に更新する手順が要る。各マイナー版の前に新しくする(docs/dev/release.md)
 # - 英語のほかの訳は別の権利者のものなので、日本語と英語だけの JMdict_e を使う
 
 [sources.law-terms]

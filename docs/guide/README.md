@@ -4,7 +4,7 @@
 
 | したいこと | 読むページ |
 |---|---|
-| 入れる、新しくする、解除する(Windows) | [入れ方](../install.md) |
+| 入れる、新しくする、解除する(Windows) | [Windows での入れ方](windows.md) |
 | 入れる、新しくする、解除する(Linux。実験的) | [Linux 版の説明](../../packaging/linux/README.md)、[Windows 版との違い](linux.md) |
 | 打つ、変換する、候補を選ぶ。キーの一覧を見る | [打ち方と変換](typing.md) |
 | 打ち間違いや誤変換を直してもらう。英語を混ぜて打つ | [自動で直す・知らせる](corrections.md) |
@@ -13,7 +13,7 @@
 | 話して入れる(実験的) | [音声入力](voice.md) |
 | 覚えた言葉を消す。データの場所を知る | [学習とデータ](data.md) |
 | Microsoft IME や Google 日本語入力から移る | [ほかの IME から移るとき](switching.md) |
-| 日本語が打てなくなった | [復旧の手順](../recovery.md) |
+| 日本語が打てなくなった | [復旧の手順](recovery.md) |
 | そのほかの困ったこと | [困ったとき](troubleshooting.md) |
 
 ## 最初の 1 分

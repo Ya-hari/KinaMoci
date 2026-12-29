@@ -1,4 +1,4 @@
-# 少し遅れて出る補正(zenz)を作る、別の実行ファイル(docs/zenz-correction-plan.md)。
+# 少し遅れて出る補正(zenz)を作る、別の実行ファイル(docs/plans/zenz-correction-plan.md)。
 # llama.cpp のビルド(cmake と libclang)が要るので、リポジトリの workspace には入れない。
 [workspace]
 

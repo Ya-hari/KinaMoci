@@ -1,5 +1,5 @@
-//! 打ち間違いの記録(`%LOCALAPPDATA%\KinaMoci\typo-log\typo-log.tsv`。形は `docs/typo-record.md`)から、
-//! 打ち間違いのテストセット(`docs/typo-eval.md`)の材料を書き出す(`--export-typo-log`)。
+//! 打ち間違いの記録(`%LOCALAPPDATA%\KinaMoci\typo-log\typo-log.tsv`。形は `docs/dev/typo-record.md`)から、
+//! 打ち間違いのテストセット(`docs/dev/typo-eval.md`)の材料を書き出す(`--export-typo-log`)。
 //!
 //! 記録にある「表記」は、IME が出したもので、**本当に打ちたかった文ではない**。そこで、書き出した行は「見直す材料」にする:
 //! - `fixed`(直して確定した): ふつうの行にする。タグは `from-log,fixed`、メモは「要確認」と日付

@@ -1,8 +1,8 @@
-//! 管理用パイプを話す専用のスレッド。**パイプの呼び出しは、画面のスレッドでは、しない**(`docs/ipc.md`)。
+//! 管理用パイプを話す専用のスレッド。**パイプの呼び出しは、画面のスレッドでは、しない**(`docs/dev/ipc.md`)。
 //!
 //! - 画面からは、`Command` を送る(`Save`: 設定を書く、`SaveLearning`: 学習のオン・オフも書く、`SaveChannel`: 知らせる更新の版を書く、`SaveVoice`: 音声入力の設定を書く、`SaveZenz`: zenz の補正の設定を書く、`SaveValue`: `Save` が書かない値を 1 つ書く、`ClearLearning`: 学習を全部消す、`ClearTypoLog`: 打ち間違いの記録を全部消す、`Restart`: エンジンの再起動、`Quit`: 終わる)
 //! - 画面へは、`Event` を、`emit` で返す(画面のスレッドに渡すのは、呼ぶ側)
-//! - `Save` は、200 ミリ秒まとめる(続けて来たら、最後の 1 つだけ書く)。書いたあと、必ず `ReloadSettings` を送る(`docs/settings.md`)
+//! - `Save` は、200 ミリ秒まとめる(続けて来たら、最後の 1 つだけ書く)。書いたあと、必ず `ReloadSettings` を送る(`docs/dev/settings.md`)
 //! - `GetStatus` は、2 秒ごと。つながっていなければ、そのたびにつなぎ直す。サーバーが止まっていても、設定ファイルは書く
 
 use std::io::{Read, Write};

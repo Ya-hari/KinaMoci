@@ -1,4 +1,4 @@
-# リリース PR の本文に、リリースの説明文の下書きを書き込む。説明は docs/release.md。
+# リリース PR の本文に、リリースの説明文の下書きを書き込む。説明は docs/dev/release.md。
 # release.yml が、release-please のあとに呼ぶ(main への push のたび)。手でも実行できる(workflow_dispatch)。
 # release-please が本文を作り直すので、そのたびに書き直す。何度回しても、印は 1 組。
 # 元になるものは docs/release-notes/。GitHub への書き込みは、リリース PR の本文だけ。
@@ -43,7 +43,7 @@ jobs:
     env:
       APP_ID: ${{ secrets.KINAMOCI_APP_ID }}
     steps:
-      # GitHub App「KinaMoci」の鍵があれば、そのトークンで本文を書く。なければ、GITHUB_TOKEN(docs/release.md)
+      # GitHub App「KinaMoci」の鍵があれば、そのトークンで本文を書く。なければ、GITHUB_TOKEN(docs/dev/release.md)
       - name: GitHub App のトークンを作る
         id: app
         if: ${{ env.APP_ID != '' }}
@@ -93,7 +93,7 @@ jobs:
           PR: ${{ steps.find.outputs.pr }}
           VERSION: ${{ steps.find.outputs.version }}
         run: |
-          # 紹介文: リリース PR への、持ち主のコメントのうち、<!-- kinamoci-notes:intro --> で始まる最後のもの(docs/release.md)
+          # 紹介文: リリース PR への、持ち主のコメントのうち、<!-- kinamoci-notes:intro --> で始まる最後のもの(docs/dev/release.md)
           NOTES_INTRO=$(gh api "repos/$GH_REPO/issues/$PR/comments?per_page=100" \
             --jq '[.[] | select(.author_association == "OWNER" and (.body | startswith("<!-- kinamoci-notes:intro -->")))] | last | .body // "" | sub("^<!-- kinamoci-notes:intro -->"; "")')
           export NOTES_INTRO

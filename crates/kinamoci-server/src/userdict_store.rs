@@ -1,4 +1,4 @@
-//! ユーザー辞書の保存と読み込み(`%APPDATA%\KinaMoci\user-dictionary.tsv`)。形は `docs/learning.md` の「ユーザー辞書」。
+//! ユーザー辞書の保存と読み込み(`%APPDATA%\KinaMoci\user-dictionary.tsv`)。形は `docs/dev/learning.md` の「ユーザー辞書」。
 //!
 //! 書くのはサーバーだけ。変わったらすぐ、一時ファイルに書いてから入れ替える。
 //! 読めない(知らない形式の)ファイルは、`.broken` に回して、空で始める(上書きで失わないため)。

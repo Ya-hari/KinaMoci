@@ -1,4 +1,4 @@
-# pkg.kinamoci.app の一覧に書く、パックごとの説明と、使える KinaMoci の版(docs/pkg.md)。
+# pkg.kinamoci.app の一覧に書く、パックごとの説明と、使える KinaMoci の版(docs/dev/pkg.md)。
 # パックの版は versions.toml、ライセンスと出どころはパックの META から写すので、ここには書かない。
 #
 # ime_min はその版から使える、ime_max はその版まで使える(省くと上限なし)。先行版(1.1.0-rc.1)は 1.1.0 として比べる。

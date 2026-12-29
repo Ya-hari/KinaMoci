@@ -1,6 +1,6 @@
 # zenz-scratch
 
-zenz と同じ形(GPT-2・文字単位)のかな漢字変換のモデルを、重みゼロから学習する実験(B)の道具です。計画は [docs/zenz-scratch-plan.md](../../docs/zenz-scratch-plan.md)。製品にはつながっていません。
+zenz と同じ形(GPT-2・文字単位)のかな漢字変換のモデルを、重みゼロから学習する実験(B)の道具です。計画は [docs/plans/zenz-scratch-plan.md](../../docs/plans/zenz-scratch-plan.md)。製品にはつながっていません。
 
 - 学習は Kaggle(T4 ×2)で、持ち主が動かします。データ作りと評価は VM です
 - **my.tsv と評価セットは、学習のデータに入れません。Kaggle にも上げません。** my.tsv と重なって除いた数は、上げるフォルダの外(`<出力>/log/<材料>/prepare-private.json`)に書きます

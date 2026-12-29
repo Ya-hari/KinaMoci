@@ -82,12 +82,12 @@ runs:
         target/release/kinamoci-dictool build-pack work/packs/english-wiktionary.tsv \
           --source wiktionary-en --name english-wiktionary --description "英語版 Wiktionary のふつうの英単語と変化形" \
           --extra-cost 1500 -o build/english-wiktionary.kmdic
-    # 英語の文の見分けの表(typed-lang.tsv)は、リポジトリにあるものを、そのまま入れる(作り方は docs/english-context.md)
-    # 英語のつづりの表(wikipedia-spellings.tsv。CC BY-SA)も同じ(docs/english-pack.md)
+    # 英語の文の見分けの表(typed-lang.tsv)は、リポジトリにあるものを、そのまま入れる(作り方は docs/dev/english-context.md)
+    # 英語のつづりの表(wikipedia-spellings.tsv。CC BY-SA)も同じ(docs/dev/english-pack.md)
     - name: 英語の見分けの表と、つづりの表を置く
       shell: bash
       run: cp data/english/typed-lang.tsv data/english/wikipedia-spellings.tsv build/
-    # 固有名詞パック(names.kmdic)は、CI では作れない(Wikipedia のコーパスが要る)ので、専用のリリースから取る(docs/packs.md)
+    # 固有名詞パック(names.kmdic)は、CI では作れない(Wikipedia のコーパスが要る)ので、専用のリリースから取る(docs/dev/packs.md)
     - name: 固有名詞パックを取得して、照合する
       shell: bash
       env:

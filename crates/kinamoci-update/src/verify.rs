@@ -16,7 +16,7 @@ use sigstore_verify::types::{Bundle, Sha256Hash};
 use sigstore_verify::{Error as SigError, VerificationPolicy, Verifier};
 
 /// 証明を作ってよいワークフロー(`main` から動いたものだけ)。
-/// prerelease.yml は Alpha・RC の版を出すワークフロー(docs/release.md)
+/// prerelease.yml は Alpha・RC の版を出すワークフロー(docs/dev/release.md)
 pub const ALLOWED_SIGNERS: &[&str] = &[
     "https://github.com/Ya-hari/KinaMoci-ime/.github/workflows/release.yml@refs/heads/main",
     "https://github.com/Ya-hari/KinaMoci-ime/.github/workflows/prerelease.yml@refs/heads/main",

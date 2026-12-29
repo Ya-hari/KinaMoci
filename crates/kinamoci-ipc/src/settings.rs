@@ -1,4 +1,4 @@
-//! 設定ファイル(`settings.json`)の型・既定値・読み込み・保存。形と決まりは `docs/settings.md`。
+//! 設定ファイル(`settings.json`)の型・既定値・読み込み・保存。形と決まりは `docs/dev/settings.md`。
 //!
 //! - **読み込み**([`Settings::from_value`]・[`load`]): ないキーは既定値、知らないキーは無視。範囲外・型違いの値は、
 //!   その項目だけ既定値にして、警告([`Warning`])を返す。読めないファイル・`format` 違い・新しすぎる `version` は、全部を既定値にする
@@ -644,7 +644,7 @@ fn lookup<'a>(root: &'a Value, path: &[&str]) -> Option<&'a Value> {
 }
 
 impl Settings {
-    /// JSON の値から読む。決まりは、このファイルの先頭と `docs/settings.md`。
+    /// JSON の値から読む。決まりは、このファイルの先頭と `docs/dev/settings.md`。
     pub fn from_value(root: &Value) -> Loaded {
         let reject = |key: &str, message: String| Loaded {
             settings: Settings::default(),
@@ -1155,7 +1155,7 @@ impl From<std::io::Error> for SaveError {
 /// - 既存のファイルが JSON として読めないときは、`settings.json.bak` に退避してから、新しく書く
 /// - 同じフォルダの一時ファイル(`settings.json.tmp`)に書いてから、置き換える(サーバーに、途中の状態を読ませない)
 ///
-/// 書いたあとは、サーバーに `ReloadSettings` を送ること(`docs/settings.md`)。
+/// 書いたあとは、サーバーに `ReloadSettings` を送ること(`docs/dev/settings.md`)。
 pub fn save(path: &Path, settings: &Settings) -> Result<(), SaveError> {
     let mut raw = match std::fs::read_to_string(path) {
         Ok(text) => {

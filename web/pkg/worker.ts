@@ -1,4 +1,4 @@
-// pkg.kinamoci.app の本体のファイル(.deb・.rpm・辞書パック)の前に置き、落とされた回数を数える。設計は docs/pkg.md の 6 章
+// pkg.kinamoci.app の本体のファイル(.deb・.rpm・辞書パック)の前に置き、落とされた回数を数える。設計は docs/dev/pkg.md の 6 章
 interface Env {
   DOWNLOADS: D1Database
   /** 'on' のときだけ数える。ほかのときは、ファイルをそのまま渡すだけ */

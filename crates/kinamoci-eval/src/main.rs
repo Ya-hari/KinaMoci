@@ -240,7 +240,7 @@ struct Cli {
     #[arg(long, value_name = "MARGIN")]
     review_show: Option<f64>,
 
-    /// 打ち間違いのテストセット(1 つのファイル)を測る。形と集め方は `docs/typo-eval.md`。
+    /// 打ち間違いのテストセット(1 つのファイル)を測る。形と集め方は `docs/dev/typo-eval.md`。
     /// 位置引数のテストセットは、読まない。数だけを出し、打った文字や表記は出さない
     #[arg(long, value_name = "FILE")]
     typos: Option<PathBuf>,
@@ -249,7 +249,7 @@ struct Cli {
     #[arg(long, requires = "typos")]
     typo_absorb: bool,
 
-    /// 打ち間違いの記録(`%LOCALAPPDATA%\KinaMoci\typo-log\typo-log.tsv`。`docs/typo-record.md`)から、
+    /// 打ち間違いの記録(`%LOCALAPPDATA%\KinaMoci\typo-log\typo-log.tsv`。`docs/dev/typo-record.md`)から、
     /// 打ち間違いのテストセットの材料を `--typo-out` に書き出す。数だけを出し、打った文字や表記は出さない
     #[arg(long, value_name = "FILE", requires = "typo_out")]
     export_typo_log: Option<PathBuf>,
@@ -326,7 +326,7 @@ struct Cli {
     #[arg(long)]
     coverage_save: Option<PathBuf>,
 
-    /// 学習の効果と害を測る(docs/learning.md の「評価」)。言語モデルは、最後の重みで使う。数字だけを出す
+    /// 学習の効果と害を測る(docs/dev/learning.md の「評価」)。言語モデルは、最後の重みで使う。数字だけを出す
     #[arg(long, conflicts_with_all = ["timing", "lm_search"])]
     learn: bool,
 

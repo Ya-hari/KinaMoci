@@ -3,7 +3,7 @@
 
 使い方は README.md。標準のライブラリだけで動く(Python 3.10 以上)。
 
-- 入力: work/corpus/wiki/sentences/sentences-NN.tsv と aligned/aligned-NN.tsv.gz(docs/corpus.md)。
+- 入力: work/corpus/wiki/sentences/sentences-NN.tsv と aligned/aligned-NN.tsv.gz(docs/dev/corpus.md)。
   文は通し番号で NN に順に振り分けてあるので、8 つを順に読んで元の並びに戻し、前の文を左の文脈にする
 - `train` の記事だけを使う。`held`(評価セットの元)は読み飛ばす
 - 評価セットと my.tsv の表記を含む文は除く。出すのは除いた数だけで、文字は出さない。

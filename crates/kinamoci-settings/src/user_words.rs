@@ -1,6 +1,6 @@
 //! ユーザー辞書の一覧・削除・表記の直し・取り込み(管理用パイプの要求)。画面は `user_words_page.rs`。
 //!
-//! ここの関数はパイプを待つので、画面のスレッドでは呼ばない(`docs/ipc.md`)。
+//! ここの関数はパイプを待つので、画面のスレッドでは呼ばない(`docs/dev/ipc.md`)。
 
 use std::collections::HashSet;
 use std::io::{Read, Write};
@@ -105,7 +105,7 @@ pub struct Plan {
     pub pos_defaulted: usize,
 }
 
-/// 取り込みの下見。同じ読みと表記がすでにある語は、取り込まない(`docs/learning.md`)。
+/// 取り込みの下見。同じ読みと表記がすでにある語は、取り込まない(`docs/dev/learning.md`)。
 pub fn plan_import(bytes: &[u8], existing: &[UserWordInfo]) -> Result<Plan, &'static str> {
     // 日付は 0(サーバーが今日にする)
     let result = userdict::read_export(bytes, 0).ok_or("このファイルは読めませんでした")?;

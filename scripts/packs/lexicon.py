@@ -1,4 +1,4 @@
-"""JMdict と Wiktionary から作る辞書パックの、共通の部品(docs/lexicon.md)。"""
+"""JMdict と Wiktionary から作る辞書パックの、共通の部品(docs/dev/lexicon.md)。"""
 import pathlib
 import re
 

@@ -90,7 +90,7 @@ too_old="$(LC_ALL=C ldd "${SRC}/lib/fcitx5/kinamoci.so" 2>&1 | grep -o "version 
 if [[ -n "${too_old}" ]]; then
     echo "このディストリの glibc か libstdc++ が古いため、作り済みのアドオンを使えません。何も入れていません。" >&2
     printf '%s\n' "${too_old}" | sed 's/^/  /' >&2
-    echo "ソースからビルドしてください: https://github.com/Ya-hari/KinaMoci-ime/blob/main/docs/linux.md" >&2
+    echo "ソースからビルドしてください: https://github.com/Ya-hari/KinaMoci-ime/blob/main/docs/dev/build-linux.md" >&2
     exit 1
 fi
 

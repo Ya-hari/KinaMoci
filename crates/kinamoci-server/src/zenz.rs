@@ -1,5 +1,5 @@
 //! 少し遅れて出る補正(zenz)を作る、別のプロセス(`kinamoci-zenz`)の起動・見張り・やり取り
-//! (`docs/zenz-correction-plan.md`)。
+//! (`docs/plans/zenz-correction-plan.md`)。
 //!
 //! **変換を待たせない・止めない**ことを、いちばん大事にする:
 //! - プロセスとのやり取りは、専用のスレッドだけが行う。頼む側([`Zenz::request`])は、置いて戻るだけ

@@ -1,4 +1,4 @@
-//! 少し遅れて届く補正(zenz)を、変換中の文節に当てはめる(`docs/zenz-correction-plan.md`)。
+//! 少し遅れて届く補正(zenz)を、変換中の文節に当てはめる(`docs/plans/zenz-correction-plan.md`)。
 //!
 //! 流れ: Space で変換したら [`Session::correction_reading`] の読みを、呼ぶ側が zenz に渡す。答えが来たら
 //! [`Session::apply_correction`] に渡す。その間にキーが来ていれば、何も変えない(古い補正を出さない)。

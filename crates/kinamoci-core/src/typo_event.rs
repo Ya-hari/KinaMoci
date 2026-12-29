@@ -1,7 +1,7 @@
 //! 打ち間違いの記録の、1 件分(設定 `typo_record.enabled` がオンのときだけ、Session が溜める)。
 //!
 //! 打ち間違いを直したときの出来事を、あとでテストセットを作る材料にするための記録。保存はサーバーの仕事で、
-//! ここは「何を記録してよいか」を決めるだけ。形は `docs/typo-record.md`。
+//! ここは「何を記録してよいか」を決めるだけ。形は `docs/dev/typo-record.md`。
 
 /// 記録する出来事の種類。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

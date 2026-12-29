@@ -6,8 +6,8 @@ on:
     branches: [main]
     paths: &paths
       - web/**
-      - docs/install.md
-      - docs/recovery.md
+      - docs/guide/windows.md
+      - docs/guide/recovery.md
       - PRIVACY.md
       - assets/brand/**
       - .github/workflows/web.yml

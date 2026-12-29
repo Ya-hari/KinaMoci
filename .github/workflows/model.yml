@@ -2,7 +2,7 @@ name: Model
 
 # 使う人だけがダウンロードするモデル(音声入力の voice-v1 など)のリリースを作る。手で動かしたときだけ。
 # 中身は crates/kinamoci-update/models/ の <タグ>.json(ファイルの一覧)と <タグ>.md(説明文)。
-# publish を付けなければ、ファイルを集めて確かめるだけで、リリースは作らない。説明は docs/release.md。
+# publish を付けなければ、ファイルを集めて確かめるだけで、リリースは作らない。説明は docs/dev/release.md。
 on:
   workflow_dispatch:
     inputs:

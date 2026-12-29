@@ -1,6 +1,6 @@
 # zenz-train
 
-zenz-v3.2-xsmall を、Wikipedia の文で追加学習する実験です。学習は Kaggle の GPU(T4 ×2)で、データ作りと評価は VM で行います。計画と結果は [docs/zenz-finetune-plan.md](../../docs/zenz-finetune-plan.md) にあります。**製品にはつながりません**(workspace にも CI にも入れていません)。
+zenz-v3.2-xsmall を、Wikipedia の文で追加学習する実験です。学習は Kaggle の GPU(T4 ×2)で、データ作りと評価は VM で行います。計画と結果は [docs/plans/zenz-finetune-plan.md](../../docs/plans/zenz-finetune-plan.md) にあります。**製品にはつながりません**(workspace にも CI にも入れていません)。
 
 - **my.tsv は Kaggle に上げません。** prepare.py は、my.tsv と重なる文を VM の上で除きます。除いた数は、上げるフォルダの外(`work/zenz-train/prepare-private.json`)に書きます
 - **モデルの重み・データ・チェックポイントは、リポジトリに入れません**(`work/zenz-train/`)。データは Wikipedia から作ったものなので CC BY-SA 4.0 です。学習したモデルも、元のモデルと同じく **CC BY-SA 4.0** です

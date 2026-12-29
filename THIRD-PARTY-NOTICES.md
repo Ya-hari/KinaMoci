@@ -123,7 +123,7 @@ KinaMoci のリポジトリと実行ファイルに含まれる、第三者の�
 
 ## ONNX Runtime(音声入力)
 
-- 対象: 配布するパッケージの `bin\onnxruntime.dll`(リポジトリには入っていません)。ONNX Runtime 1.32.0 を、利用状況の収集を外して、手を加えずにビルドしたものです([作り方](docs/voice-input.md))
+- 対象: 配布するパッケージの `bin\onnxruntime.dll`(リポジトリには入っていません)。ONNX Runtime 1.32.0 を、利用状況の収集を外して、手を加えずにビルドしたものです([作り方](docs/dev/voice-input.md))
 - 入手先: <https://github.com/microsoft/onnxruntime>(fab30a46491a40f5e4c968b80e8a59acbbb91b53)
 - 作者: Microsoft Corporation
 - ライセンス: MIT。全文と、中に含まれるものの表示は、パッケージの `licenses\onnxruntime\` の `LICENSE` と `ThirdPartyNotices.txt`

@@ -15,10 +15,11 @@ export const PRIVACY_PATH = resolve(ROOT, 'PRIVACY.md')
  * 足すときは、ここに 1 行足す
  */
 const GUIDE_DOCUMENTS = [
-  { id: 'install', path: 'docs/install.md' },
-  { id: 'recovery', path: 'docs/recovery.md' },
+  // 2 つ目からは、1.0.0 までの場所
+  { id: 'install', paths: ['docs/guide/windows.md', 'docs/install.md'] },
+  { id: 'recovery', paths: ['docs/guide/recovery.md', 'docs/recovery.md'] },
   // Linux 版の配布物に入っている説明(README-linux.md)
-  { id: 'linux', path: 'packaging/linux/README.md' },
+  { id: 'linux', paths: ['packaging/linux/README.md'] },
 ]
 
 function git(...args: string[]): string {
@@ -54,7 +55,13 @@ function takeTitle(tokens: Token[]): string {
 
 function loadGuide(): GuideContent {
   const tag = latestTag()
-  const documents = GUIDE_DOCUMENTS.map(({ id, path }) => {
+  const files = git('ls-tree', '-r', '--name-only', tag, '--', ...GUIDE_DOCUMENTS.flatMap((item) => item.paths)).split(/\r?\n/)
+  const found = GUIDE_DOCUMENTS.map(({ id, paths }) => {
+    const path = paths.find((candidate) => files.includes(candidate))
+    if (!path) throw new Error(`${tag} に文書がありません: ${paths.join('、')}`)
+    return { id, path }
+  })
+  const documents = found.map(({ id, path }) => {
     const prefix = `${id}-`
     const marked = createMarkdown({
       headingShift: 1,
@@ -63,7 +70,7 @@ function loadGuide(): GuideContent {
         if (/^[a-z]+:/i.test(href)) return href
         if (href.startsWith('#')) return `#${prefix}${decodeURIComponent(href.slice(1))}`
         const target = new URL(href, `https://repository.invalid/${path}`)
-        const document = GUIDE_DOCUMENTS.find((item) => `/${item.path}` === target.pathname)
+        const document = found.find((item) => `/${item.path}` === target.pathname)
         if (document) return target.hash ? `#${document.id}-${decodeURIComponent(target.hash.slice(1))}` : `#${document.id}`
         return `${REPOSITORY_URL}/blob/${tag}${target.pathname}${target.hash}`
       },

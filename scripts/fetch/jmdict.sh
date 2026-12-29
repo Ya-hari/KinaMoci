@@ -10,7 +10,7 @@
 #
 # このデータは毎日作られ、古い版は配られない。そのため、sha256(scripts/fetch/jmdict.sha256)は、
 # sources.toml の revision(データの中の日付)のもの。版が変わっていたら、エラーにして止める。
-# ライセンスの決まりで、各マイナー版の前に新しくする(docs/release.md)。そのときは JMDICT_UPDATE=1 を付けて動かし、
+# ライセンスの決まりで、各マイナー版の前に新しくする(docs/dev/release.md)。そのときは JMDICT_UPDATE=1 を付けて動かし、
 # sha256 と、出てきた日付(sources.toml の revision)を直すこと。
 set -euo pipefail
 

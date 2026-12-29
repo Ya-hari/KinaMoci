@@ -1,7 +1,7 @@
 ﻿# install.ps1・uninstall.ps1・status.ps1 が、dot-source(`. "$PSScriptRoot\server.ps1"`)で使う、サーバー(kinamoci-server)まわりの関数。
 # 読み込むだけでは、何も変更しない。common.ps1 を、先に読み込むこと。
 #
-# 置き場所(docs\ime.md):
+# 置き場所(docs\dev\ime.md):
 #   %ProgramFiles%\KinaMoci\<ハッシュ>\kinamoci_tsf.dll・kinamoci-server.exe・kinamoci-ctl.exe   ← 作り直すたびに、別のフォルダ
 #   (同じフォルダに、あれば、設定画面・音声入力(kinamoci-voice.exe・onnxruntime.dll)・zenz の補正(kinamoci-zenz.exe)。サーバーが、自分の隣から使う)
 #   %ProgramFiles%\KinaMoci\data\base-mozc.kmdic・sudachi.kmdic・jmdict.kmdic・zipcode.kmdic・english.kmdic・english-wiki.kmdic・english-wiktionary.kmdic・names.kmdic・literature.kmdic・otaku.kmdic・law.kmdic・mozc.kmcon・lm.kmlm・typed-lang.tsv・wikipedia-spellings.tsv・zenz.gguf・zenz.gguf.meta.json            ← 辞書とモデルは共通(約 290MB)

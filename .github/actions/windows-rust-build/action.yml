@@ -2,7 +2,7 @@ name: 配る Rust の実行ファイルをビルドする(Windows)
 description: Rust を用意して、ビルドのキャッシュを読み(または作り)、配る crate を release でビルドする
 
 # build-package(正式な版・先行版のビルド)と、build-cache.yml(キャッシュを作る、main の専用の仕事)が使う。
-# キャッシュの線引き(docs/release.md の「ビルドのキャッシュ」):
+# キャッシュの線引き(docs/dev/release.md の「ビルドのキャッシュ」):
 # - 保存するのは、main への push で動く build-cache.yml だけ(mode: save)。正式な版と先行版は、読むだけ(mode: restore)
 # - GitHub のキャッシュは、ブランチや PR で保存したものを main からは読めない。公開(main からだけ)で読むのは、main で作ったものだけになる
 # - 保存する前に、KinaMoci 自身の crate のビルドの結果を消す。キャッシュに残すのは、依存の crate と、crates.io から取ったものだけ

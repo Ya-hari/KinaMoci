@@ -29,7 +29,7 @@ case "$new" in
     *.rpm)
         addon=/usr/lib64/fcitx5/kinamoci.so
         prepare() { dnf -q -y --setopt=install_weak_deps=False install systemd util-linux diffutils findutils; }
-        # 署名は、公開するとき(docs/pkg.md の 4 章)に付ける
+        # 署名は、公開するとき(docs/dev/pkg.md の 4 章)に付ける
         install_pkg() { dnf -y --setopt=install_weak_deps=False --setopt=localpkg_gpgcheck=False install "$1"; }
         remove_pkg() { dnf -y remove kinamoci-ime; }
         installed() { rpm -q kinamoci-ime >/dev/null 2>&1; }

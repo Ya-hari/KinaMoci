@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""分野の辞書パック(法律など。既定はオフ)のもとの TSV を作る。作り方と決まりは docs/lexicon.md と docs/packs.md。
+"""分野の辞書パック(法律など。既定はオフ)のもとの TSV を作る。作り方と決まりは docs/dev/lexicon.md と docs/dev/packs.md。
 
 使い方:
   python3 -I scripts/packs/fields.py law --words work/packs/law-words.tsv -o work/packs/law.tsv   # 1. 候補を全部出す

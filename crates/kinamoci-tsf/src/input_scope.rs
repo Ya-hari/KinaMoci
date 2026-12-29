@@ -1,6 +1,6 @@
 //! 入力欄の性質(TSF の `input scope`)を読んで、学習しない場所かを調べる。
 //!
-//! パスワードの欄と、ブラウザーのプライベートの窓では、確定したものを覚えない([learning.md](../../../docs/learning.md))。
+//! パスワードの欄と、ブラウザーのプライベートの窓では、確定したものを覚えない([learning.md](../../../docs/dev/learning.md))。
 //! アプリが `input scope` を付けないときは、分からないので、学習する(設定で、学習を止められる)。
 
 use windows::Win32::System::Com::CoTaskMemFree;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JMdict(JMdict_e)から、辞書パックの材料の一覧(表記・よみ・品詞・印・分野)を作る。作り方は docs/lexicon.md。
+"""JMdict(JMdict_e)から、辞書パックの材料の一覧(表記・よみ・品詞・印・分野)を作る。作り方は docs/dev/lexicon.md。
 
 使い方: python3 -I scripts/packs/jmdict.py [--input work/sources/jmdict/JMdict_e.gz] [-o work/packs/jmdict-words.tsv]
 

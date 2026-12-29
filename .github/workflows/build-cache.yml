@@ -1,6 +1,6 @@
 name: Build cache
 
-# 正式な版と先行版の Windows のビルドが読む、Rust のビルドのキャッシュを作る(docs/release.md の「ビルドのキャッシュ」)。
+# 正式な版と先行版の Windows のビルドが読む、Rust のビルドのキャッシュを作る(docs/dev/release.md の「ビルドのキャッシュ」)。
 # キャッシュを保存するのは、このワークフローだけ。main への push で、Rust のファイルか Cargo.lock などが変わったときだけ動く。
 # 同じ名前のキャッシュ(rustc の版と、Cargo.lock・Cargo.toml・.cargo/config.toml のハッシュ)がもうあれば、ビルドせずに終わる。
 # 手で動かすこともできる(キャッシュが消えたとき。7 日使われないと、GitHub が消す)。保存するのは main から動かしたときだけ

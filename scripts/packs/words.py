@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""JMdict と Wiktionary の一覧から、ふつうの言葉の辞書パックのもとの TSV を作る。作り方と決まりは docs/lexicon.md。
+"""JMdict と Wiktionary の一覧から、ふつうの言葉の辞書パックのもとの TSV を作る。作り方と決まりは docs/dev/lexicon.md。
 
 使い方:
   python3 -I scripts/packs/words.py jmdict --cut 10 -o work/packs/jmdict.tsv

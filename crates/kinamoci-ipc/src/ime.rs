@@ -1,4 +1,4 @@
-//! IME 用パイプ(アプリの中の DLL ↔ サーバー)の型とクライアント。形と動きは `docs/ime.md`。
+//! IME 用パイプ(アプリの中の DLL ↔ サーバー)の型とクライアント。形と動きは `docs/dev/ime.md`。
 //!
 //! 通信の形(4 バイトの長さ + JSON、`{ id, method, params }`、`Hello`)は、管理用パイプと同じ。
 //! キーは、Windows の仮想キーコードには依存しない形で送る(DLL が、この形に直す)。
@@ -125,7 +125,7 @@ pub enum CandidatesKind {
     /// 変換中の候補
     #[default]
     Conversion,
-    /// 入力中の、変換候補と予測(`docs/prediction.md`)。番号は付けない(数字キーは、文字として打つ)
+    /// 入力中の、変換候補と予測(`docs/dev/prediction.md`)。番号は付けない(数字キーは、文字として打つ)
     Input,
 }
 
@@ -417,14 +417,14 @@ pub enum Request {
     SendKey(KeyParams),
     Reset(SessionParams),
     Commit(SessionParams),
-    /// 送る前の誤変換の知らせ: 入力中の文字列の、間違っていそうな文節を聞く(キーの処理とは別。`docs/misconversion-notice-plan.md`)
+    /// 送る前の誤変換の知らせ: 入力中の文字列の、間違っていそうな文節を聞く(キーの処理とは別。`docs/plans/misconversion-notice-plan.md`)
     Review(SessionParams),
     /// 「もしかして」を選ぶ。その所を変換中にして、選んだ候補を出す。結果は `Output`。
     /// 入力中の文字列が、候補を返したときと変わっていれば、何も変えずに今の状態を返す
     AcceptSuggestion(SuggestionParams),
     /// 少し遅れて出る補正を受け取る(待たない。できていなければ、`retry_after_ms` が返る)
     Correct(SessionParams),
-    /// 音声入力(待たない)。`docs/voice-input.md`
+    /// 音声入力(待たない)。`docs/dev/voice-input.md`
     Voice(VoiceParams),
 }
 

@@ -393,7 +393,7 @@ zendesk
 zig
 #
 # 同じく崩れた語のうち、全部かなとして読める綴り。日本語が英語に化けないかを 1 語ずつ測り、化けないものだけ
-# (外した語: 「看板」の kanban、「〜が目を」の game、「朝なら」の asana、memo・node・camera など。docs/english-pack.md)
+# (外した語: 「看板」の kanban、「〜が目を」の game、「朝なら」の asana、memo・node・camera など。docs/dev/english-pack.md)
 adele	k	Adele
 beyonce	k	Beyonce
 biome	k

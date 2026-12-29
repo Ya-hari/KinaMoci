@@ -6,7 +6,7 @@
 
 表の中身: 語ごとの点と、3 文字の並びごとの点(どちらも、ln(英語で出る確率 / 日本語のローマ字で出る確率) の 10 倍)。
 大きいほど英語らしい。表にない語は、3 文字の並びの点を足して決める。元の文は入っていない。
-説明と、偏りの抑え方は docs/english-context.md。できた表は、Tatoeba 由来(CC BY 2.0 FR)。
+説明と、偏りの抑え方は docs/dev/english-context.md。できた表は、Tatoeba 由来(CC BY 2.0 FR)。
 """
 
 import argparse

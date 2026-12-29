@@ -1,4 +1,4 @@
-//! 起動してすぐの変換の時間を測る(`docs/ime.md` の「起動の直後」)。入力の中身は、固定の短い文だけ。
+//! 起動してすぐの変換の時間を測る(`docs/dev/ime.md` の「起動の直後」)。入力の中身は、固定の短い文だけ。
 //!
 //! ```text
 //! cargo run --release -p kinamoci-server --example cold_start -- "C:\Program Files\KinaMoci\data" [--warm] [--packs <あとから入れたパックのフォルダ>]

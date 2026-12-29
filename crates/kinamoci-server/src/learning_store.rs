@@ -1,4 +1,4 @@
-//! 学習の保存と読み込み(`%LOCALAPPDATA%\KinaMoci\learning\learning.tsv`)。形は `docs/learning.md`。
+//! 学習の保存と読み込み(`%LOCALAPPDATA%\KinaMoci\learning\learning.tsv`)。形は `docs/dev/learning.md`。
 //!
 //! - 読む: 壊れている・知らない形式なら、`learning.tsv.broken` に名前を変えて、空で始める(中身はログに出さない。数だけ)
 //! - 書く: 一時ファイルに書いてから、入れ替える(途中で止まっても、前のファイルが残る)

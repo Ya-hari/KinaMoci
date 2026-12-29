@@ -33,8 +33,8 @@ KinaMoci is a free, open-source Japanese input method (IME) for Windows, with ex
 ## ドキュメント
 
 - [README](https://github.com/Ya-hari/KinaMoci-ime/blob/main/README.md): 概要、できること、ソースからのビルド(英語の説明もある)
-- [入れ方](https://github.com/Ya-hari/KinaMoci-ime/blob/main/docs/install.md): Windows 版の入れ方、更新、解除
-- [復旧の手順](https://github.com/Ya-hari/KinaMoci-ime/blob/main/docs/recovery.md): 日本語が打てなくなったときの戻し方
+- [入れ方](https://github.com/Ya-hari/KinaMoci-ime/blob/main/docs/guide/windows.md): Windows 版の入れ方、更新、解除
+- [復旧の手順](https://github.com/Ya-hari/KinaMoci-ime/blob/main/docs/guide/recovery.md): 日本語が打てなくなったときの戻し方
 - [Linux 版の説明](https://github.com/Ya-hari/KinaMoci-ime/blob/main/packaging/linux/README.md): fcitx5 での入れ方と、必要なもの
 - [プライバシーポリシー](https://github.com/Ya-hari/KinaMoci-ime/blob/main/PRIVACY.md): サイトの /privacy と同じもの
 

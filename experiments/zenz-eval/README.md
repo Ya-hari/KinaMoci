@@ -1,6 +1,6 @@
 # zenz-eval
 
-[Zenz](https://huggingface.co/Miwa-Keita/zenz-v3-small-gguf)(ニューラルのかな漢字変換モデル)で、変換候補を扱う方法を比べる実験です。`kinamoci-core` は変えていません。結果は [docs/zenz.md](../../docs/zenz.md)。
+[Zenz](https://huggingface.co/Miwa-Keita/zenz-v3-small-gguf)(ニューラルのかな漢字変換モデル)で、変換候補を扱う方法を比べる実験です。`kinamoci-core` は変えていません。結果は [docs/plans/zenz.md](../../docs/plans/zenz.md)。
 
 - **モデルの重みは、リポジトリに入れません**(`work/models/`。CC BY-SA 4.0)
 - llama.cpp を、[`llama-cpp-2`](https://crates.io/crates/llama-cpp-2) 0.1.161 経由で使います。ビルドに **cmake と libclang** が要るので、このクレートは workspace の外に置いてあります(CI はビルドしません)

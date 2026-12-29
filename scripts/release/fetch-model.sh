@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # モデルのリリース(voice-v1 など)に載せるファイルを集め、大きさとハッシュを確かめる。
 # 使い方: bash scripts/release/fetch-model.sh crates/kinamoci-update/models/voice-v1.json <出力先>
-# 一覧の source は、https:// の URL か、このリポジトリの中のパス。jq が要る。説明は docs/release.md。
+# 一覧の source は、https:// の URL か、このリポジトリの中のパス。jq が要る。説明は docs/dev/release.md。
 set -euo pipefail
 list=$1
 out=$2

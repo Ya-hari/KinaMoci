@@ -8,7 +8,7 @@
     python3 -I experiments/zenz-scratch/sources.py aozora <aozora のフォルダ> <出力> [--talk]
 
 出力は <出力>/sentences/sentences-NN.tsv(1 行は「文書の ID(数)<TAB>train<TAB>文」。ID は Tatoeba の文の ID、対話の ID、作品の ID)。
-文は通し番号で NN に順に振り分ける(docs/corpus.md の extract と同じ)。このあと Sudachi と
+文は通し番号で NN に順に振り分ける(docs/dev/corpus.md の extract と同じ)。このあと Sudachi と
 `kinamoci-corpus realign` で、Wikipedia と同じ aligned/aligned-NN.tsv.gz を作る(build_sources.sh)。
 
 - tatoeba: scripts/corpus/tatoeba.py が作った ja-readings.tsv から。**評価セットの文(6 列目が空でないもの)は書かない**。
