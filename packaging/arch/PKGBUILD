@@ -2,7 +2,7 @@
 pkgname=kinamoci-ime-git
 # 正式な版は release-please が、次の 2 つの印の間の版を書き換える(release-please-config.json の extra-files)。印を消さない
 # x-release-please-start-version
-pkgver=1.0.0
+pkgver=1.1.0
 # x-release-please-end
 pkgrel=1
 pkgdesc="KinaMoci Japanese Input Method (server + fcitx5 addon)"
