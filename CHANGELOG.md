@@ -1,5 +1,44 @@
 # Changelog
 
+## [1.1.0](https://github.com/Ya-hari/KinaMoci-ime/compare/v1.0.0...v1.1.0) (2026-12-29)
+
+
+### 追加
+
+* 「オタク」パックを既定でオンにし、順位の印を最初の並びだけに効くようにする ([#369](https://github.com/Ya-hari/KinaMoci-ime/issues/369)) ([87c057e](https://github.com/Ya-hari/KinaMoci-ime/commit/87c057ef413cbb7cc6f1b5860423897070d02a0e))
+* IT の辞書パックを足す(既定はオフ) ([e0e999f](https://github.com/Ya-hari/KinaMoci-ime/commit/e0e999fa68147c8514848548f5a091eb5f195a32))
+* Wikipedia の固有名詞の辞書パックを、既定でオンにして入れる ([#363](https://github.com/Ya-hari/KinaMoci-ime/issues/363)) ([ed45110](https://github.com/Ya-hari/KinaMoci-ime/commit/ed4511054c62aec21d86273c7fb1fade1b4fe569))
+* カタカナ語の英語のつづりを増やし、小文字の英単語にはふつうの書き方も候補に出す ([#371](https://github.com/Ya-hari/KinaMoci-ime/issues/371)) ([305b4de](https://github.com/Ya-hari/KinaMoci-ime/commit/305b4de2022f79b097d7f8bfdad0aa2994714185))
+* カタカナ語を変換したとき、候補に英語のつづりも出す ([#322](https://github.com/Ya-hari/KinaMoci-ime/issues/322)) ([d227f62](https://github.com/Ya-hari/KinaMoci-ime/commit/d227f62bf20a4bb76380946f43bda891fbf802c0))
+* ふつうの言葉のパック(JMdict から選んだ 4,606 語)を足す ([#413](https://github.com/Ya-hari/KinaMoci-ime/issues/413)) ([c7ac714](https://github.com/Ya-hari/KinaMoci-ime/commit/c7ac7147cf1d029d8501243f7a209e08eb3fc87a))
+* ほかの IME の辞書を、ひとまとまりで取り込めるようにする ([#352](https://github.com/Ya-hari/KinaMoci-ime/issues/352)) ([3c55015](https://github.com/Ya-hari/KinaMoci-ime/commit/3c55015be19ade45f98f2e1ef2e543cbb7e3fde1))
+* 先行版を Alpha と RC(正式版の候補)の 2 つにする ([#343](https://github.com/Ya-hari/KinaMoci-ime/issues/343)) ([11022a8](https://github.com/Ya-hari/KinaMoci-ime/commit/11022a8d568c14f2eead474d9f78da4c5efbecc0))
+* 小説の古い表記を候補に足す「文学」パックを、既定オフで選べるようにする ([#344](https://github.com/Ya-hari/KinaMoci-ime/issues/344)) ([8aedead](https://github.com/Ya-hari/KinaMoci-ime/commit/8aedead5d3c6a52d47ea930ad68c8e9429cb2030))
+* 手で書いた語の「オタク」パックを足し、語ごとに予測と変換の順位を決められるようにする ([#360](https://github.com/Ya-hari/KinaMoci-ime/issues/360)) ([73c7b21](https://github.com/Ya-hari/KinaMoci-ime/commit/73c7b218b45f56587dff68dabd6225d7ac63765d))
+* 法律の辞書パックを足す(既定はオフ) ([#415](https://github.com/Ya-hari/KinaMoci-ime/issues/415)) ([a718786](https://github.com/Ya-hari/KinaMoci-ime/commit/a718786e43edfd0b027fc5e7e9a3a46e2b2a32e0))
+* 英単語を約 1 万語増やし、英語まじりの文で崩れにくくする ([#411](https://github.com/Ya-hari/KinaMoci-ime/issues/411)) ([6cdfa32](https://github.com/Ya-hari/KinaMoci-ime/commit/6cdfa327c0bbd8bf125ef99aead90e16a9c0e3ea))
+* 英語版 Wikipedia の語の辞書パックを足す ([#370](https://github.com/Ya-hari/KinaMoci-ime/issues/370)) ([8971903](https://github.com/Ya-hari/KinaMoci-ime/commit/89719033e1c20bbde234578e4cac151f0a479dd3))
+* 設定画面で、辞書パックを確かめる・入れる・消すことができるようにする ([#379](https://github.com/Ya-hari/KinaMoci-ime/issues/379)) ([9746e43](https://github.com/Ya-hari/KinaMoci-ime/commit/9746e43de6228951ffe072427a9cbc14338db468))
+* 辞書パックごとにオン・オフできるようにする ([#346](https://github.com/Ya-hari/KinaMoci-ime/issues/346)) ([403a5b2](https://github.com/Ya-hari/KinaMoci-ime/commit/403a5b2e624967cad6b9e2f8689ecf24713fedee))
+
+
+### 修正
+
+* 「login」「vite」などの IT の語が、かなと英字に分かれるのを直す ([#389](https://github.com/Ya-hari/KinaMoci-ime/issues/389)) ([1df1d7a](https://github.com/Ya-hari/KinaMoci-ime/commit/1df1d7acc1a2fcf6f496564488c38b22ba7657f3))
+* 「私」「何」などが、かなのまま上に来るのを直す ([#353](https://github.com/Ya-hari/KinaMoci-ime/issues/353)) ([f7394b2](https://github.com/Ya-hari/KinaMoci-ime/commit/f7394b2e5ef98b917f3fcedaf2a5cbd5e489dcf2))
+* タスクバーが暗いテーマのとき、「あ」「A」のアイコンを白くする ([#395](https://github.com/Ya-hari/KinaMoci-ime/issues/395)) ([a657ec2](https://github.com/Ya-hari/KinaMoci-ime/commit/a657ec2915b65a48611f6ec9af33f9a25935eab6))
+* 予測に、途中まで打った人の名前を出さない ([5d62fa8](https://github.com/Ya-hari/KinaMoci-ime/commit/5d62fa876003204b26ffacec203b42569585ebad))
+* 固有名詞パックを names-v2 にする ([f839233](https://github.com/Ya-hari/KinaMoci-ime/commit/f83923352b0e867c0b06e720d3cf7b8111a820a1))
+* 大文字の語のすぐあとに日本語を打つと、ローマ字のままになるのを直す ([#366](https://github.com/Ya-hari/KinaMoci-ime/issues/366)) ([8582718](https://github.com/Ya-hari/KinaMoci-ime/commit/8582718536a2965f91669eee54feefdcdbf685ab))
+* 日本語の途中が、短い英単語に化けるのを直す ([#354](https://github.com/Ya-hari/KinaMoci-ime/issues/354)) ([05dd1ac](https://github.com/Ya-hari/KinaMoci-ime/commit/05dd1ac3d2390a8d99f4e4ae1fd23d5529ab7299))
+* 短い英語やかなの打ち順の入れ替わりを直す ([#414](https://github.com/Ya-hari/KinaMoci-ime/issues/414)) ([0198adb](https://github.com/Ya-hari/KinaMoci-ime/commit/0198adb36739d980876a936f8a925b185ab0faa1))
+* 英単語のあとのかなが続くと、前の英単語が崩れるのを直す ([0e6c205](https://github.com/Ya-hari/KinaMoci-ime/commit/0e6c205e4fafb3860c36e3a7f0378c9e20231d84))
+* 英語だけの文を打つと、日本語に変わるのを直す ([#359](https://github.com/Ya-hari/KinaMoci-ime/issues/359)) ([f49975e](https://github.com/Ya-hari/KinaMoci-ime/commit/f49975e2f4519a3b7de085db7b13ee23f99e34bc))
+* 英語のつづりの表に出典の行を足し、配布物を作れるようにする ([#392](https://github.com/Ya-hari/KinaMoci-ime/issues/392)) ([c80ec11](https://github.com/Ya-hari/KinaMoci-ime/commit/c80ec111382f01c11e4d2fe93e7b96678aea9d32))
+* 薬と病名を、打ち間違いの直しで別の名前に変えない ([1e70bd8](https://github.com/Ya-hari/KinaMoci-ime/commit/1e70bd8a3fc48bda30d0b29a133bc9a5a3d33428))
+* 話し言葉の「なっげぇ」や、1 字打ち忘れた「していいんだ」が、英単語などに化けるのを直す ([#367](https://github.com/Ya-hari/KinaMoci-ime/issues/367)) ([fac0b66](https://github.com/Ya-hari/KinaMoci-ime/commit/fac0b66dfe619f3f3fea1967b21bcca861a58e92))
+* 辞書にない英単語を、日本語の打ち間違いとして直さない ([#387](https://github.com/Ya-hari/KinaMoci-ime/issues/387)) ([2fc4c98](https://github.com/Ya-hari/KinaMoci-ime/commit/2fc4c9859965ecb6db3448f607fb8ff1a918312c))
+
 ## [1.0.0](https://github.com/Ya-hari/KinaMoci-ime/compare/v0.7.0...v1.0.0) (2026-12-26)
 
 
