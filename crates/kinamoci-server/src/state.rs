@@ -723,7 +723,9 @@ impl ServerState {
                 .map(|mut d| {
                     let settings = &inner.loaded.settings;
                     d.enabled = match d.id.as_str() {
-                        "english" | "english-wiki" => settings.conversion.english_detect,
+                        "english" | "english-wiki" | "english-wiktionary" => {
+                            settings.conversion.english_detect
+                        }
                         id => settings.packs.get(id).unwrap_or(true),
                     };
                     d

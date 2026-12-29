@@ -626,6 +626,25 @@ mod tests {
         assert_eq!(words.len(), ours.len());
     }
 
+    /// 配る一覧(英語版 Wiktionary の語)が、形のとおりで、ほかの一覧と重ならない。
+    #[test]
+    fn the_wiktionary_word_list_parses_and_does_not_repeat_the_others() {
+        let list = |text| -> Vec<String> {
+            let terms = parse_terms(text).unwrap();
+            terms.into_iter().map(|t| t.word).collect()
+        };
+        let words = list(include_str!("../../../data/english/wiktionary-words.tsv"));
+        assert!(words.len() > 10_000);
+        let words: BTreeSet<String> = words.into_iter().collect();
+        for other in [
+            include_str!("../../../data/english/wikipedia-words.tsv"),
+            include_str!("../../../data/english/terms.txt"),
+        ] {
+            assert!(list(other).iter().all(|w| !words.contains(w)));
+        }
+        assert!(words.contains("codec") && words.contains("rescheduling"));
+    }
+
     /// 配る一覧(英語版 Wikipedia の語)が、形のとおりで、英単語の辞書と重ならない。
     #[test]
     fn the_wikipedia_word_list_parses_and_does_not_repeat_the_terms() {

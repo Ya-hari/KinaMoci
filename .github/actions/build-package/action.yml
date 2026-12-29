@@ -88,6 +88,14 @@ runs:
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         target/release/kinamoci-dictool.exe build-pack work/packs/english-wiki.tsv --source wikipedia-en --name english-wiki --description "英語版 Wikipedia でよく使われる語(名前など)" --extra-cost 1500 -o build/english-wiki.kmdic
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    # 英語版 Wiktionary の語(english-wiktionary.kmdic。CC BY-SA)も同じ
+    - name: 英語版 Wiktionary の語の辞書パックを作る
+      shell: pwsh
+      run: |
+        target/release/kinamoci-dictool.exe import-ejdict --words data/english/wiktionary-words.tsv -o work/packs/english-wiktionary.tsv
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        target/release/kinamoci-dictool.exe build-pack work/packs/english-wiktionary.tsv --source wiktionary-en --name english-wiktionary --description "英語版 Wiktionary のふつうの英単語と変化形" --extra-cost 1500 -o build/english-wiktionary.kmdic
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     # 英語の文の見分けの表(typed-lang.tsv)は、リポジトリにあるものを、そのまま入れる(作り方は docs/english-context.md)
     # 英語のつづりの表(wikipedia-spellings.tsv。CC BY-SA)も同じ(docs/english-pack.md)
     - name: 英語の見分けの表と、つづりの表を置く

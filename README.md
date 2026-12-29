@@ -63,7 +63,7 @@ zip 版、ハッシュの確かめ方、更新と解除の詳しいことは [do
 - **日本語と英語の見分け:** ローマ字のまま打った英単語は、英字のまま残します。切り替えのキーを押さずに、混ぜて打てます
 - **学習とユーザー辞書:** 選んだ候補を覚えて、次から上に出します。Ctrl+F7 で、語を登録できます。パスワードの欄などでは、学習しません
 - **候補:** Space で変換したときの候補に、同じ読みの言葉、半角カタカナ、記号・絵文字・顔文字、難しい漢字や旧字体、打ったローマ字の英数字も出します
-- **辞書:** Mozc の辞書に、SudachiDict の名詞、地名(郵便番号データ)、英単語(EJDict-hand と、英語版 Wikipedia の語)を足しています
+- **辞書:** Mozc の辞書に、SudachiDict の名詞、地名(郵便番号データ)、英単語(EJDict-hand と、英語版の Wikipedia と Wiktionary の語)を足しています
 - **入力モード:** 半角/全角キー、ひらがなキー、英数キー、変換キー(日本語)・無変換キー(英語)で切り替えます。ターミナルや VSCode などでは、英数から始まります
 - **設定画面:** 見た目、変換、ユーザー辞書、学習などを変えられます
 - **更新の知らせ:** 新しい版が出たら知らせます。設定画面の「更新」のページで、説明を読んでそのまま入れられます(入れるのは、ボタンを押したときだけ)
@@ -223,6 +223,7 @@ Issue と Pull Request を歓迎します。貢献は、MIT OR Apache-2.0 で受
 | Mozc の辞書(`src/data/dictionary_oss`) | BSD-3-Clause、NAIST-2003(IPAdic)、沖縄辞書(パブリックドメイン) | 配布するときは、Mozc の LICENSE と dictionary_oss/README.txt の文面を同梱する |
 | SudachiDict(core の small_lex・core_lex) | Apache-2.0(UniDic の一部は BSD-3-Clause) | 配布するときは、LICENSE-2.0.txt と LEGAL の文面を同梱する。LEGAL には UniDic・NEologd とその元データ(はてなキーワード・郵便番号データなど)の表示がある |
 | Wikipedia 英語版(語の一覧とつづりの表) | CC-BY-SA-4.0 | よく使われる語の一覧(`data/english/wikipedia-words.tsv`)と、その辞書パック `english-wiki`、英語のつづりの表(`data/english/wikipedia-spellings.tsv`。日本語版の題も使う)。コードや、ほかの英単語の辞書とは別のファイルにする |
+| Wiktionary 英語版(英単語の一覧) | CC-BY-SA-4.0 | ふつうの英単語と変化形の一覧(`data/english/wiktionary-words.tsv`)と、その辞書パック `english-wiktionary`。ほかの英単語の辞書とは別のファイルにする |
 | Wikipedia 日本語版(CirrusSearch のダンプ) | CC-BY-SA-4.0 | ここから作るデータ(n-gram、固有名詞パックなど)も CC BY-SA として扱い、base とは別のパックにする。コーパスと評価セットは、リポジトリに入れない。配布するときは、執筆者の表示(sources.toml の attribution)を同梱する |
 
 ## コード署名の方針 (Code signing policy)
