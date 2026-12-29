@@ -156,33 +156,8 @@
   white-space: pre-wrap;
 }
 
-.composing {
-  position: relative;
-  display: inline-block;
-  white-space: pre;
-}
-
-.underline,
-.choosing {
-  text-decoration: underline dotted 1px;
-  text-underline-offset: 5px;
-}
-
-.choosing {
-  text-decoration: underline solid 2px var(--accent-text);
-}
-
 .selected {
   background: var(--desk-selected);
-}
-
-.popup {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 3;
-  min-width: 150px;
-  font-family: var(--font-text);
 }
 
 /* メモ帳 */
@@ -302,10 +277,6 @@
   background: #262A32;
   border-color: #14161B;
   color: #A8A196;
-}
-
-.code .choosing {
-  text-decoration-color: #E58A7A;
 }
 
 .editor {

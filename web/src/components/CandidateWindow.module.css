@@ -1,15 +1,16 @@
-/* 大きさと色は、crates/kinamoci-tsf/src/candidate_look.rs と同じ */
+/* 大きさと色は、crates/kinamoci-tsf/src/candidate_look.rs と同じ(文字 17px・角 16px の、はじめの設定) */
 .window {
   padding: 4px;
   display: flex;
   flex-direction: column;
   width: max-content;
+  min-width: 158px;
   background: var(--window);
   border: 1px solid var(--window-line);
-  border-radius: 8px;
+  border-radius: 16px;
   box-shadow: var(--window-shadow);
   color: var(--window-ink);
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 400;
   line-height: 1;
   text-align: left;
@@ -22,12 +23,13 @@
   gap: 10px;
   height: calc(1em + 12px);
   padding: 0 10px;
-  border-radius: 4px;
+  border-radius: 12px;
   white-space: nowrap;
 }
 
 .number,
-.hint {
+.hint,
+.total {
   font-size: 12px;
   color: var(--window-sub);
 }
@@ -38,7 +40,15 @@
 
 .hint {
   margin-left: auto;
-  padding-left: 14px;
+  padding-left: 6px;
+}
+
+.total {
+  height: 24px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
 }
 
 .selected {

@@ -1,0 +1,31 @@
+.composing {
+  white-space: pre;
+  text-underline-offset: 0.2em;
+}
+
+.typing {
+  text-decoration: underline dotted max(1px, 0.05em);
+}
+
+.converting {
+  text-decoration: underline max(1px, 0.03em);
+}
+
+/* 選んでいる文節 */
+.clause {
+  position: relative;
+  display: inline-block;
+  text-decoration: inherit;
+}
+
+.converting .clause {
+  text-decoration: underline max(2px, 0.08em);
+}
+
+.window {
+  position: absolute;
+  top: calc(100% + 0.25em);
+  left: 0;
+  z-index: 3;
+  font-family: var(--font-text);
+}
