@@ -63,6 +63,7 @@ struct Step {
     edit: bool,
 }
 
+/// 一度にたどれる辞書の数(`Tries` の大きさ)。英単語の辞書のように、たどらない辞書は数えない
 const MAX_DICTS: usize = 8;
 type Tries = [Option<NodeId>; MAX_DICTS];
 
@@ -212,7 +213,16 @@ impl Fuzzy {
         let mut words: HashMap<(usize, usize, usize, u32), (u8, String)> = HashMap::new();
         let mut unknown: HashMap<(usize, usize, String), ()> = HashMap::new();
         let dictionaries = converter.dictionaries();
-        assert!(dictionaries.len() <= MAX_DICTS);
+        // 英単語の辞書は、たどらない(直した語を英単語にしない。打ったままの英単語は、いつもの変換が引く)
+        // 文学パックとオタクパックも、いつもたどらない
+        let walked: Vec<usize> = (0..dictionaries.len())
+            .filter(|&i| {
+                !converter.is_english_dictionary(i)
+                    && !converter.never_corrects(i)
+                    && !converter.is_disabled(i)
+            })
+            .collect();
+        assert!(walked.len() <= MAX_DICTS);
         let cap = STATE_CAP;
         // 読みは、たどった拍の連なりから、語が見つかったときだけ組み立てる
         let mut arena: Vec<(u32, u16)> = Vec::new();
@@ -234,18 +244,11 @@ impl Fuzzy {
                 continue;
             }
             let mut roots: Tries = [None; MAX_DICTS];
-            for (i, (slot, d)) in roots.iter_mut().zip(dictionaries).enumerate() {
-                // 英単語の辞書は、たどらない(直した語を英単語にしない。打ったままの英単語は、いつもの変換が引く)
-                // 文学パックとオタクパックも、いつもたどらない
-                if !converter.is_english_dictionary(i)
-                    && !converter.never_corrects(i)
-                    && !converter.is_disabled(i)
-                {
-                    *slot = Some(d.trie().root());
-                }
+            for (slot, &d) in roots.iter_mut().zip(&walked) {
+                *slot = Some(dictionaries[d].trie().root());
             }
             arena.clear();
-            // (位置, 戻した 1 文字, 直した数, 読みの終わり(arena の番号), 辞書ごとのトライの位置)
+            // (位置, 戻した 1 文字, 直した数, 読みの終わり(arena の番号), たどる辞書ごとのトライの位置)
             let mut stack = vec![(start, None::<u8>, 0u8, u32::MAX, roots)];
             let mut seen = std::collections::HashSet::new();
             while let Some((at, carry, edits, tail, tries)) = stack.pop() {
@@ -267,7 +270,7 @@ impl Fuzzy {
                         typed.get(at + 1).copied(),
                     )
                 {
-                    for (d, node) in tries.iter().enumerate().take(dictionaries.len()) {
+                    for (node, &d) in tries.iter().zip(&walked) {
                         if let Some(group) = node.and_then(|n| dictionaries[d].trie().value(n)) {
                             reach[at + 1] = true;
                             let better = words
@@ -306,7 +309,7 @@ impl Fuzzy {
                     }
                     let mut next = tries;
                     for &code in &self.kanas[s.kana as usize].1 {
-                        for (d, node) in next.iter_mut().enumerate().take(dictionaries.len()) {
+                        for (node, &d) in next.iter_mut().zip(&walked) {
                             *node = node.and_then(|n| dictionaries[d].trie().step(n, code));
                         }
                     }
@@ -329,7 +332,7 @@ impl Fuzzy {
                     arena.push((tail, s.kana));
                     let tail = (arena.len() - 1) as u32;
                     if s.carry.is_none() && s.next > start {
-                        for (d, node) in next.iter().enumerate().take(dictionaries.len()) {
+                        for (node, &d) in next.iter().zip(&walked) {
                             if let Some(group) = node.and_then(|n| dictionaries[d].trie().value(n))
                             {
                                 reach[s.next] = true;
