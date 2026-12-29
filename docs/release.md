@@ -113,6 +113,8 @@ scripts/release/insert-contributors.sh notes.md contributors.md > notes-new.md
 
 オタクパック(`otaku.kmdic`)は、手で書いた `data/packs/otaku.tsv` から作る。読みと表記だけの表なので、`build-pack` に `--words` と `--extra-cost -5000` を渡す(理由は [packs.md](packs.md))。語の足し方は [data/packs/otaku/README.md](../data/packs/otaku/README.md)。
 
+法律のパック(`law.kmdic`)も、リポジトリの `data/packs/law.tsv` から作る(ネットワークは使わない)。元データを 2 つ混ぜるので、`build-pack` には `--source` を 2 つと `--license CC-BY-SA-4.0`・`--extra-cost -2000` を渡す。作り直し方は [packs.md](packs.md)。
+
 英単語の辞書パック(`english.kmdic`)は、リリースのビルドで、EJDict-hand を取得して作る(`scripts/fetch/ejdict.sh` → `kinamoci-dictool import-ejdict` → `build-pack`)。活用形と、自作の技術用語(`data/english/terms.txt`)も入るので、`build-pack` には `--source ejdict --source kinamoci-terms` の 2 つを渡す。版は `sources.toml` のコミットの SHA で固定し、sha256 を確かめるので、毎回同じものになる。作り方は [english-pack.md](english-pack.md)。
 
 英語版 Wikipedia の語(`english-wiki.kmdic`)と英語版 Wiktionary の語(`english-wiktionary.kmdic`)は、リポジトリの `data/english/wikipedia-words.tsv` と `wiktionary-words.tsv` から作る(ネットワークなし。[english-pack.md](english-pack.md))。

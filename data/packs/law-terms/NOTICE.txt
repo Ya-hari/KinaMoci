@@ -1,0 +1,13 @@
+法令用語日英標準対訳辞書(法務省)
+
+出典: 「法令用語日英標準対訳辞書 19.0 版」(法務省、日本法令外国語訳データベースシステム)
+https://www.japaneselawtranslation.go.jp/ja/dicts/download (2026 年 12 月 29 日に取得)
+
+この辞書の見出しの語とよみを、KinaMoci が加工して使っています。加工の内容: 見出しの語とよみだけを取り出し、選んで、品詞とコストを付け、KinaMoci の辞書の形に変えました。訳語と用例は含みません。
+加工したものを、国(法務省)が作ったものとして示すものではありません。法務省の関与や許可を示すものでもありません。
+
+ライセンス: 公共データ利用規約(第1.0版)(PDL1.0)
+https://www.digital.go.jp/resources/open_data/public_data_license_v1.0
+
+法律のパック(law.kmdic)は、この辞書と JMdict を合わせて作ったものです。パックの全体は、クリエイティブ・コモンズ 表示-継承 4.0 国際(CC BY-SA 4.0)で配ります。
+https://creativecommons.org/licenses/by-sa/4.0/deed.ja

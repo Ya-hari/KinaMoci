@@ -28,10 +28,11 @@ use crate::window::{connect, note, row};
 use crate::worker::Command;
 
 /// 入れ替えられるパック(サーバーの `REPLACEABLE_PACKS` と同じ)と、画面の名前
-const PACKS: [(&str, &str); 3] = [
+const PACKS: [(&str, &str); 4] = [
     ("names", "固有名詞"),
     ("literature", "文学"),
     ("otaku", "オタク"),
+    ("law", "法律"),
 ];
 /// サーバーを止めてから、パックのファイルを放すまで待つ時間
 const RELEASE_WAIT: Duration = Duration::from_secs(5);

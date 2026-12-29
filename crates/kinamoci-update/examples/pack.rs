@@ -39,7 +39,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     println!("一覧: {}", index.generated());
     let known: Vec<&str> = match ids {
-        [] => vec!["names", "literature", "otaku"],
+        [] => vec!["names", "literature", "otaku", "law"],
         ids => ids.iter().map(String::as_str).collect(),
     };
     let offers = index.offers(&known, &host);
