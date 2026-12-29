@@ -283,6 +283,13 @@ impl Learning {
             .collect()
     }
 
+    /// 読みと表記の組を覚えているか。
+    pub(crate) fn knows(&self, reading: &str, surface: &str) -> bool {
+        self.words
+            .get(reading)
+            .is_some_and(|list| list.iter().any(|l| l.surface == surface))
+    }
+
     /// 読みと表記の組を忘れる(語と、それを今の文節に持つつながり)。何か消したら true。
     pub fn forget(&mut self, reading: &str, surface: &str) -> bool {
         let mut removed = 0;

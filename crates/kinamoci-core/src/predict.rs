@@ -210,7 +210,17 @@ pub fn predict_with(
     let mut out: Vec<Prediction> = Vec::new();
     let mut texts: Vec<String> = Vec::new();
     let search = if picks.is_empty() { limit } else { PICK_SEARCH };
+    let knows = |reading: &str, word: &str| learned.is_some_and(|l| l.knows(reading, word));
     for c in candidates {
+        // 人の名前は、読みを全部打つまで出さない(本人が選んで覚えた名前は出す)
+        let before = c.segment.checked_sub(1).map(|i| &segments[i]);
+        let hidden = converter.is_hidden_from_prediction(c.reading, c.word)
+            || before.is_some_and(|s| {
+                converter.is_given_name_after(&s.reading, &s.surface, c.reading, c.word)
+            });
+        if hidden && !knows(c.reading, c.word) {
+            continue;
+        }
         let head: String = segments[..c.segment]
             .iter()
             .map(|s| s.surface.as_str())
@@ -228,7 +238,7 @@ pub fn predict_with(
             word: c.word.to_string(),
         };
         let (_, v) = context(&ids, c.segment);
-        extend(model, (v, c.id), chain, &mut prediction);
+        extend(converter, model, (v, c.id), chain, &mut prediction);
         if out.len() < limit {
             out.push(prediction);
         } else if picks.contains(&prediction.word.as_str()) {
@@ -391,11 +401,14 @@ pub fn predict_first(
         let Some(word) = model.word(id) else {
             continue;
         };
-        if out.iter().any(|p| p.word == word.surface) {
+        if out.iter().any(|p| p.word == word.surface)
+            || converter.is_hidden_from_prediction(word.reading, word.surface)
+                && !learned.is_some_and(|l| l.knows(word.reading, word.surface))
+        {
             continue;
         }
         let mut prediction = whole(word.reading, word.surface);
-        extend(model, (BOS, id), chain, &mut prediction);
+        extend(converter, model, (BOS, id), chain, &mut prediction);
         out.push(prediction);
     }
     out
@@ -403,7 +416,13 @@ pub fn predict_first(
 
 /// 次の語がほぼ決まるなら、つなげる。次の語は、2-gram でいちばん多いものを選んで、3-gram の確率で確かめる
 /// (後ろに続く語が何十万もある語があるので、全部の確率は計算しない)。
-fn extend(model: &NgramModel, mut last: (u32, u32), chain: f64, prediction: &mut Prediction) {
+fn extend(
+    converter: &Converter,
+    model: &NgramModel,
+    mut last: (u32, u32),
+    chain: f64,
+    prediction: &mut Prediction,
+) {
     if chain >= 1.0 {
         return;
     }
@@ -419,6 +438,17 @@ fn extend(model: &NgramModel, mut last: (u32, u32), chain: f64, prediction: &mut
         let Some(word) = model.word(w).filter(|_| model.prob(u, v, w) > chain) else {
             return;
         };
+        // 固有名詞はつなげない(姓のあとに名が続くと、打っていない人の名前になる)
+        let previous = model
+            .word(v)
+            .is_some_and(|w| converter.is_proper(w.reading, w.surface));
+        if previous
+            || converter.is_proper(word.reading, word.surface)
+            || converter.is_hidden_from_prediction(word.reading, word.surface)
+            || converter.is_name_suffix(word.reading, word.surface)
+        {
+            return;
+        }
         prediction.word.push_str(word.surface);
         prediction.reading.push_str(word.reading);
         last = (v, w);
@@ -509,6 +539,38 @@ pub(crate) mod tests {
         let found = predict(&converter, "てん", 3, 0.5);
         assert_eq!(words(&found), ["天気予報", "天ぷら"]);
         assert_eq!(found[0].reading, "てんきよほう");
+    }
+
+    #[test]
+    fn hides_a_person_until_it_is_learned() {
+        let mut converter = converter();
+        let typed = converter.best("てんぷら").text();
+        converter.people.insert("てんぷら\t天ぷら".to_string());
+        assert_eq!(words(&predict(&converter, "てん", 3, 1.0)), ["天気"]);
+        assert_eq!(
+            words(&predict_first(&converter, "て", None, 3, 1.0)),
+            ["天気"]
+        );
+        // 読みを全部打ったときの変換は変わらない
+        assert_eq!(converter.best("てんぷら").text(), typed);
+
+        let mut learned = Learning::new();
+        let used = crate::learning::Committed {
+            reading: "てんぷら",
+            surface: "天ぷら",
+            chosen: false,
+        };
+        learned.record(None, &[used], 1);
+        let found = predict_with(&converter, "てん", Some(&learned), 3, 1.0);
+        assert!(words(&found).contains(&"天ぷら"));
+    }
+
+    #[test]
+    fn does_not_chain_a_person() {
+        let mut converter = converter();
+        converter.people.insert("よほう\t予報".to_string());
+        let found = predict(&converter, "てん", 3, 0.5);
+        assert_eq!(words(&found), ["天気", "天ぷら"]);
     }
 
     #[test]

@@ -145,7 +145,7 @@ pub const SWITCHABLE_PACKS: [(&str, bool); 7] = [
     ("sudachi", true),
     (JMDICT, true),
     ("zipcode", true),
-    ("names", true),
+    (NAMES, true),
     (LITERATURE, false),
     (OTAKU, true),
     (LAW, false),
@@ -159,6 +159,9 @@ const LITERATURE: &str = "literature";
 
 /// オタクパックの名前。
 const OTAKU: &str = "otaku";
+
+/// 固有名詞パックの名前。
+const NAMES: &str = "names";
 
 /// 法律のパックの名前。
 const LAW: &str = "law";
@@ -181,8 +184,8 @@ fn source_number(meta_json: &str, id: &str) -> Option<u8> {
 
 /// 変換器。辞書と連接表を持つ。
 pub struct Converter {
-    dictionaries: Vec<Dictionary>,
-    connection: Connection,
+    pub(crate) dictionaries: Vec<Dictionary>,
+    pub(crate) connection: Connection,
     unknown: UnknownWord,
     penalties: Penalties,
     pos_kinds: PosKinds,
@@ -206,6 +209,8 @@ pub struct Converter {
     ranked: Vec<RankedWord>,
     /// 並べ替えに使う言語モデルと重み。あとから 1 度だけ付ける(`crate::rerank`)
     pub(crate) language_model: OnceLock<(NgramModel, f64)>,
+    /// 予測に出さない人名(固有名詞パックの META の `people`。`crate::people`)
+    pub(crate) people: std::collections::HashSet<String>,
     /// 1 文字の予測に使う語(`crate::predict`)。予測の索引と一緒に作る
     pub(crate) first_words: OnceLock<crate::predict::FirstWords>,
     /// 候補に足す記号・絵文字などの表。付けなければ使わない
@@ -257,7 +262,11 @@ impl Converter {
         let ranked = named(OTAKU).map_or_else(Vec::new, |i| {
             crate::ranked::read_meta(dictionaries[i].meta_json())
         });
+        let people = named(NAMES).map_or_else(Default::default, |i| {
+            crate::people::read_meta(dictionaries[i].meta_json())
+        });
         Ok(Converter {
+            people,
             ranked,
             pos_kinds: PosKinds::from_connection(&connection),
             number_id: (0..connection.pos_name_count())

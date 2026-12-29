@@ -39,6 +39,7 @@ pub mod lm_search;
 pub mod more_candidates;
 pub mod nbest;
 pub mod penalty;
+mod people;
 pub mod predict;
 pub mod ranked;
 pub mod rerank;

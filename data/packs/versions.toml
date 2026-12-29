@@ -4,5 +4,5 @@
 # build-pack が、META の `pack_version` に入れる。書かれていない META は、版 1 と読む(リリース names-v1 の names.kmdic)。
 names = 1
 literature = 1
-otaku = 1
+otaku = 2
 law = 1

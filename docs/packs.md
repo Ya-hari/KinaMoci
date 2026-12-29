@@ -406,6 +406,19 @@ kinamoci-dictool build-pack data/packs/otaku.tsv --words --source otaku --name o
 - 外したあとの配る版(146,494 語、12,075,921 バイト)を、英語の見分けの表が入ったあとの `main` で測り直した。上の表の「足す 10 回以上」と同じ正解率だった
 - **全部の語は見ていない**(146,569 語のうち、見たのは 1,000 語ほど)
 
+予測に出さない人名の一覧(META の `people`)を入れ、成人向けの出演者を外すには、上の作り方に次を足す(2026-12-29。`names-v2` から)。
+
+```sh
+# ダンプから、成人向けの出演者のカテゴリが付いた記事を拾う
+python3 -I scripts/corpus/wiki_names.py adult <ダンプ>.json.gz --jobs 6
+# 1. と 2. の add に足すもの(--people は 2. だけでよい)
+#   --adult work/corpus/wiki-names/adult.tsv --people work/packs/people.txt
+# build-pack に足すもの
+#   --people work/packs/people.txt --people-words build/lm.kmlm
+```
+
+`people` は、言語モデルの語彙にある語だけなので、言語モデルを作り直したら、パックも作り直す。
+
 配るファイル(`names-v1`):
 
 | 項目 | 値 |
