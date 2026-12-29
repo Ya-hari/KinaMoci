@@ -5,7 +5,7 @@
 #   cargo build --release -p kinamoci-tsf -p kinamoci-server -p kinamoci-settings -p kinamoci-voice -p kinamoci-dictool
 #   (crates\kinamoci-zenz に移って)cargo build --release
 #   gh release download onnxruntime-1.32.0 --dir build\onnxruntime   (音声入力の onnxruntime.dll。docs\dev\voice-input.md)
-#   (build\ に辞書を作る。README の「辞書を作る」)
+#   (build\ に辞書を作る。docs\dev\build.md の「辞書を作る」)
 #   gh release download lm-v1 --pattern lm.kmlm --dir build   (言語モデル。docs\dev\corpus.md の「配るモデル」)
 #   gh release download names-v1 --pattern names.kmdic --dir build   (固有名詞パック。docs\dev\packs.md)
 #   gh release download zenz-v1 --pattern 'zenz.gguf*' --dir build   (zenz の補正のモデル)

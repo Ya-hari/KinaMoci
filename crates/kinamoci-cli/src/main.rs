@@ -12,7 +12,7 @@
 //! kinamoci interactive                   # 対話モード(1行ずつ入れて候補を見る。i でもよい)
 //! ```
 //!
-//! convert と interactive は、既定で build/base-mozc.kmdic と build/mozc.kmcon を使う(README の「辞書を作る」で作る)。
+//! convert と interactive は、既定で build/base-mozc.kmdic と build/mozc.kmcon を使う(docs/dev/build.md の「辞書を作る」で作る)。
 
 use std::error::Error;
 use std::io::{BufRead, Write};
@@ -407,7 +407,7 @@ fn open_converter(engine: &EngineArgs) -> Result<Converter, Box<dyn Error>> {
     // 開けないときは、どのファイルかがわかるようにする
     let open_error = |path: &Path, e: &dyn Error| {
         format!(
-            "{} を開けません: {e}\n(辞書の作り方は README の「辞書を作る」を見てください)",
+            "{} を開けません: {e}\n(辞書の作り方は docs/dev/build.md の「辞書を作る」を見てください)",
             path.display()
         )
     };
