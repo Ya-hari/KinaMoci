@@ -10,9 +10,9 @@ all() { rust=true scripts=true installer=true deps=true fcitx5=true linux_packag
 while IFS= read -r f || [ -n "$f" ]; do
   [ -n "$f" ] || continue
 
-  # CodeQL の Rust の解析は、Rust のコードと依存が変わったときだけ(解析の仕組み自体を変えたときも)
+  # CodeQL の Rust の解析は、Rust のコードと依存が変わったときだけ(codeql-rust-needed.sh が使う。PR では解析しない)
   case "$f" in
-    *.rs | Cargo.toml | */Cargo.toml | Cargo.lock | */Cargo.lock | .github/workflows/codeql.yml | .github/scripts/*)
+    *.rs | Cargo.toml | */Cargo.toml | Cargo.lock | */Cargo.lock)
       codeql_rust=true ;;
   esac
 
