@@ -7,12 +7,14 @@
 //! - 直すのは、1 つの語につき 2 か所まで(1 か所で見つからないときだけ、2 か所に広げる)
 //! - 直した語には、直した数に応じてコストを足す
 //! - 英字・数字・記号は、直さない
+//! - 薬と病名には、黙って直さない([`guard`])
 //! - 怪しい語がなければ、何もしない(いまの変換と同じ。速さも同じ)
 //!
 //! まだ、変換の流れにはつないでいない(つなぐのは、あとの PR)。呼び出し側は、末尾の 30 打ほどだけを渡す。
 
 mod fuzzy;
 mod graph;
+pub(crate) mod guard;
 
 /// 読み `reading` の点(コストの一番安い並びの、コストと言語モデル。小さいほど良い)。読みどうしを比べるのに使う。
 /// 速さのため、言語モデルでの並べ替えはしない。
@@ -27,11 +29,14 @@ use crate::lattice::Origin;
 use crate::romaji::{Composer, RomajiTable};
 
 use fuzzy::Fuzzy;
+pub use guard::Held;
 
 /// 直した語に足すコスト(直した数をかける)。
 const PENALTY: i16 = 6000;
 /// 1 つの語で直してよい数。
 const MAX_EDITS: u8 = 2;
+/// 直すのを止めた所を除いて、調べ直す回数の上限。
+const MAX_RETRIES: usize = 4;
 /// 1 字あたりの語のコストが、これを超える語を、怪しい語とする。
 const ODD_COST_PER_CHAR: f64 = 2000.0;
 /// 怪しい語の前後、何打まで直してよいか。
@@ -54,6 +59,8 @@ pub struct Correction {
     pub conversion: Conversion,
     /// 直した語。打った字のこの範囲を、この読みに置き換えれば、直した読みになる(ほかは、打ったまま)
     pub spans: Vec<TypedSpan>,
+    /// 薬や病名に変わるので、直すのを止めた所。前から順。`spans` とは重ならない
+    pub held: Vec<Held>,
 }
 
 /// 打ち間違いを直して変換する部品。ローマ字の表ごとに 1 つ作って、使い回す。
@@ -72,7 +79,7 @@ impl TypoCorrector {
 
     /// 打ったローマ字 `typed`(ひらがなにする前のキー)を、打ち間違いを直して変換する。
     ///
-    /// 直した並びのほうが良いときだけ `Some`。何もしないほうが良いときや、入力が ASCII でない・長すぎるときは `None`
+    /// 直した並びのほうが良いとき(直すのを止めた所があるときも)だけ `Some`。何もしないほうが良いときや、入力が ASCII でない・長すぎるときは `None`
     /// (呼び出し側は、いまの変換をそのまま使う)。
     ///
     /// `doubted` は、語に関わらず怪しい、打った字の位置(短い英単語とみなさなかった所。`shit|iinda`)。
@@ -105,16 +112,25 @@ impl TypoCorrector {
             return None;
         }
         let base_score = graph::score(converter, &base);
-        // まず 1 か所まで。見つからなければ 2 か所まで
-        for level in 1..=MAX_EDITS {
-            let graph = self
-                .fuzzy
-                .graph(converter, typed, PENALTY, &allow, level, doubted);
-            if let Some(found) = graph
-                .search(converter)
-                .into_iter()
-                .find(|p| p.edited && p.score < base_score)
-            {
+        // 薬や病名に変わる所は、打ったままにして、ほかの所だけ調べ直す
+        let mut held: Vec<Held> = Vec::new();
+        for _ in 0..=MAX_RETRIES {
+            let Some(found) = self.search(converter, typed, &allow, doubted, base_score) else {
+                break;
+            };
+            let words: Vec<guard::Word> = found
+                .conversion
+                .segments
+                .iter()
+                .zip(&found.ranges)
+                .map(|(segment, &(start, end))| guard::Word {
+                    surface: &segment.surface,
+                    range: start..end,
+                    edited: segment.penalty > 0,
+                })
+                .collect();
+            let stopped = guard::held(typed, &words);
+            if stopped.is_empty() {
                 return Some(Correction {
                     conversion: found.conversion,
                     spans: found
@@ -126,10 +142,37 @@ impl TypoCorrector {
                             reading,
                         })
                         .collect(),
+                    held,
                 });
             }
+            for h in stopped {
+                allow[h.range.clone()].fill(false);
+                guard::add(&mut held, h);
+            }
         }
-        None
+        (!held.is_empty()).then_some(Correction {
+            conversion: base,
+            spans: Vec::new(),
+            held,
+        })
+    }
+
+    /// 直した並びのうち、いまの変換より良いもの。まず 1 か所まで。見つからなければ 2 か所まで。
+    fn search(
+        &self,
+        converter: &Converter,
+        typed: &str,
+        allow: &[bool],
+        doubted: &[usize],
+        base_score: f64,
+    ) -> Option<graph::Path> {
+        (1..=MAX_EDITS).find_map(|level| {
+            self.fuzzy
+                .graph(converter, typed, PENALTY, allow, level, doubted)
+                .search(converter)
+                .into_iter()
+                .find(|p| p.edited && p.score < base_score)
+        })
     }
 
     fn kana(&self, typed: &str) -> String {

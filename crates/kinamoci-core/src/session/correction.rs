@@ -201,6 +201,7 @@ impl Session {
                 || front.is_empty()
                 || !buffer.after.is_empty()
                 || !buffer.fix.is_empty()
+                || !buffer.held.is_empty()
                 || self.suggest.selected.is_some()
                 || front == live.asked
                 || (0..front.len()).all(|i| live.pin_at(i).is_some())

@@ -37,6 +37,8 @@ pub(super) struct Path {
     pub edited: bool,
     /// 直した語の、打った字の範囲(`start..end`、バイト)と、直した読み。前から順。
     pub spans: Vec<(usize, usize, String)>,
+    /// 語ごとの、打った字の範囲(`conversion.segments` と同じ順)
+    pub ranges: Vec<(usize, usize)>,
 }
 
 /// 並びの点(小さいほど上)。言語モデルがなければ、コストだけ。
@@ -119,6 +121,7 @@ impl Graph {
                 let mut segments = Vec::new();
                 let mut edited = false;
                 let mut spans = Vec::new();
+                let mut ranges = Vec::new();
                 let mut current = Some(index);
                 while let Some(i) = current {
                     let id = arena[i].0;
@@ -127,6 +130,7 @@ impl Graph {
                         edited = true;
                         spans.push((node.start, node.end, self.readings[id].clone()));
                     }
+                    ranges.push((node.start, node.end));
                     segments.push(self.segment(id));
                     current = arena[i].1;
                 }
@@ -140,6 +144,7 @@ impl Graph {
                         conversion,
                         edited,
                         spans,
+                        ranges,
                     });
                 }
                 continue;
