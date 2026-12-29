@@ -43,7 +43,7 @@ notices = ["LICENSE-2.0.txt", "LEGAL"]
 # - Apache-2.0 の条件どおり、LICENSE-2.0.txt と LEGAL(NOTICE に当たる)を辞書パックの META に入れて同梱する
 # - 取り込むのは名詞だけで、表記・読み・品詞を使い、コストは Mozc に合わせて決め直す(改変にあたる)
 # - 同義語辞書(synonyms.txt、notices_revision の版)は、カタカナ語の英語のつづりの表(data/candidates/loanwords.tsv)に使う
-#   (2026-12-26)。docs/synonyms.md に「Sudachi 辞書と同じライセンスで提供されます」とある(Apache-2.0)。
+#   (2026-12-26)。SudachiDict の説明(https://github.com/WorksApplications/SudachiDict/blob/develop/docs/synonyms.md)に「Sudachi 辞書と同じライセンスで提供されます」とある(Apache-2.0)。
 #   この表は、辞書パックではなく、プログラムに埋め込む。表示は THIRD-PARTY-NOTICES.md
 
 [sources.wikipedia-ja]

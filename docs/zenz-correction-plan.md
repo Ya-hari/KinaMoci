@@ -1,6 +1,6 @@
 # zenz を製品に入れる計画(C: 先に出して、少し遅れて zenz が補正する)
 
-実験(`experiment/typo` ブランチ、[typo-experiment.md](typo-experiment.md))の C を、製品に入れる計画です。0.7.0 に入れる予定です(はじめは既定オフの実験的な機能の予定でしたが、2026-12-25 に既定オンに変え、「実験的」の表示も外しました。1.0.0 の条件にはしません)。本体(PR 3)の作りと測った結果は [zenz-correction-pr3.md](zenz-correction-pr3.md) にあります。PR 1 の結果は「[PR 1 の結果](#pr-1-の結果2026-12-24)」、PR 2 の途中の結果と、決めてほしいことは「[PR 2 の結果](#pr-2-の結果2026-12-24)」にあります。
+実験(`experiment/typo` ブランチ、[typo-experiment.md](https://github.com/Ya-hari/KinaMoci-ime/blob/5d38956c9b70e7eefcbd812ef8e7a7fe1db54ec6/docs/typo-experiment.md))の C を、製品に入れる計画です。0.7.0 に入れる予定です(はじめは既定オフの実験的な機能の予定でしたが、2026-12-25 に既定オンに変え、「実験的」の表示も外しました。1.0.0 の条件にはしません)。本体(PR 3)の作りと測った結果は [zenz-correction-pr3.md](zenz-correction-pr3.md) にあります。PR 1 の結果は「[PR 1 の結果](#pr-1-の結果2026-12-24)」、PR 2 の途中の結果と、決めてほしいことは「[PR 2 の結果](#pr-2-の結果2026-12-24)」にあります。
 
 ## 決まっていること(持ち主の決定)
 

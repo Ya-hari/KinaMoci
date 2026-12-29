@@ -35,7 +35,7 @@ while IFS= read -r f || [ -n "$f" ]; do
     LICENSE-MIT | LICENSE-APACHE) installer=true ;;                     # ウィザードの同意の画面と同じ文
     # data/ と sources.toml は、テストが読む
     crates/* | build-support/* | data/* | .cargo/* | rustfmt.toml | sources.toml | *.rs) rust=true ;;
-    *.md | docs/* | assets/* | scripts/fetch/* | scripts/corpus/*) ;;
+    *.md | docs/* | assets/* | scripts/fetch/* | scripts/corpus/* | scripts/docs/*) ;;
     .gitignore | renovate.json | release-please-config.json | .release-please-manifest.json) ;;
     *) all ;;
   esac

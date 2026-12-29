@@ -315,9 +315,17 @@ jobs:
             done
           done
 
+  links:
+    # 文書のリンク切れ。どのファイルを動かしても切れうるので、いつも動かす(数十秒)。外のサイトへのリンクは links.yml
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/docs/test_check_links.py
+      - run: python3 scripts/docs/check_links.py
+
   ci-ok:
     # マージの必須条件。飛ばしたジョブは成功と扱い、失敗か中止があれば失敗する
-    needs: [changes, fmt, clippy, test, msrv, scripts, installer, deps, fcitx5, linux-base, linux-packages, linux-repo]
+    needs: [changes, links, fmt, clippy, test, msrv, scripts, installer, deps, fcitx5, linux-base, linux-packages, linux-repo]
     if: always()
     runs-on: ubuntu-latest
     steps:

@@ -1,0 +1,19 @@
+name: Links
+
+# 文書にある、外のサイトへのリンクを、週に 1 回だけ調べる。相手の都合で切れるものなので、PR は止めない。
+# 切れていたら、この実行が赤くなる。リポジトリの中のリンクは、ci.yml の links が PR のたびに調べる。
+on:
+  schedule:
+    - cron: '7 19 * * 0' # 月曜の 4:07(日本時間)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  external:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/docs/check_links.py --external
