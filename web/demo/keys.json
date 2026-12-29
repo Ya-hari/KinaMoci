@@ -1,0 +1,16 @@
+{
+  "hero": { "keys": "chantoshitabunn<space><space>ninaru.<enter>" },
+  "memo-1": { "keys": "yamadasann,<enter>" },
+  "memo-2": { "keys": "otsukaresa<tab><enter>.<enter>", "predictions": true },
+  "memo-3": { "keys": "asitanoutiawaseha10jinionegaisimasu.<enter>" },
+  "memo-4": { "keys": "siryouhaatodeokurimasu.<space><left><space><enter>" },
+  "browser-1": { "keys": "kinamotino<enter>" },
+  "browser-2": { "keys": "tukaika<tab><enter>", "predictions": true },
+  "code": { "keys": "hennkannnokekkaworogunidasu<enter>" },
+  "live": { "keys": "kyouhaiitenki<space><space><up>" },
+  "english": { "keys": "kaigigaowattaramergeshimasu" },
+  "typo": { "keys": "otsukaresamdesu<space><space><up>" },
+  "zenz": { "keys": "bunshouwosuikousuru<space><correct><left>" },
+  "prediction": { "keys": "otsukaresa<tab>", "predictions": true },
+  "dictionary": { "keys": "kinamoti<space>" }
+}

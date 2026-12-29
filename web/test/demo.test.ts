@@ -1,48 +1,46 @@
 import { expect, test } from 'bun:test'
 import { APPS, inputMode, type AppFrame } from '../src/demo/apps'
-import { HERO_CANDIDATES, HERO_FRAMES, HERO_STILL } from '../src/demo/hero'
+import { FEATURES, featureFrames } from '../src/demo/features'
+import { HERO_FRAMES, HERO_STILL } from '../src/demo/hero'
+import { RECORDED } from '../src/demo/recorded'
 import { nextPosition } from '../src/lib/secretKeys'
-import { toKana } from '../src/demo/romaji'
 import { VOICE_FRAMES } from '../src/demo/voice'
 
-test('ローマ字をかなにし、かなにならない途中の文字は残す', () => {
-  const cases: Record<string, string> = {
-    chantos: 'ちゃんとs',
-    chantoshitabunnninaru: 'ちゃんとしたぶんになる',
-    hennkannnokekkaworogunidasu: 'へんかんのけっかをろぐにだす',
-    kekk: 'けっk',
-    '10zikarade': '10じからで',
-    'utiawase,': 'うちあわせ、',
-    n: 'n',
-  }
-  for (const [romaji, kana] of Object.entries(cases)) expect(toKana(romaji)).toBe(kana)
+test('記録は、demo/keys.json のキーと同じ', async () => {
+  const scripts: Record<string, { keys: string }> = await Bun.file(`${import.meta.dir}/../demo/keys.json`).json()
+  const recorded = Object.entries(RECORDED).map(([name, steps]) => [name, steps.map(({ key }) => key).join('')])
+  expect(recorded).toEqual(Object.entries(scripts).map(([name, { keys }]) => [name, keys]))
 })
 
-test('見出しは、打つ → 変換 → 1・2・3・1 と選ぶ → 確定、と進む', () => {
-  expect(HERO_FRAMES.flatMap(({ picked }) => (picked === null ? [] : [picked]))).toEqual([0, 1, 2, 0])
-  expect(HERO_FRAMES.at(-1)!.fixed).toBe('ちゃんとした文になる。')
-  expect(HERO_CANDIDATES[HERO_STILL.picked!] + HERO_STILL.composing).toBe('ちゃんとした文になる')
+test('見出しは、打つ → 2 番目の候補を選ぶ → 続きを打つ → 確定、と進む', () => {
+  expect(HERO_FRAMES.flatMap(({ composing }) => composing?.window?.selected ?? [])).toEqual([0, 1])
+  expect(HERO_FRAMES.at(-1)).toMatchObject({ fixed: 'ちゃんとした文になる。', composing: null })
+  expect(HERO_STILL.composing!.text).toBe('ちゃんとした文')
+})
+
+test('「できること」の例は、見せたい結果で終わる', () => {
+  expect(FEATURES.map(({ example }) => featureFrames(example).at(-1)!.composing!.text)).toEqual([
+    '今日はいい天気', '会議が終わったらmergeします', 'お疲れ様です', '文章を推敲する', 'お疲れ様', 'KinaMoci',
+  ])
 })
 
 const reaches = (frames: readonly AppFrame[], lines: string[]) =>
-  frames.some((frame) => frame.lines.join('\n') === lines.join('\n') && frame.composing === '')
+  frames.some((frame) => frame.lines.join('\n') === lines.join('\n') && !frame.composing)
 
 test('台本は、決めた文まで打ち、最後は最初の画面に戻る', () => {
   const { memo, browser, code } = APPS
-  expect(reaches(memo.frames, ['山田さん', '明日の打ち合わせ、10 時からで大丈夫です。', '資料は後で送ります。'])).toBe(true)
+  expect(reaches(memo.frames, ['山田さん、お疲れ様。', '明日の打ち合わせは10時にお願いします。', '資料はあとで送ります。'])).toBe(true)
   expect(reaches(browser.frames, ['KinaMociの使い方'])).toBe(true)
   expect(code.frames.some(({ lines }) => lines[2] === '    // 変換の結果をログに出す' && lines[3] === '    println!("{}", text);')).toBe(true)
   for (const { frames } of [memo, browser, code]) expect(frames.at(-1)!.lines).toEqual(frames[0]!.lines)
-  expect(memo.still).toMatchObject({ composing: 'あとで送り', candidate: 0 })
+  expect(memo.still).toMatchObject({ composing: { text: '資料はあとで送ります。', window: { selected: 1 } } })
 })
 
-test('入力モードの印は、かなの間は「あ」、英字の間は「A」', () => {
-  const at = (app: 'browser' | 'code', composing: string) =>
-    inputMode(app, APPS[app].frames.find((frame) => frame.composing === composing)!)
-  expect(at('browser', 'kinamoci')).toBe('A')
-  expect(at('browser', 'KinaMociのつかいかた')).toBe('あ')
-  expect(at('code', '')).toBe('A')
-  expect(at('code', 'へんかんのけっか')).toBe('あ')
+test('入力モードの印は、日本語を打つ間は「あ」、コードを打つ間は「A」', () => {
+  const [typing, code] = [true, false].map((composing) => APPS.code.frames.find((frame) => !!frame.composing === composing)!)
+  expect(inputMode('code', typing!)).toBe('あ')
+  expect(inputMode('code', code!)).toBe('A')
+  expect(APPS.browser.frames.every((frame) => inputMode('browser', frame) === 'あ')).toBe(true)
 })
 
 test('ターミナルは 1 回だけ流れ、安全装置で止まったあと、崩れて元に戻る', () => {

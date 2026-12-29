@@ -4,8 +4,8 @@ import { APPS, inputMode, type AppFrame, type AppName } from '../demo/apps'
 import { useReduced, useVisible } from '../lib/playing'
 import { useSecretKeys } from '../lib/secretKeys'
 import { demoSpeed, desktop } from '../motion.config'
-import { CandidateWindow } from './CandidateWindow'
 import { Caret } from './Caret'
+import { Composing } from './Composing'
 import styles from './Desktop.module.css'
 import { AppIcon, Mark, MenuBarLogo, WifiIcon } from './DesktopIcons'
 
@@ -328,27 +328,12 @@ function WindowButtons({ onClose }: { onClose: () => void }) {
 
 /** 1 行分の文字。打っている行なら、まだ確定していない文字と候補の窓も出す */
 function Line({ frame, line }: { frame: AppFrame; line: number }) {
-  const { predictions, candidates } = frame
-  const choosing = candidates.length > 0
   return (
     <div className={styles.line}>
       <span className={frame.selected ? styles.selected : undefined}>{frame.lines[line]}</span>
       {line === frame.line && !frame.selected && (
         <>
-          <span className={styles.composing}>
-            <span className={choosing ? styles.choosing : styles.underline}>{frame.composing}</span>
-            {choosing && <CandidateWindow items={candidates} selected={frame.candidate} className={styles.popup} />}
-            {predictions.length > 0 && (
-              <CandidateWindow
-                // 出ている間は、打つたびに出直さない
-                key="predictions"
-                items={predictions}
-                selected={frame.predicted}
-                hint="Tab"
-                className={styles.popup}
-              />
-            )}
-          </span>
+          {frame.composing && <Composing composing={frame.composing} />}
           {frame.caret && <Caret className={styles.caret} />}
         </>
       )}

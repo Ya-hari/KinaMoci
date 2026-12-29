@@ -1,4 +1,5 @@
-import { toKana } from './romaji'
+import { RECORDED } from './recorded'
+import { isLetter, type Composing, type Step } from './step'
 
 /** デスクトップの窓の 1 コマ */
 export interface AppFrame {
@@ -8,13 +9,7 @@ export interface AppFrame {
   /** 打っている行 */
   line: number
   /** まだ確定していない文字 */
-  composing: string
-  /** 予測の候補と、選んでいる番号(選んでいなければ null) */
-  predictions: readonly string[]
-  predicted: number | null
-  /** 変換の候補と、選んでいる番号 */
-  candidates: readonly string[]
-  candidate: number
+  composing: Composing | null
   /** 全部を選んだところ */
   selected: boolean
   /** カーソルを出すか */
@@ -33,7 +28,7 @@ export interface AppScript {
   once: boolean
 }
 
-/** 台本を書くための道具。ローマ字 → かな → 予測の候補・変換 → 確定 */
+/** 台本を書くための道具 */
 class Writer {
   readonly frames: AppFrame[] = []
   private lines: string[]
@@ -46,16 +41,12 @@ class Writer {
     this.lines = [...initial]
   }
 
-  show(composing: string, milliseconds: number, extra: Partial<AppFrame> = {}): void {
+  show(composing: Composing | null, milliseconds: number, extra: Partial<AppFrame> = {}): void {
     this.frames.push({
       milliseconds,
       lines: [...this.lines],
       line: this.line,
       composing,
-      predictions: [],
-      predicted: null,
-      candidates: [],
-      candidate: 0,
       selected: false,
       caret: true,
       effect: null,
@@ -64,7 +55,7 @@ class Writer {
   }
 
   wait(milliseconds: number, extra?: Partial<AppFrame>): void {
-    this.show('', milliseconds, extra)
+    this.show(null, milliseconds, extra)
   }
 
   moveTo(line: number, milliseconds: number): void {
@@ -72,18 +63,16 @@ class Writer {
     this.wait(milliseconds)
   }
 
-  /** ローマ字を打つ。prefix は、その前から打ってある、確定していない文字 */
-  type(romaji: string, predictions: readonly string[] = [], prefix = ''): void {
-    for (let length = 1; length <= romaji.length; length++) {
-      const kana = toKana(romaji.slice(0, length))
-      const ready = kana.length >= 2 && !/[a-z]/.test(kana)
-      this.show(prefix + kana, 70 + (length % 3) * 30, { predictions: ready ? predictions : [] })
-    }
-  }
-
-  /** 英字のまま打つ(まだ確定しない) */
-  typeLatin(text: string, milliseconds: number): void {
-    for (let length = 1; length <= text.length; length++) this.show(text.slice(0, length), milliseconds)
+  /** 本物の KinaMoci に打った記録を、そのまま見せる */
+  replay(name: keyof typeof RECORDED): void {
+    const steps: readonly Step[] = RECORDED[name]
+    const before = this.lines[this.line]!
+    steps.forEach((step, i) => {
+      const next = steps[i + 1]
+      this.lines[this.line] = before + step.committed
+      if (step.composing?.window?.selected != null) this.markStill()
+      this.show(step.composing, !step.composing ? 160 : isLetter(step) && next && isLetter(next) ? 70 + (i % 3) * 30 : 750)
+    })
   }
 
   /** 日本語入力を通さずに打つ(コードなど) */
@@ -92,35 +81,6 @@ class Writer {
       this.lines[this.line] += character
       this.wait(milliseconds)
     }
-  }
-
-  commit(text: string): void {
-    this.lines[this.line] += text
-    this.wait(160)
-  }
-
-  convert(romaji: string, text: string, predictions: readonly string[] = []): void {
-    this.type(romaji, predictions)
-    const kana = toKana(romaji)
-    this.show(kana, predictions.length > 0 ? 480 : 240, { predictions })
-    if (text !== kana) this.show(text, 420)
-    this.commit(text)
-  }
-
-  /** 予測の 1 位を選ぶ */
-  predict(romaji: string, predictions: readonly string[], prefix = ''): void {
-    this.type(romaji, predictions, prefix)
-    const kana = prefix + toKana(romaji)
-    this.show(kana, 480, { predictions })
-    this.show(kana, 650, { predictions, predicted: 0 })
-    this.commit(predictions[0]!)
-  }
-
-  /** Space で 1 位、2 位と移って、2 位を選ぶ */
-  chooseSecond(candidates: readonly string[]): void {
-    this.show(candidates[0]!, 650, { candidates, candidate: 0 })
-    this.show(candidates[1]!, 800, { candidates, candidate: 1 })
-    this.commit(candidates[1]!)
   }
 
   /** 打たずに、行をまるごと出す */
@@ -147,32 +107,24 @@ class Writer {
 function memo(): AppScript {
   const w = new Writer(['', '', ''])
   w.wait(600)
-  w.convert('yamadasann', '山田さん', ['山田さん', '山田様', '山田'])
+  w.replay('memo-1')
+  w.replay('memo-2')
   w.moveTo(1, 350)
-  w.convert('asitano', '明日の', ['明日の', '明日の朝', '明日の午後'])
-  w.convert('utiawase,', '打ち合わせ、', ['打ち合わせ', '打ち合わせの'])
-  w.convert('10zikarade', '10 時からで', ['10 時から', '10 時からで'])
-  w.predict('daijo', ['大丈夫です。', '大丈夫', '大丈夫でしょうか'])
+  w.replay('memo-3')
   w.moveTo(2, 350)
-  w.convert('siryouha', '資料は', ['資料', '資料は', '資料を'])
-  w.type('atodeokuri', ['あとで送ります', '後ほどお送りします'])
-  w.show('あとでおくり', 260)
-  w.markStill()
-  w.chooseSecond(['あとで送り', '後で送り', 'あとで贈り'])
-  w.convert('masu.', 'ます。')
+  w.replay('memo-4')
   w.wait(1500)
   w.wait(1000, { selected: true })
   w.reset(0, 800)
   return w.finish('メモ帳', '無題 - メモ帳')
 }
 
-/** 英単語は英字のまま、続けて日本語 */
+/** ユーザー辞書に登録した語と、予測 */
 function browser(): AppScript {
   const w = new Writer([''])
   w.wait(700)
-  w.typeLatin('kinamoci', 95)
-  w.markStill()
-  w.predict('notukaikata', ['KinaMociの使い方', 'KinaMociのダウンロード', 'KinaMociの辞書'], 'KinaMoci')
+  w.replay('browser-1')
+  w.replay('browser-2')
   w.wait(2200)
   w.wait(900, { selected: true })
   w.reset(0, 700)
@@ -184,11 +136,8 @@ function code(): AppScript {
   const w = new Writer(['fn main() {', '    let text = convert(&input);', '', '', '}'])
   w.moveTo(2, 700)
   w.typeRaw('    // ', 60)
-  w.type('hennkannnokekkaworogunidasu')
-  w.show('へんかんのけっかをろぐにだす', 450)
+  w.replay('code')
   w.markStill()
-  w.show('変換の結果をログに出す', 700)
-  w.commit('変換の結果をログに出す')
   w.moveTo(3, 300)
   w.typeRaw('    println!("{}", text);', 40)
   w.wait(2400)
@@ -227,9 +176,9 @@ function terminal(): AppScript {
 export const APPS = { memo: memo(), browser: browser(), code: code(), terminal: terminal() }
 export type AppName = keyof typeof APPS
 
-/** メニューバーに出す、入力モードの印。かなを打っている間は「あ」、英字のときは「A」 */
+/** メニューバーに出す、入力モードの印。日本語を打つ間は「あ」。コードエディタとターミナルは、ふだんは「A」 */
 export function inputMode(app: AppName | null, frame: AppFrame): 'あ' | 'A' {
   if (app === null) return 'あ'
-  if (frame.composing) return /[^\x20-\x7e]/.test(frame.composing) ? 'あ' : 'A'
+  if (frame.composing) return 'あ'
   return app === 'code' || app === 'terminal' ? 'A' : 'あ'
 }

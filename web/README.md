@@ -25,6 +25,7 @@ bun preview          # 公開するものと同じ形で見る(先に build す�
 | 色 | `src/styles/global.css` の CSS 変数 |
 | ページ | `src/pages/` |
 | トップで打っている様子(見出し、デスクトップ、できること、音声入力)の台本 | `src/demo/` |
+| 見本に出す変換の記録(`src/demo/recorded.ts`)を、本物の KinaMoci に打って作る道具。打つキーは `keys.json` | `demo/record.py` |
 | 紹介の動画と表紙 | `public/media/`(1 ファイル 25 MiB まで) |
 | 急ぎ打ちのお手本の文と、1 文の秒数 | `src/typing/sentences.ts` |
 | 「使い方」に載せる文書 | `build/documents.ts` の `GUIDE_DOCUMENTS` |
