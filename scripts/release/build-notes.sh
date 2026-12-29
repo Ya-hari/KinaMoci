@@ -33,6 +33,13 @@ gh api "repos/{owner}/{repo}/git/ref/tags/$tag" >/dev/null 2>&1 || args+=(-f tar
 generated=$(gh api repos/{owner}/{repo}/releases/generate-notes "${args[@]}" --jq .body | tr -d '\r')
 numbers=$(sed -nE 's#^\* .* by @[^ ]+ in https://github\.com/[^ ]+/pull/([0-9]+)$#\1#p' <<<"$generated" | sort -n)
 
+# 欄の中身(標準入力)を、箇条書きにする。はじめから箇条書きなら、そのまま。
+# そうでなければ、1 行目に「- 」を付け、2 行目以降を字下げする
+as_items() {
+    awk 'NR == 1 { list = ($0 ~ /^- /); if (list) print; else print "- " $0; next }
+        { if (list || $0 ~ /^[ \t]*$/) print; else print "  " $0 }'
+}
+
 new=''
 fixed=''
 extra=''
@@ -53,8 +60,7 @@ for n in $numbers; do
             if [ -z "$sentence" ]; then
                 echo "::warning::#$n($title)に、「リリースに載せる一文」がありません。説明文に載りません" >&2
             else
-                # 先頭が箇条書きでなければ、「- 」を付ける。2 行目以降は、字下げする
-                item=$(awk 'NR == 1 { if ($0 ~ /^- /) print; else print "- " $0; next } { if ($0 ~ /^[ \t]*$/) print; else print "  " $0 }' <<<"$sentence")
+                item=$(as_items <<<"$sentence")
                 if [ "$type" = feat ]; then new+="$item"$'\n'; else fixed+="$item"$'\n'; fi
             fi
             ;;
@@ -65,7 +71,7 @@ for n in $numbers; do
             ;;
     esac
     if [ -n "$caution" ]; then
-        item=$(awk 'NR == 1 { if ($0 ~ /^- /) print; else print "- " $0; next } { if ($0 ~ /^[ \t]*$/) print; else print "  " $0 }' <<<"$caution")
+        item=$(as_items <<<"$caution")
         extra+="$item"$'\n'
     fi
 done

@@ -6,6 +6,8 @@
 # - 「気をつけてほしいこと」: どの題の PR も見る(build-notes.sh が、どの題からも集めるため)。欄がないか空でもよい
 # - どちらの欄も、載せないときは「なし」とだけ書く。「なし(…)」のように続けて書くと、
 #   その文が説明文に載ってしまうので、失敗
+# - 「気をつけてほしいこと」に、「マージすると」「次の版は」「この PR」のような、開発の話があれば、失敗。
+#   使う人向けの説明文に載ってしまうため。「マージする人への注意」の欄(載らない)に書く
 # 説明は docs/release-notes/README.md。
 set -euo pipefail
 title=${1?使い方: check-sentence.sh <題> < 本文}
@@ -38,5 +40,11 @@ esac
 
 caution=$("$here/pr-section.sh" '気をつけてほしいこと' <<<"$body")
 check_nashi '気をつけてほしいこと' "$caution"
+
+# 開発の話: マージ、次の版は、PR(「この PR」「PR #12」など。英単語の一部は除く)、feat: などの題の印
+if found=$(grep -E '(マージ(する|した|して|の|前|後)|次の版は|(^|[^A-Za-z])PR([^A-Za-z]|$)|`(feat|fix|perf|docs|ci|chore|test|refactor)!?:)' <<<"$caution"); then
+    echo "::error::「気をつけてほしいこと」に、開発の話があります。使う人向けの説明文に載るので、「マージする人への注意」の欄に移してください: $(head -n 1 <<<"$found")"
+    fail=1
+fi
 
 exit "$fail"
