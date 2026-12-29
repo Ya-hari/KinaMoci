@@ -24,6 +24,9 @@ pub const TYPED_WORD_COST_PER_KANA: i16 = 3000;
 /// かなに直接くっついた、英字の残りのまとまりに足すペナルティ(1 語の途中で、かなと英字に分かれにくくする)。
 pub const TOUCHING_RUN_PENALTY: i16 = 3000;
 
+/// 長い英単語の中に入る、英字の残りと短い英単語に足すペナルティ([`penalize_word_pieces`])。
+const WORD_PIECE_PENALTY: i16 = 4000;
+
 /// 1 語に取り込む、英字の残りの前後のかなの拍の数の上限(それぞれの側)。
 const MAX_KANA_EACH_SIDE: usize = 2;
 
@@ -362,6 +365,52 @@ pub(crate) fn penalize_touching_runs(lattice: &mut Lattice) {
             node.penalty = node.penalty.saturating_add(TOUCHING_RUN_PENALTY);
         }
     }
+    penalize_word_pieces(lattice, &chars);
+}
+
+/// 長い英単語の中に入る、英字の残りと短い英単語(`fr` + `ame` と読める `frame`)を、出にくくする。
+/// 短い英単語が長い英単語の頭にあり、残りがかなだけで読めるもの(`dog` + `まで` の `dogma`)は、そのまま。
+fn penalize_word_pieces(lattice: &mut Lattice, chars: &[char]) {
+    let english = |n: &Node| {
+        matches!(n.origin, Origin::Dictionary { .. })
+            && n.surface.chars().any(|c| c.is_ascii_alphabetic())
+    };
+    let words: Vec<(usize, usize)> = lattice
+        .nodes()
+        .iter()
+        .filter(|n| english(n) && n.surface.len() >= 4)
+        .map(|n| (n.start, n.end))
+        .filter(|&(p, q)| chars[p..q].iter().any(|&c| is_leftover_letter(c)))
+        .collect();
+    if words.is_empty() {
+        return;
+    }
+    // 長い英単語の外まで続く、次の(前の)英単語があるか(`squares` の中の `square` + `space`)
+    let spans: Vec<(usize, usize)> = lattice
+        .nodes()
+        .iter()
+        .filter(|n| english(n))
+        .map(|n| (n.start, n.end))
+        .collect();
+    for node in lattice.nodes_mut() {
+        let (start, end) = (node.start, node.end);
+        let letters = node.origin == Origin::Unknown
+            && chars[start..end].iter().all(|&c| is_leftover_letter(c));
+        let word = english(node) || node.origin == Origin::Typed;
+        let piece = words.iter().any(|&(p, q)| {
+            p <= start
+                && end <= q
+                && (p, q) != (start, end)
+                && !(word && p == start && !chars[end..q].iter().any(|&c| is_leftover_letter(c)))
+                && !(word
+                    && spans
+                        .iter()
+                        .any(|&(a, b)| (a == end && b > q) || (b == start && a < p)))
+        });
+        if (letters || word) && piece {
+            node.penalty = node.penalty.saturating_add(WORD_PIECE_PENALTY);
+        }
+    }
 }
 
 /// `Composer::chunks` から、[`TypedKeys`] を作る(読みは、`fullwidth` でかなにならない英字を全角にしたもの)。
@@ -418,6 +467,54 @@ mod tests {
         assert_eq!(offset_of(&k, &['ｔ', 'ふ', 'ぃ']), Some(1));
         // 区切りの途中からは合わない
         assert_eq!(offset_of(&k, &['ぃ', 'ｘ']), None);
+    }
+
+    /// `penalize_word_pieces` のあとの、語(始まり, 終わり, 表記)ごとの、足したペナルティ。表記が空なら、英字の残り。
+    fn piece_penalties(reading: &str, words: &[(usize, usize, &str)]) -> Vec<i16> {
+        let unknown = crate::lattice::UnknownWord {
+            left_id: 0,
+            right_id: 0,
+            cost: 0,
+        };
+        let mut lattice = Lattice::build(reading, &[], unknown);
+        let from = lattice.nodes().len();
+        for &(start, end, surface) in words {
+            lattice.add_node(Node {
+                start,
+                end,
+                surface: surface.to_string(),
+                left_id: 0,
+                right_id: 0,
+                cost: 0,
+                penalty: 0,
+                origin: if surface.is_empty() {
+                    Origin::Unknown
+                } else {
+                    Origin::Dictionary {
+                        dictionary: 0,
+                        source: 0,
+                    }
+                },
+            });
+        }
+        let chars: Vec<char> = reading.chars().collect();
+        penalize_word_pieces(&mut lattice, &chars);
+        lattice.nodes()[from..].iter().map(|n| n.penalty).collect()
+    }
+
+    #[test]
+    fn pieces_inside_a_long_english_word_are_made_unlikely() {
+        const P: i16 = WORD_PIECE_PENALTY;
+        // `frame` の中の、英字の残りと `am`
+        let words = [(0, 3, "frame"), (0, 1, ""), (1, 2, "am")];
+        assert_eq!(piece_penalties("ｆらめの", &words), [0, P, P]);
+        // `squares` の中の `square`。次の英単語(`space`)に続くなら、そのまま
+        let words = [(0, 5, "squares"), (0, 4, "square"), (4, 7, "space")];
+        assert_eq!(piece_penalties("ｓくあれｓぱせ", &words), [0, 0, 0]);
+        assert_eq!(piece_penalties("ｓくあれｓぱせ", &words[..2]), [0, P]);
+        // `dogma` の頭の `dog` は、残りがかなだけなので、そのまま
+        let words = [(0, 3, "dogma"), (0, 2, "dog")];
+        assert_eq!(piece_penalties("どｇま", &words), [0, 0]);
     }
 
     #[test]

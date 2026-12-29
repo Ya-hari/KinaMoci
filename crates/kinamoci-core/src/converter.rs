@@ -489,18 +489,12 @@ impl Converter {
         else {
             return false;
         };
-        let Ok(codes) = kinamoci_dict::kana::encode(reading) else {
-            return false;
-        };
-        let trie = dict.trie();
-        let mut node = trie.root();
-        for code in codes {
-            match trie.step(node, code) {
-                Some(next) => node = next,
-                None => return false,
-            }
-        }
-        true
+        has_prefix(dict, reading)
+    }
+
+    /// [`Converter::english_prefix`] と同じことを、英単語の辞書すべて(Wikipedia・Wiktionary の語も)で調べる。
+    pub(crate) fn english_prefix_of_any(&self, reading: &str) -> bool {
+        self.english_dictionaries().any(|d| has_prefix(d, reading))
     }
 
     /// `index` 番目の辞書を、設定で使わないことにしているか。
@@ -794,6 +788,22 @@ pub(crate) fn segment(lattice: &Lattice, node: &Node) -> Segment {
         penalty: node.penalty,
         origin: node.origin,
     }
+}
+
+/// 読みが `reading` で始まる語が、辞書 `dict` にあるか。
+fn has_prefix(dict: &Dictionary, reading: &str) -> bool {
+    let Ok(codes) = kinamoci_dict::kana::encode(reading) else {
+        return false;
+    };
+    let trie = dict.trie();
+    let mut node = trie.root();
+    for code in codes {
+        match trie.step(node, code) {
+            Some(next) => node = next,
+            None => return false,
+        }
+    }
+    true
 }
 
 #[cfg(test)]
