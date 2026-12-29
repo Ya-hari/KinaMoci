@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "lib": ["ES2023", "DOM", "DOM.Iterable"], "jsx": "react-jsx", "types": ["bun", "vite/client"] },
-  "include": ["vite.config.ts", "build", "scripts", "test", "shared", "pkg/vite.config.ts", "pkg/check-deploy.ts"]
+  "include": ["vite.config.ts", "build", "scripts", "test", "shared", "pkg/vite.config.ts", "pkg/check-deploy.ts", "pkg/check-routes.ts", "pkg/deploy.ts", "pkg/routes.ts"]
 }

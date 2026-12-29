@@ -12,7 +12,8 @@
     "test": "bun test",
     "deploy": "bun scripts/check-deploy.ts && cf deploy",
     "build:pkg": "cd pkg && vite build",
-    "deploy:pkg": "bun pkg/check-deploy.ts && cd pkg && vite build && cf deploy --prebuilt"
+    "deploy:pkg": "bun pkg/deploy.ts",
+    "check:pkg-routes": "bun pkg/check-routes.ts"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "5.3.2",

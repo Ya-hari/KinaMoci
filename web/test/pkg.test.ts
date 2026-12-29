@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite'
 import { afterEach, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { ROUTES, routeProblems } from '../pkg/routes'
 
 // Worker の型(@cloudflare/workers-types)は、テストで使う DOM の型とぶつかるので、型を読まずに読み込む
 const WORKER: string = '../pkg/worker'
@@ -113,4 +114,15 @@ test('数えられなくても、ファイルは届く', async () => {
   const pkg = setup()
   pkg.database.run('DROP TABLE pkg_downloads')
   expect(await (await pkg.open(DEB)).text()).toBe('file')
+})
+
+test('4 つのルートが、どれも失敗オープンのときだけ通す', () => {
+  const good = ROUTES.map((pattern) => ({ pattern, script: 'kinamoci-pkg', request_limit_fail_open: true }))
+  const [first, ...rest] = good as [(typeof good)[0], ...typeof good]
+  expect(routeProblems([{ pattern: 'kinamoci.app/*', script: 'kinamoci-web' }, ...good])).toEqual([])
+  expect(routeProblems(rest)).toEqual([`${first.pattern}: ルートがありません`])
+  expect(routeProblems([{ ...first, script: 'other' }, ...rest])).toHaveLength(1)
+  expect(routeProblems([{ ...first, request_limit_fail_open: false }, ...rest])).toEqual([`${first.pattern}: 失敗クローズになっています`])
+  // 値がないときに、よいことにしない
+  expect(routeProblems([{ pattern: first.pattern, script: first.script }, ...rest])).toHaveLength(1)
 })
