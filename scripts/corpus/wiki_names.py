@@ -147,6 +147,7 @@ def titles(args) -> None:
 # ---- 数える
 
 TITLES: set = set()
+STARTS = ("名詞", "接頭", "形状", "動詞", "感動", "副詞", "連体")  # 題の始まりになれる語の品詞
 
 
 def sentences(path: Path, start: int):
@@ -207,7 +208,7 @@ def count_chunk(job) -> tuple:
         fields = raw.decode("utf-8").rstrip("\n").split("\t")
         surface, pos = fields[0], fields[1]
         surfaces.append(surface)
-        starts.append(pos[:2] in ("名詞", "接頭", "形状", "動詞", "感動", "副詞", "連体"))
+        starts.append(pos[:2] in STARTS)
         # 5 列目が -1 の語は、Sudachi の辞書にない(よみも推測)
         if pos.startswith("名詞") and fields[5] != "-1" and len(surface) >= 2:
             nouns[(surface, fields[4], pos)] += 1
@@ -229,8 +230,11 @@ def count_chunk(job) -> tuple:
 def count(args) -> None:
     sudachi = os.environ.get("SUDACHI", str(Path.home() / "src/sudachi.rs/target/release/sudachi"))
     dic = os.environ.get("SUDACHI_DIC", str(Path.home() / "src/sudachi.rs/system.dic"))
-    for line in open(args.out / "titles.tsv", encoding="utf-8"):
-        TITLES.add(line.split("\t", 1)[0])
+    global STARTS
+    if args.words:
+        STARTS += ("形容", "接続", "代名")  # ふつうの言葉は、形容詞などからも始まる
+    for line in open(args.words or args.out / "titles.tsv", encoding="utf-8"):
+        TITLES.add(line.rstrip("\n").split("\t", 1)[0])
     chunks = args.out / "counts"
     chunks.mkdir(parents=True, exist_ok=True)
     jobs = []
@@ -474,6 +478,7 @@ def main() -> None:
     p.add_argument("--sentences", type=Path, default=ROOT / "work/corpus/wiki/sentences")
     p.add_argument("--jobs", type=int, default=1, help="並べて動かす数(1 つにつき、CPU 1.5 個ほど)")
     p.add_argument("--limit", type=int, default=0, help="この数の塊だけ動かす(測るとき)")
+    p.add_argument("--words", type=Path, help="題の代わりに、この一覧(1 列目が表記)の語を数える(docs/lexicon.md)")
     p = sub.add_parser("report")
     p.add_argument("--mozc", type=Path, default=ROOT / "work/sources/mozc")
     p.add_argument("--sudachi", type=Path, default=ROOT / "work/sources/sudachi")

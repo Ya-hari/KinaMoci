@@ -59,6 +59,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/packs/test_packs.py
+      - run: python3 scripts/packs/test_lexicon.py
 
   # コードをビルドするのは、ここだけ。書き込みの権限も、シークレットも渡さない
   build:

@@ -188,3 +188,47 @@ notices = ["NOTICE.txt"]
 #   v3.2 が同じかは書かれていないので、分かっていることとして NOTICE.txt に書く
 # - 重みは変えずに配る。コード(MIT OR Apache-2.0)とは別のファイルにして、ライセンスを分ける。重みはリポジトリに入れない
 # - まだ配布物には入れていない(docs/zenz-correction-plan.md)。どちらを使うかは、実機で打ち比べて決める
+
+[sources.jmdict]
+name = "JMdict(JMdict_e。日本語と英語の部分)"
+homepage = "https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project"
+revision = "2026-12-28"  # データの中の日付。毎日作られる。sha256 は scripts/fetch/jmdict.sha256
+license = "CC-BY-SA-4.0"
+attribution = """
+This package uses the JMdict/EDICT dictionary files. These files are the property of the Electronic Dictionary Research and Development Group (EDRDG), and are used in conformance with the Group's licence.
+https://www.edrdg.org/edrdg/licence.html
+Copyright James William Breen and The Electronic Dictionary Research and Development Group. CC BY-SA 4.0.
+表記・よみ・品詞・印だけを取り出し、選んで、よみをひらがなにし、KinaMoci の辞書の形に変えた。"""
+notices = ["LICENCE.txt"]
+# ライセンスの確認メモ(2026-12-29)
+# - 配布元の「GENERAL DICTIONARY LICENCE STATEMENT」に、CC BY-SA 4.0 とある。商用も、ソフトへの同梱もよい
+# - ソフトは、使ったことと出典を文書とサイトに書き、ライセンスの文書を同梱する(LICENCE.txt は、取得するときにページから作る)
+# - 新しい版に、定期的に更新する手順が要る。各マイナー版の前に新しくする(docs/release.md)
+# - 英語のほかの訳は別の権利者のものなので、日本語と英語だけの JMdict_e を使う
+
+[sources.wiktionary-ja]
+name = "Wiktionary 日本語版(pages-articles のダンプ。見出し・よみ・品詞だけを使う)"
+homepage = "https://dumps.wikimedia.org/jawiktionary/"
+revision = "20261201"  # ダンプの日付。sha256 は scripts/fetch/wiktionary.sha256
+license = "CC-BY-SA-4.0"
+attribution = """
+Wiktionary 日本語版の執筆者(https://ja.wiktionary.org/)
+Text is available under the Creative Commons Attribution-ShareAlike 4.0 License.
+見出し・よみ・品詞・分野だけを取り出し、選んで、KinaMoci の辞書の形に変えた。"""
+notices = []
+# ライセンスの確認メモ(2026-12-29)
+# - https://ja.wiktionary.org/wiki/Wiktionary:著作権 に、CC BY-SA 4.0 と GFDL とある。CC BY-SA 4.0 のほうで使う
+# - 引用の例文には別の権利者がいることがあるので、使わない
+
+[sources.wiktionary-en]
+name = "Wiktionary 英語版(pages-articles のダンプ。日本語と英語の項目の、見出し・よみ・品詞だけを使う)"
+homepage = "https://dumps.wikimedia.org/enwiktionary/"
+revision = "20261201"  # ダンプの日付。sha256 は scripts/fetch/wiktionary.sha256
+license = "CC-BY-SA-4.0"
+attribution = """
+Wiktionary 英語版の執筆者(https://en.wiktionary.org/)
+Text is available under the Creative Commons Attribution-ShareAlike 4.0 License.
+見出し・よみ・品詞・分野だけを取り出し、選んで、KinaMoci の辞書の形に変えた。"""
+notices = []
+# ライセンスの確認メモ(2026-12-29)
+# - https://en.wiktionary.org/wiki/Wiktionary:Copyrights に、CC BY-SA 4.0 と GFDL とある。CC BY-SA 4.0 のほうで使う
