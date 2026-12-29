@@ -20,10 +20,12 @@
     ]
   },
   "typo": {
+    "title": "打ち間違いの直し",
     "alt": "osewaninarimsu と打ち間違えても「お世話になります」になる",
     "steps": [{"keys": "osewaninarimsu", "expect": {"text": "お世話になります", "candidates": []}}]
   },
   "english": {
+    "title": "日本語と英語の見分け",
     "alt": "ローマ字の中の merge が、英字のまま残って「会議が終わったらmergeします」になる",
     "steps": [
       {
@@ -33,6 +35,7 @@
     ]
   },
   "live": {
+    "title": "ライブ変換と予測変換",
     "alt": "打っている途中で漢字に変わり、続きの予測「お疲れ様」が出ている",
     "steps": [
       {
@@ -49,6 +52,7 @@
     ]
   },
   "notice": {
+    "title": "送る前の誤変換の知らせ",
     "alt": "「熱い本を読む」の「熱い」に波線が付き、「もしかして 厚い」と出ている",
     "steps": [
       {
@@ -62,6 +66,7 @@
     ]
   },
   "packs": {
+    "title": "辞書パックとユーザー辞書",
     "alt": "固有名詞パックがあると、「手島美術館」ではなく「豊島美術館」になる",
     "steps": [
       { "keys": "teshimabijutsukan<space><enter>", "expect": {"committed": "豊島美術館"} },
@@ -73,6 +78,7 @@
     ]
   },
   "voice": {
+    "title": "音声入力(実験的)",
     "alt": "Ctrl+Alt+H で始めると、カーソルのそばに「聞いています」と出る",
     "steps": []
   }

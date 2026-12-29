@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -26,7 +27,8 @@ ROOT = HERE.parents[2]
 OUTPUT = ROOT / "assets/readme"
 RECORD = HERE / "images.sha256"
 FONTS = ROOT / "web/node_modules/@fontsource"
-SIZES = {"hero": (880, 344), **{name: (430, 226) for name in ("typo", "english", "live", "notice", "packs", "voice")}}
+# README では 2 枚ずつ並べる。高さは、並ぶ 2 枚でそろえる
+SIZES = {"hero": (880, 344), "typo": (430, 192), "english": (430, 192), "live": (430, 254), "notice": (430, 254), "packs": (430, 236), "voice": (430, 236)}
 
 
 def read(path):
@@ -148,6 +150,7 @@ def body(name, scene):
 
 def page(name, scene, theme):
     width, height = SIZES[name]
+    title = f"<h2>{scene['title']}</h2>" if "title" in scene else ""
     faces = "".join(
         f"@font-face {{ font-family: '{family}'; font-weight: {weight}; src: url('{(FONTS / file).as_uri()}'); }}\n"
         for family, weight, file in [
@@ -159,7 +162,7 @@ def page(name, scene, theme):
     )
     return (
         f'<!doctype html><html lang="ja" data-theme="{theme}"><meta charset="utf-8"><style>{faces}{palette()}\n{read(HERE / "page.css")}</style>'
-        f'<body style="--width:{width}px;--height:{height}px"><div class="board {name}">{body(name, scene)}</div></body></html>'
+        f'<body style="--width:{width}px;--height:{height}px"><div class="board {name}">{title}{body(name, scene)}</div></body></html>'
     )
 
 
@@ -183,10 +186,10 @@ def shoot():
             picture.unlink(missing_ok=True)
             width, height = SIZES[name]
             subprocess.run(
-                [chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", f"--user-data-dir={directory}/{name}-{theme}",
+                [chrome, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run", f"--user-data-dir={directory}/{threading.get_ident()}",
                  "--force-device-scale-factor=2", "--default-background-color=00000000", f"--window-size={width},{height}",
                  "--virtual-time-budget=3000", f"--screenshot={picture}", source.as_uri()],
-                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
             print(f"{picture.name} {picture.stat().st_size // 1024} KB")
 
         with ThreadPoolExecutor(4) as pool:
