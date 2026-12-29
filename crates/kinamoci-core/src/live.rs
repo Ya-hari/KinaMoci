@@ -8,6 +8,8 @@
 //! 固定は「変換し直さない」だけで、確定ではない。固定した直後の文節は、左の文脈として
 //! 変換に付けるが、見せる表記は固定したものを使う。
 
+use std::ops::Range;
+
 use crate::learning::{self, Learning, SharedLearning};
 use crate::{Converter, alnum, bunsetsu, session};
 
@@ -92,6 +94,32 @@ pub fn clauses_with(
     shown
 }
 
+/// [`clauses_after_held`] で、かなのまま見せる所の代わりに置く語(続く助詞を、助詞として読ませるため)。
+const STAND_IN: &str = "これ";
+
+/// かなのまま見せる所のすぐあとの読みを変換する。先頭が助詞などなら、それはかなの文節 `held` にくっつける。
+fn clauses_after_held(
+    converter: &Converter,
+    held: &mut LiveClause,
+    rest: &str,
+    learning: Option<&Learning>,
+) -> Vec<LiveClause> {
+    let mut clauses = clauses_with(converter, &format!("{STAND_IN}{rest}"), learning);
+    if let Some(first) = clauses.first()
+        && let (Some(reading), Some(surface)) = (
+            first.reading.strip_prefix(STAND_IN),
+            first.surface.strip_prefix(STAND_IN),
+        )
+        && reading.is_empty() == surface.is_empty()
+    {
+        held.reading.push_str(reading);
+        held.surface.push_str(surface);
+        clauses.remove(0);
+        return clauses;
+    }
+    clauses_with(converter, rest, learning)
+}
+
 /// 1 回の入力の間の、固定した文節を持つ。入力を確定・取り消したら、作り直す。
 #[derive(Debug, Clone)]
 pub struct LiveConversion {
@@ -100,6 +128,8 @@ pub struct LiveConversion {
     fixed: Vec<LiveClause>,
     /// 覚えた表記(あれば、文節の 1 位に使う)
     learning: Option<SharedLearning>,
+    /// 変換せずに、かなのまま見せる所(読みの中のバイトの範囲。前から順)
+    held: Vec<Range<usize>>,
 }
 
 impl Default for LiveConversion {
@@ -117,12 +147,42 @@ impl LiveConversion {
             keep: keep.max(1),
             fixed: Vec::new(),
             learning: None,
+            held: Vec::new(),
         }
     }
 
     /// 覚えた表記を使う(`None` なら使わない)。
     pub fn set_learning(&mut self, learning: Option<SharedLearning>) {
         self.learning = learning;
+    }
+
+    /// 変換せずに、かなのまま見せる所を決める(次の [`LiveConversion::update`] に渡す読みの、バイトの範囲)。
+    /// 前と違えば、違う所から後ろの固定を外す。
+    pub(crate) fn set_held(&mut self, held: Vec<Range<usize>>) {
+        let same = self
+            .held
+            .iter()
+            .zip(&held)
+            .take_while(|(a, b)| a == b)
+            .count();
+        let changed = [self.held.get(same), held.get(same)]
+            .into_iter()
+            .flatten()
+            .map(|r| r.start)
+            .min();
+        if let Some(changed) = changed {
+            let mut end = 0;
+            let keep = self
+                .fixed
+                .iter()
+                .take_while(|c| {
+                    end += c.reading.len();
+                    end <= changed
+                })
+                .count();
+            self.fixed.truncate(keep);
+        }
+        self.held = held;
     }
 
     /// 固定した文節。
@@ -139,6 +199,7 @@ impl LiveConversion {
     /// 固定をすべて外す。
     pub fn clear(&mut self) {
         self.fixed.clear();
+        self.held.clear();
     }
 
     /// `reading` の先頭と読みが合う固定だけを残す。残した固定の読みの長さ(バイト)を返す。
@@ -164,7 +225,7 @@ impl LiveConversion {
         let context = &self.fixed[self.fixed.len().saturating_sub(CONTEXT_CLAUSES)..];
         let length: usize = context.iter().map(|c| c.reading.len()).sum();
         if length > 0 && start < reading.len() {
-            let mut converted = clauses_with(converter, &reading[start - length..], learned);
+            let mut converted = self.clauses_from(converter, reading, start - length, learned);
             let mut seen = 0;
             let cut = converted.iter().position(|c| {
                 seen += c.reading.len();
@@ -176,7 +237,43 @@ impl LiveConversion {
                 return converted.split_off(index + 1);
             }
         }
-        clauses_with(converter, &reading[start..], learned)
+        self.clauses_from(converter, reading, start, learned)
+    }
+
+    /// `reading` の `from` から後ろを、文節にする。かなのまま見せる所([`LiveConversion::set_held`])は、変換しない。
+    fn clauses_from(
+        &self,
+        converter: &Converter,
+        reading: &str,
+        from: usize,
+        learned: Option<&Learning>,
+    ) -> Vec<LiveClause> {
+        let held: Vec<&Range<usize>> = self
+            .held
+            .iter()
+            .filter(|h| h.start >= from && h.end <= reading.len())
+            .collect();
+        let Some(first) = held.first() else {
+            return clauses_with(converter, &reading[from..], learned);
+        };
+        let mut out = clauses_with(converter, &reading[from..first.start], learned);
+        for (i, range) in held.iter().enumerate() {
+            let kana = reading[(*range).clone()].to_string();
+            let mut clause = LiveClause {
+                reading: kana.clone(),
+                surface: kana,
+            };
+            let end = held.get(i + 1).map_or(reading.len(), |next| next.start);
+            let rest = &reading[range.end..end];
+            let after = if rest.is_empty() {
+                Vec::new()
+            } else {
+                clauses_after_held(converter, &mut clause, rest, learned)
+            };
+            out.push(clause);
+            out.extend(after);
+        }
+        out
     }
 
     /// 読みが変わるたびに呼ぶ。見せる文節(固定した文節と、その後ろ)を返す。

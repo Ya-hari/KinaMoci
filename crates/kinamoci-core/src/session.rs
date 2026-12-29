@@ -25,7 +25,8 @@ use crate::review::{self, ReviewRule};
 use crate::romaji::{Composer, RomajiTable};
 use crate::romaji_word;
 use crate::typed_lang;
-use crate::typo::TypoCorrector;
+use crate::typo::guard;
+use crate::typo::{Held, TypoCorrector};
 use crate::typo_event::{self, TypoEvent, TypoEventKind};
 use crate::{Conversion, Converter};
 
@@ -283,6 +284,8 @@ struct InputBuffer {
     raw: Vec<char>,
     /// 打ち間違いを直した語(前から順)。なければ、読みは打ったとおり
     fix: Vec<Fix>,
+    /// 薬や病名に変わるので、直すのを止めた所(前から順。範囲は `raw` の添え字)。変換せずに、かなのまま見せる
+    held: Vec<Held>,
     /// `fix` を調べた時点の、保留中のローマ字を除いた長さ(同じなら、調べ直さない)
     fix_settled: usize,
     /// 大文字を打った位置(`raw` の添え字)。そこから先は、英字のまま
@@ -399,6 +402,7 @@ impl InputBuffer {
             table,
             raw: Vec::new(),
             fix: Vec::new(),
+            held: Vec::new(),
             fix_settled: 0,
             literal_from: None,
             names: Vec::new(),
@@ -514,6 +518,7 @@ impl InputBuffer {
 
     fn clear_fix(&mut self) {
         self.fix.clear();
+        self.held.clear();
         self.fix_settled = 0;
     }
 
@@ -567,7 +572,7 @@ impl InputBuffer {
         let settled = clean.iter().rposition(|&c| c).unwrap_or(0);
         if settled == self.fix_settled {
             // 直した語のすぐあとに子音が残ったときも、入れ替わりかもしれない(`deu` を「です」に直したあとの `s`)
-            if self.fix.last().is_none_or(|f| f.end == settled) {
+            if self.fix.last().is_none_or(|f| f.end == settled) && self.held.is_empty() {
                 self.fix_swap(converter);
             }
             return;
@@ -584,12 +589,26 @@ impl InputBuffer {
         let Some(start) = (from..=settled).find(|&i| clean[i]) else {
             return;
         };
+        // 直すのを止めた所の途中からは、見ない(名前の後ろの半分だけを見ると、名前と分からない)
+        let start = match self
+            .held
+            .iter()
+            .find(|h| h.range.start < start && start < h.range.end)
+        {
+            Some(h) => (run_start..=h.range.start)
+                .rev()
+                .find(|&i| clean[i])
+                .unwrap_or(start),
+            None => start,
+        };
         let mut fix: Vec<Fix> = self
             .fix
             .iter()
             .filter(|f| f.end <= start)
             .cloned()
             .collect();
+        let mut held: Vec<Held> = self.held.clone();
+        held.retain(|h| h.range.end <= start);
         let typed: String = self.raw[start..settled].iter().collect();
         let doubted: Vec<usize> = self
             .doubted
@@ -605,9 +624,19 @@ impl InputBuffer {
                 end: start + span.end,
                 kana: span.reading.chars().collect(),
             }));
+            for h in correction.held {
+                guard::add(
+                    &mut held,
+                    Held {
+                        range: self.chunk_range(start + h.range.start..start + h.range.end),
+                        ..h
+                    },
+                );
+            }
         }
         self.fix = fix;
-        if self.fix.is_empty() {
+        self.held = held;
+        if self.fix.is_empty() && self.held.is_empty() {
             self.fix_swap(converter);
         }
     }
@@ -615,8 +644,17 @@ impl InputBuffer {
     /// 母音と子音の入れ替わり([`InputBuffer::swapped_pair`])があれば、直す。
     fn fix_swap(&mut self, converter: &Converter) {
         if let Some(fix) = self.swapped_pair(converter) {
-            self.fix.retain(|f| f.end <= fix.start);
-            self.fix.push(fix);
+            // 薬や病名に変わるなら、直さない
+            let held = self.swapped_names(converter, &fix);
+            if held.is_empty() {
+                self.fix.retain(|f| f.end <= fix.start);
+                self.fix.push(fix);
+            } else {
+                let from = held[0].range.start;
+                self.fix.retain(|f| f.end <= from);
+                self.held.retain(|h| h.range.end <= from);
+                self.held.extend(held);
+            }
             // 続きを打つと、英単語になるかもしれない。次の打鍵で、必ず調べ直す
             self.fix_settled = 0;
         }
@@ -707,6 +745,94 @@ impl InputBuffer {
             }
         }
         best.map(|(_, fix)| fix)
+    }
+
+    /// 入れ替わりを直す(`fix`)と、薬や病名に変わる所。
+    fn swapped_names(&self, converter: &Converter, fix: &Fix) -> Vec<Held> {
+        // 入れ替えたキー。打った字の数は変わらないので、位置も同じ
+        let mut raw = self.raw.clone();
+        raw.swap(fix.start, fix.end - 1);
+        // 末尾に続く、打った字(ASCII)の部分だけを見る
+        let from = raw.iter().rposition(|c| !c.is_ascii()).map_or(0, |i| i + 1);
+        let mut composer = compose(&self.table, &raw[from..], &[], 0);
+        composer.flush();
+        // かなの文字ごとの、打った字の終わりの位置
+        let mut ends = Vec::new();
+        let mut at = 0;
+        for chunk in composer.chunks() {
+            at += chunk.romaji.chars().count();
+            ends.extend(std::iter::repeat_n(at, chunk.kana.chars().count()));
+        }
+        let segments = converter
+            .best(&fullwidth_letters(&composer.kana()))
+            .segments;
+        let (mut chars, mut start) = (0, 0);
+        let words: Vec<guard::Word> = segments
+            .iter()
+            .map(|s| {
+                chars += s.reading.chars().count();
+                let end = ends.get(chars.wrapping_sub(1)).copied().unwrap_or(at);
+                let range = start..end;
+                start = end;
+                guard::Word {
+                    surface: &s.surface,
+                    edited: range.start + from < fix.end && fix.start < range.end + from,
+                    range,
+                }
+            })
+            .collect();
+        let typed: String = self.raw[from..].iter().collect();
+        guard::held(&typed, &words)
+            .into_iter()
+            .map(|h| Held {
+                range: self.chunk_range(h.range.start + from..h.range.end + from),
+                ..h
+            })
+            .collect()
+    }
+
+    /// 打った字の範囲を、かなの切れ目まで広げる。
+    fn chunk_range(&self, range: std::ops::Range<usize>) -> std::ops::Range<usize> {
+        let composer = compose(&self.table, &self.raw, &[], 0);
+        let mut edges = vec![0];
+        let mut at = 0;
+        for chunk in composer.chunks() {
+            at += chunk.romaji.chars().count();
+            edges.push(at);
+        }
+        edges.push(self.raw.len());
+        let start = edges.iter().rev().find(|&&e| e <= range.start);
+        let end = edges.iter().find(|&&e| e >= range.end);
+        start.copied().unwrap_or(0)..end.copied().unwrap_or(self.raw.len())
+    }
+
+    /// 直すのを止めた所の、読み `reading`(直した語を置き換えたもの)の中のバイトの範囲。
+    fn held_in(&self, reading: &str) -> Vec<std::ops::Range<usize>> {
+        if self.held.is_empty() {
+            return Vec::new();
+        }
+        let byte = |raw_at: usize| {
+            let mut head = Vec::new();
+            let mut at = 0;
+            for f in self.fix.iter().filter(|f| f.end <= raw_at) {
+                head.extend(&self.raw[at..f.start]);
+                head.extend(&f.kana);
+                at = f.end;
+            }
+            head.extend(&self.raw[at..raw_at]);
+            let mut composer = compose(&self.table, &head, &[], 0);
+            composer.flush();
+            let chars = composer.kana().chars().count();
+            reading
+                .char_indices()
+                .nth(chars)
+                .map_or(reading.len(), |(i, _)| i)
+        };
+        self.held
+            .iter()
+            .map(|h| byte(h.range.start)..byte(h.range.end))
+            .filter(|r| !r.is_empty())
+            .collect()
     }
 
     /// 打ったとおりの読み(直した語を使わない)の、保留中のローマ字を除いた文字数。
@@ -857,6 +983,7 @@ impl InputBuffer {
         self.breaks.retain(|&b| b < len);
         self.doubted.retain(|&b| b < len);
         self.fix.retain(|f| f.end <= len);
+        self.held.retain(|h| h.range.end <= len);
         if self.fix_settled > len {
             self.fix_settled = 0;
         }
@@ -1376,6 +1503,36 @@ fn clause_with_first(
     }
 }
 
+/// 薬や病名への直しを止めた文節の候補を、打ったかな、近い名前、ほかの候補の順にする。
+/// 打ったキーのとおりの名前があれば、それを先頭にする。`at` は、`held` ごとの、読みの中のバイトの範囲。
+fn offer_names(clauses: &mut [Clause], held: &[Held], at: &[std::ops::Range<usize>]) {
+    let mut start = 0;
+    for clause in clauses {
+        let found = at.iter().position(|r| r.start == start);
+        start += clause.reading.len();
+        let Some(i) = found.filter(|&i| at[i].len() <= clause.reading.len() && i < held.len())
+        else {
+            continue;
+        };
+        // 続く助詞(`を`)は、どの名前にも付ける
+        let kana = clause.reading[..at[i].len()].to_string();
+        let first = clause.candidates[0].clone();
+        let Some(suffix) = first.strip_prefix(&kana) else {
+            continue;
+        };
+        let mut front: Vec<String> = held[i]
+            .names
+            .iter()
+            .map(|name| format!("{name}{suffix}"))
+            .collect();
+        front.insert(held[i].exact, first.clone());
+        clause.candidates.retain(|c| !front.contains(c));
+        clause.candidates.splice(0..0, front);
+        clause.selected = 0;
+        clause.learned = None;
+    }
+}
+
 /// 見直した文節ごとの、表記の中の始まり(文字の数)。
 fn surface_starts(clauses: &[review::ReviewClause]) -> Vec<usize> {
     clauses
@@ -1533,6 +1690,8 @@ struct Live {
     conversion: LiveConversion,
     /// 変換して見せている文節。読みの先頭からの部分で、そのあとは、かなのまま出す。空なら、全部かな
     shown: Vec<LiveClause>,
+    /// `shown` を作ったときの、かなのまま見せる所
+    shown_held: Vec<Held>,
     /// 補正した文節(`shown` にあるものだけ)
     pins: Vec<correction::Pin>,
     /// 補正の答えをもらった、最後の文節より前の部分(同じなら、もう頼まない)
@@ -1546,6 +1705,7 @@ impl Live {
         self.shown.clear();
         self.pins.clear();
         self.asked.clear();
+        self.shown_held.clear();
     }
 
     fn shown_reading(&self) -> String {
@@ -1560,6 +1720,7 @@ impl Live {
             return;
         };
         let reading = buffer.settled_reading();
+        self.conversion.set_held(buffer.held_in(&reading));
         if live::too_short(&reading) {
             self.clear();
         } else if let Some((start, keys)) = buffer.english_tail(converter) {
@@ -1576,9 +1737,10 @@ impl Live {
                 surface: keys,
             });
             self.shown = shown;
-        } else if self.shown_reading() != reading {
+        } else if self.shown_reading() != reading || self.shown_held != buffer.held {
             self.shown = self.conversion.update(converter, &reading);
         }
+        self.shown_held.clone_from(&buffer.held);
         self.prune_pins();
     }
 
@@ -1601,7 +1763,9 @@ impl Live {
             && buffer.has_pending()
             && self.shown_reading() == buffer.settled_reading()
         {
-            self.shown = self.conversion.update(converter, &buffer.reading());
+            let reading = buffer.reading();
+            self.conversion.set_held(buffer.held_in(&reading));
+            self.shown = self.conversion.update(converter, &reading);
             self.prune_pins();
         }
     }
@@ -2790,6 +2954,8 @@ impl Session {
         let reading = buffer.reading();
         // 打ち間違いを直した読みで変換するとき: 打ったとおりの読み
         let typed = (!buffer.fix.is_empty()).then(|| buffer.reading_typed());
+        let held = buffer.held.clone();
+        let held_at = buffer.held_in(&reading);
         let typed_raw: Option<String> = typed
             .is_some()
             .then(|| buffer.raw.iter().collect::<String>());
@@ -2797,6 +2963,7 @@ impl Session {
             Some(converter) => {
                 let (mut clauses, mut focus) = if self.live.options.enabled {
                     // 固定した文節は、そのまま。ほかは、保留中のローマ字も確定させて、変換し直す
+                    self.live.conversion.set_held(held_at.clone());
                     let shown = self.live.conversion.update(converter, &reading);
                     let guard = self.learning.as_ref().map(learning::read);
                     let mut clauses = clauses_from_live(converter, shown, guard.as_deref());
@@ -2814,10 +2981,16 @@ impl Session {
                 } else {
                     let shared = self.learning.clone();
                     let guard = shared.as_ref().map(learning::read);
-                    (
-                        split_clauses(converter, &reading, true, guard.as_deref()),
-                        0,
-                    )
+                    let clauses = if held_at.is_empty() {
+                        split_clauses(converter, &reading, true, guard.as_deref())
+                    } else {
+                        let mut conversion = LiveConversion::default();
+                        conversion.set_learning(shared.clone());
+                        conversion.set_held(held_at.clone());
+                        let shown = conversion.update(converter, &reading);
+                        clauses_from_live(converter, shown, guard.as_deref())
+                    };
+                    (clauses, 0)
                 };
                 // 打ったとおりの変換も、選び直せるように、候補に残す(文節が 1 つのとき)
                 if let (Some(typed), [clause]) = (&typed, clauses.as_mut_slice()) {
@@ -2827,7 +3000,8 @@ impl Session {
                         }
                     }
                 }
-                if clauses.len() > 1 && converter.is_ranked_whole(&reading) {
+                offer_names(&mut clauses, &held, &held_at);
+                if held.is_empty() && clauses.len() > 1 && converter.is_ranked_whole(&reading) {
                     let first = clauses.iter().map(Clause::surface).collect();
                     clauses = vec![clause_with_first(converter, reading.clone(), first, true)];
                     focus = 0;
@@ -2841,7 +3015,8 @@ impl Session {
                         converter.promote_user(&clause.reading, &mut clause.candidates);
                     }
                 }
-                self.corrected = typed.is_some();
+                // 近い名前から選んだものは、覚えない(次に同じ打ち間違いをしたとき、黙って変えない)
+                self.corrected = typed.is_some() || !held.is_empty();
                 self.typed_reading = typed;
                 self.typed_raw = typed_raw;
                 self.typed_keys = romaji_word::current();
@@ -3014,7 +3189,7 @@ impl Session {
         };
         // 打ち間違いを直した読みの変換は、覚えない(間違った読みや、間違った直しを残さない)
         let records = if self.corrected
-            || matches!(&self.state, State::Input(buffer) if !buffer.fix.is_empty())
+            || matches!(&self.state, State::Input(buffer) if !buffer.fix.is_empty() || !buffer.held.is_empty())
         {
             Vec::new()
         } else {
@@ -3036,13 +3211,15 @@ impl Session {
         self.after_fix = None;
         if let Some(text) = &committed {
             let fixed = match &self.state {
-                State::Converting { clauses, .. } if self.corrected => Some((
-                    self.typed_raw.clone().unwrap_or_default(),
-                    clauses
-                        .iter()
-                        .map(|c| c.reading.as_str())
-                        .collect::<String>(),
-                )),
+                State::Converting { clauses, .. } if self.corrected && self.typed_raw.is_some() => {
+                    Some((
+                        self.typed_raw.clone().unwrap_or_default(),
+                        clauses
+                            .iter()
+                            .map(|c| c.reading.as_str())
+                            .collect::<String>(),
+                    ))
+                }
                 State::Input(buffer)
                     if !buffer.fix.is_empty()
                         && self.suggest.selected_text().is_none()
@@ -5644,6 +5821,102 @@ mod tests {
         let out = key(&mut s, Key::Backspace, Some(&engine));
         // 消したあとは、固定していない部分を、かなで見せる
         assert_eq!(preedit_text(&out), "わたい");
+    }
+
+    /// 薬の名前(ピタバスタチン)と病名(低血圧)が、辞書にある変換器。
+    fn medical_engine() -> Converter {
+        crate::testutil::mini_with(&[
+            ("ぴたばすたちん", 4, 4, 3000, "ピタバスタチン"),
+            ("ていけつあつ", 4, 4, 3000, "低血圧"),
+            ("これ", 4, 4, 1000, "これ"),
+            ("を", 8, 8, 200, "を"),
+            ("を", 4, 4, 9000, "尾"),
+        ])
+    }
+
+    /// 「プラバスタチン」の打ち間違いとも、「ピタバスタチン」の打ち間違いともとれる入力。
+    const DRUG: &str = "pirabasutachinn";
+
+    #[test]
+    fn a_typo_near_drug_names_is_shown_as_typed_and_not_changed() {
+        let engine = medical_engine();
+        for (keys, shown) in [
+            (DRUG, "ぴらばすたちん"),
+            ("pirabasutachinwo", "ぴらばすたちんを"),
+            ("gakuseihapirabasutachinwo", "学生はぴらばすたちんを"),
+            ("reiketsuatsuwo", "れいけつあつを"),
+        ] {
+            let mut s = typo_session(true);
+            let out = type_str(&mut s, keys, Some(&engine));
+            assert_eq!(preedit_text(&out), shown, "{keys}");
+            let out = key(&mut s, Key::Enter, Some(&engine));
+            assert_eq!(out.committed.as_deref(), Some(shown), "{keys}");
+        }
+        // 正しく打った名前と、ふつうの語の打ち間違いは、これまでどおり
+        assert_eq!(
+            commit_typed(&engine, "pitabasutachinwo"),
+            "ピタバスタチンを"
+        );
+        assert_eq!(commit_typed(&engine, TYPO), FIXED);
+    }
+
+    #[test]
+    fn space_offers_every_near_name_after_the_typed_kana() {
+        let engine = medical_engine();
+        for live in [true, false] {
+            let mut s = typo_session(live);
+            type_str(&mut s, "pirabasutachinwo", Some(&engine));
+            let out = key(&mut s, Key::Space, Some(&engine));
+            // Space だけでは、名前を選ばない
+            assert_eq!(preedit_text(&out), "ぴらばすたちんを", "live {live}");
+            let (candidates, selected) = s.candidates().unwrap();
+            assert_eq!(selected, 0);
+            for name in ["プラバスタチンを", "ピタバスタチンを"] {
+                let at = candidates.iter().position(|c| c == name);
+                assert!(at.is_some_and(|i| i < 5), "{name}: {candidates:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_name_typed_exactly_but_not_in_the_dictionary_is_the_first_candidate() {
+        // 「プラバスタチン」は、辞書にない。正しく打っても、「ピタバスタチン」にしない
+        let engine = medical_engine();
+        let mut s = typo_session(true);
+        let out = type_str(&mut s, "purabasutachinn", Some(&engine));
+        assert!(!preedit_text(&out).contains("ピタバ"), "{out:?}");
+        let out = key(&mut s, Key::Space, Some(&engine));
+        assert!(!preedit_text(&out).contains("ピタバ"), "{out:?}");
+    }
+
+    #[test]
+    fn a_name_chosen_for_a_typo_is_not_learned() {
+        let engine = medical_engine();
+        let shared = shared_learning();
+        let mut s = typo_session(true);
+        s.set_learning(Some(Arc::clone(&shared)));
+        for _ in 0..3 {
+            type_str(&mut s, DRUG, Some(&engine));
+            key(&mut s, Key::Space, Some(&engine));
+            key(&mut s, Key::Space, Some(&engine));
+            let out = key(&mut s, Key::Enter, Some(&engine));
+            assert!(out.committed.unwrap().ends_with("スタチン"));
+        }
+        assert!(learning::read(&shared).is_empty());
+        let out = type_str(&mut s, DRUG, Some(&engine));
+        assert_eq!(preedit_text(&out), "ぴらばすたちん");
+    }
+
+    #[test]
+    fn the_rest_is_still_fixed_and_backspace_works_after_a_held_name() {
+        let engine = medical_engine();
+        let mut s = typo_session(true);
+        let out = type_str(&mut s, &format!("pirabasutachinwo{TYPO}"), Some(&engine));
+        assert_eq!(preedit_text(&out), format!("ぴらばすたちんを{FIXED}"));
+        for _ in 0..30 {
+            key(&mut s, Key::Backspace, Some(&engine));
+        }
+        assert_eq!(commit_typed(&engine, TYPO), FIXED);
     }
 
     #[test]

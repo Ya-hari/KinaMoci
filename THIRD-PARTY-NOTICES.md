@@ -191,6 +191,19 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+## 薬と病名の一覧(打ち間違いの直しの守り)
+
+**この一覧は、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**
+
+- 対象: [data/medical/names.tsv](data/medical/names.tsv)。変換のサーバーの実行ファイルに組み込まれます
+- 中身: 薬と病名の表記と、そのよみを打つキー。打ち間違いを直すときに、黙って別の名前に変えないために使います。診療や調剤の判断に使うものではありません
+- 作り方と変更: `scripts/corpus/medical_names.py`。下の 3 つから名前を選び、塩や水和物などの部分を分け、よみを付け、打つキーに直しています。よみの一部は、Mozc の辞書と SudachiDict から取っています(表示は [sources.toml](sources.toml) と、辞書パックの中)
+- 出典:
+  - 「処方箋に記載する一般名処方の標準的な記載(一般名処方マスタ)」(厚生労働省、2026-12-04 版と、バイオ後続品の 2026-11-13 版。<https://www.mhlw.go.jp/>)を加工して作成。[公共データ利用規約(第1.0版)](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0)
+  - 万病辞書 2021-06 版(奈良先端科学技術大学院大学 ソーシャル・コンピューティング研究室。<https://sociocom.naist.jp/manbyou-dic/>)のうち、信頼度 A・B の語。[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja)
+  - Wikidata(<https://www.wikidata.org/>)の、薬と病気の項目の日本語の名前。[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja)
+- 無保証です。厚生労働省や作者の関与や許可を示すものではありません
+
 ## Tatoeba の文(評価セット)
 
 **このファイルは、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**
