@@ -66,7 +66,7 @@ pub struct PackRow {
 }
 
 /// 「辞書パック」のページに出す辞書(ID・名前・説明)。
-const PACKS: [(&str, &str, &str); 12] = [
+const PACKS: [(&str, &str, &str); 13] = [
     ("mozc", "Mozc", "基本の辞書"),
     ("sudachi", "Sudachi", "Mozc にない名詞を足す"),
     (
@@ -110,6 +110,11 @@ const PACKS: [(&str, &str, &str); 12] = [
         "it",
         "IT",
         "IT の言葉(「脆弱性」「冗長化」など)を足す。仕事や勉強で使う人向け",
+    ),
+    (
+        "medical",
+        "医療",
+        "薬や病気、体の部位の名前などを足す。仕事や勉強で使う人向け。診療の判断には使わない",
     ),
 ];
 

@@ -73,6 +73,10 @@ runs:
           --source jmdict --name it --domain it --description "JMdict から選んだ、IT の言葉" \
           --extra-cost -2000 --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic \
           --connection build/mozc.kmcon -o build/it.kmdic
+        target/release/kinamoci-dictool build-pack data/packs/medical.tsv \
+          --source jmdict --source wikidata --source mhlw-ippan --source manbyo --name medical --domain medical --description "薬・病気・体の部位・検査の名前" \
+          --license CC-BY-SA-4.0 --extra-cost -2000 --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic \
+          --connection build/mozc.kmcon -o build/medical.kmdic
         target/release/kinamoci-dictool import-ejdict
         target/release/kinamoci-dictool build-pack work/packs/ejdict.tsv \
           --source ejdict --source kinamoci-terms --name english \

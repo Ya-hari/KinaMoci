@@ -264,6 +264,8 @@ pub struct Packs {
     pub law: bool,
     /// IT のパック(JMdict の IT の印の語)。既定はオフ
     pub it: bool,
+    /// 医療のパック(薬・病気・体の部位などの名前)。既定はオフ
+    pub medical: bool,
 }
 
 impl Default for Packs {
@@ -277,13 +279,14 @@ impl Default for Packs {
             otaku: true,
             law: false,
             it: false,
+            medical: false,
         }
     }
 }
 
 impl Packs {
     /// オンオフできるパックの ID(画面に出す順)。
-    pub const IDS: [&'static str; 8] = [
+    pub const IDS: [&'static str; 9] = [
         "sudachi",
         "jmdict",
         "zipcode",
@@ -292,6 +295,7 @@ impl Packs {
         "otaku",
         "law",
         "it",
+        "medical",
     ];
 
     /// パック `id` を使うか。オンオフできないパックなら `None`。
@@ -310,6 +314,7 @@ impl Packs {
             "otaku" => Some(&mut self.otaku),
             "law" => Some(&mut self.law),
             "it" => Some(&mut self.it),
+            "medical" => Some(&mut self.medical),
             _ => None,
         }
     }
@@ -1714,6 +1719,7 @@ mod tests {
                 Some(false),
                 Some(true),
                 Some(false),
+                Some(false),
                 Some(false)
             ]
         );
@@ -1731,7 +1737,7 @@ mod tests {
         // 選んだ値は、保存しても変わらない。知らないパックの値も残す
         for chosen in [false, true] {
             let mut raw = json!({"format": FORMAT, "version": 1,
-                "packs": {"sudachi": chosen, "jmdict": chosen, "zipcode": chosen, "names": chosen, "literature": chosen, "otaku": chosen, "law": chosen, "it": chosen, "later": false}});
+                "packs": {"sudachi": chosen, "jmdict": chosen, "zipcode": chosen, "names": chosen, "literature": chosen, "otaku": chosen, "law": chosen, "it": chosen, "medical": chosen, "later": false}});
             let before = raw["packs"].clone();
             let loaded = Settings::from_value(&raw);
             assert!(loaded.warnings.is_empty());

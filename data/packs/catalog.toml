@@ -26,3 +26,8 @@ ime_min = "1.1.0"
 name = "IT"
 description = "IT の言葉"
 ime_min = "1.1.0"
+
+[medical]
+name = "医療"
+description = "薬や病気の名前などの、医療の言葉"
+ime_min = "1.1.0"

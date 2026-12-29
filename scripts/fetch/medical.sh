@@ -7,7 +7,7 @@
 # できるもの(作り方は scripts/corpus/medical_names.py):
 #   ippan-ip.xlsx・ippan-bs.xlsx  一般名処方マスタ(厚生労働省。公共データ利用規約 1.0)
 #   manbyo.csv                    万病辞書 2021-06 版(奈良先端科学技術大学院大学 ソーシャル・コンピューティング研究室。CC BY 4.0)
-#   wikidata-drug.tsv・wikidata-disease.tsv  Wikidata の日本語の名前(CC0 1.0)
+#   wikidata-drug.tsv・wikidata-disease.tsv・wikidata-label-*.tsv  Wikidata の日本語の名前(CC0 1.0)
 #
 # 一般名処方マスタと万病辞書は、sha256 を scripts/fetch/medical.sha256 と比べる。
 # Wikidata は毎日変わるので、比べない(一覧を作った日は THIRD-PARTY-NOTICES.md に書く)。
@@ -41,4 +41,16 @@ wikidata() {
 }
 wikidata drug "wdt:P267 wdt:P715"
 wikidata disease "wdt:P494 wdt:P7329 wdt:P699 wdt:P492 wdt:P486"
+# 医療のパックに入れる語は、正式な名前(label)だけ。別名(altLabel)には、俗語や差別の言葉が混ざる
+# 体の部位は TA98・UBERON・FMA、検査は LOINC の番号が付いている項目
+labels() {
+  local query="SELECT DISTINCT ?i ?l WHERE { VALUES ?p { $2 } ?i ?p ?id . ?i rdfs:label ?l FILTER(LANG(?l) = 'ja') }"
+  curl -fsS --retry 3 --max-time 120 -G -A "dictionary-build-script" -H "Accept: text/tab-separated-values" \
+    --data-urlencode "query=$query" -o "$out/wikidata-label-$1.tsv" https://query.wikidata.org/sparql
+  echo "wikidata-label-$1.tsv: $(wc -l < "$out/wikidata-label-$1.tsv") 行"
+}
+labels drug "wdt:P267 wdt:P715"
+labels disease "wdt:P494 wdt:P7329 wdt:P699 wdt:P492 wdt:P486"
+labels anatomy "wdt:P1323 wdt:P1554 wdt:P1402"
+labels test "wdt:P4338"
 echo "完了"
