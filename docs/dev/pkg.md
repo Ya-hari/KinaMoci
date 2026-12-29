@@ -120,9 +120,9 @@ Mozc・Sudachi・言語モデル・英語の見分けの辞書は、変換の土
       "id": "names",
       "name": "固有名詞",
       "description": "人名・地名・作品名など",
-      "pack_version": 1,
-      "size": 12075921,
-      "sha256": "9d39a8d6203e051a798fcd7b65d853d5719fbd87e2ee7a49c45ec04fa8841e68",
+      "pack_version": 2,
+      "size": 12969622,
+      "sha256": "21dcc7b9b126ff15381c88f5cdfa829b0f3c8cdd61d5b3ccbcbb84b1f49a39d5",
       "license": "CC-BY-SA-4.0",
       "sources": [
         { "name": "Wikipedia 日本語版", "homepage": "https://ja.wikipedia.org/" }
@@ -301,7 +301,7 @@ gpgkey=https://pkg.kinamoci.app/keys/kinamoci-archive-keyring.asc
 | | `pkg.yml`(Linux) | `packs.yml`(辞書パック) |
 |---|---|---|
 | いつ | 正式な版と RC ができたあと | パックを新しくしたとき。手で動かす |
-| もと | GitHub のリリースの `.tar.zst` | `data/packs/` の表と、`names-v1` のリリース |
+| もと | GitHub のリリースの `.tar.zst` | `data/packs/` の表と、`names-v2` のリリース |
 | 作るもの | `.deb`・`.rpm`・apt と dnf の目次 | パックと一覧 |
 | 署名 | GPG と来歴の証明 | 来歴の証明 |
 | GitHub に置く | 同じ版のリリースに添付 | `packs-<serial>`(RC は `packs-rc-<serial>`)の先行リリース |
@@ -333,7 +333,7 @@ GitHub は、Actions がリリースから落とした分も、ダウンロー�
 
 動かし方は [packs.md](packs.md#pkgkinamociapp-に出す)。
 
-1. パックを作る(固有名詞は、`names-v1` のリリースと同じものを取って SHA-256 を照合する)。書き込みの権限は渡さない
+1. パックを作る(固有名詞は、`names-v2` のリリースと同じものを取って SHA-256 を照合する)。書き込みの権限は渡さない
 2. 前の一覧と比べる。**同じ版なのに中身が違えば止める**(版の増やし忘れ)。PR でもここまで動く
 3. 一覧を作り、設定画面と同じ決まりで読んでみる
 4. 証明を付けて、GitHub のリリースを作る

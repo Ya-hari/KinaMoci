@@ -7,7 +7,7 @@
 #   gh release download onnxruntime-1.32.0 --dir build\onnxruntime   (音声入力の onnxruntime.dll。docs\dev\voice-input.md)
 #   (build\ に辞書を作る。README の「辞書を作る」)
 #   gh release download lm-v1 --pattern lm.kmlm --dir build   (言語モデル。docs\dev\corpus.md の「配るモデル」)
-#   gh release download names-v1 --pattern names.kmdic --dir build   (固有名詞パック。docs\dev\packs.md)
+#   gh release download names-v2 --pattern names.kmdic --dir build   (固有名詞パック。docs\dev\packs.md)
 #   gh release download zenz-v1 --pattern 'zenz.gguf*' --dir build   (zenz の補正のモデル)
 #   cargo about generate --workspace --locked -o THIRD-PARTY-LICENSES.html packaging/about.hbs
 #   cargo about generate --manifest-path crates/kinamoci-zenz/Cargo.toml -c about.toml --locked -o THIRD-PARTY-LICENSES-zenz.html packaging/about.hbs
