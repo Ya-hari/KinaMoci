@@ -32,7 +32,7 @@ check ng 'fix: 直す' "$(body 'なし' | tr -d '\n' | sed 's/^/x/')"
 # 「なし」のあとの行に続けて書いても、載ってしまう
 check ng 'fix: 直す' "$(body $'なし\n\n(あとの PR で書く)')"
 check ng 'fix: 直す' "$(body '特になし')"
-# 「気をつけてほしいこと」は、どの題でも見る。空でもよい
+# 「気をつけてほしいこと」を書けるのは、feat:・fix:・perf: だけ。どの題でも、空か「なし」ならよい
 check ok 'fix: 直す' "$(body '直しました。' '開いているアプリは、開き直してください。')"
 check ok 'fix: 直す' "$(body '直しました。' '')"
 check ok 'docs: 文書' "$(body 'なし' 'なし。')"
@@ -41,6 +41,14 @@ check ng 'docs: 文書' "$(body 'なし' '- なし')"
 check ng 'chore: 片付け' "$(body 'なし' '特になし')"
 check ng 'ci: 検査' "$(body 'なし' $'なし\n\n(あとで書く)')"
 check ng 'fix: 直す' "$(body '直しました。' 'なし(あとで書く)')"
+check ok 'feat(core)!: 足す' "$(body '足しました。' '- 前から使っている人も、オンになります。')"
+check ok 'perf: 速く' "$(body '速くしました。' 'メモリが約 12 MB 増えます。')"
+for t in 'docs: 文書' 'ci: 検査' 'chore: 片付け' 'chore(deps): 更新' 'test: 足す' 'refactor: 直す' '印のない題'; do
+    check ng "$t" "$(body 'なし' '開いているアプリは、開き直してください。')"
+done
+check ng 'docs: 計画' "$(body 'なし' '- 計画の 9 章に、決めてほしいことが 5 つある')"
+check ok 'ci: 検査' "$(body 'なし' '')"
+check ok '印のない題' "$(body 'なし' 'なし')"
 # 「気をつけてほしいこと」に、開発の話を書かない(使う人向けの説明文に載る)
 check ng 'feat: 足す' "$(body '足しました。' '- `feat:` なので、マージすると次の版は 1.1.0 になる見込みです')"
 check ng 'feat: 足す' "$(body '足しました。' $'- オフに戻しても、覚えた分は残ります\n- マージすると、版が上がります')"

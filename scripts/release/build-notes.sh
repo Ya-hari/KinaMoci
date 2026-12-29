@@ -10,7 +10,7 @@
 #   - 新しいもの・直したもの … 前のタグからこの版までにマージされた PR の、「リリースに載せる一文」の欄
 #       題が feat: なら「新しいもの」、fix:・perf: なら「直したもの」。欄が空か「なし」なら載せない
 #       (feat:・fix: で欄が空のときは、警告を出す)
-#   - 気をつけてください … docs/release-notes/cautions.md と、PR の「気をつけてほしいこと」の欄
+#   - 気をつけてください … docs/release-notes/cautions.md と、feat:・fix:・perf: の PR の「気をつけてほしいこと」の欄
 #   - この版に関わった人 … scripts/release/contributors.sh
 #   - 入れ方・変更の一覧 … docs/release-notes/install.md({{version}} を版に替える)
 # 警告は、標準エラーに「::warning::」で出す(GitHub Actions の警告になる)。
@@ -67,6 +67,11 @@ for n in $numbers; do
         *)
             if [ -n "$sentence" ]; then
                 echo "::notice::#$n($title)は $type: なので、「リリースに載せる一文」は使いません" >&2
+            fi
+            # 検査(check-sentence.sh)をすり抜けても、開発の話を使う人向けの説明文に載せない
+            if [ -n "$caution" ]; then
+                echo "::warning::#$n($title)は feat:・fix:・perf: ではないので、「気をつけてほしいこと」を載せません" >&2
+                caution=''
             fi
             ;;
     esac
