@@ -20,7 +20,7 @@
 
 ### パックの版
 
-あとから入れられるパック(`names`・`literature`・`otaku`)の版は、`data/packs/versions.toml` に書く。`build-pack` が、`--name` の版を META の `pack_version` に入れる。書かれていない META は、版 1 と読む(版を足す前に作った `names-v1` の `names.kmdic`)。
+あとから入れられるパック(`names`・`literature`・`otaku`・`law`)の版は、`data/packs/versions.toml` に書く。`build-pack` が、`--name` の版を META の `pack_version` に入れる。書かれていない META は、版 1 と読む(版を足す前に作った `names-v1` の `names.kmdic`)。
 
 **中身(語・コスト・作り方)を変えたら、版を 1 増やす。** サーバーは、本体のものと、あとから入れたもの([pkg.md](pkg.md))の、版の新しいほうを使う。増やし忘れると、本体を更新しても、同じ版のどちらが新しいかがわからない。
 
@@ -260,6 +260,41 @@ scripts/corpus/oov-report.sh          # VM で。work/oov-report-<名前>.txt �
 
 ```sh
 python3 -I scripts/packs/words.py jmdict --cut 10 --drop work/packs/now*.json --exclude data/packs/jmdict-exclude.tsv -o work/packs/jmdict.tsv
+```
+
+### 分野のパック(法律。2026-12-29)
+
+決まり(どの分野も同じ):
+
+- **既定はオフ。** 分野ごとに別のパックで、使う人だけがオンにする(法律は、設定 `packs.law`)。オフの間、変換器はこのパックを引かない。打ち間違いを直す処理は、オンでも使わない
+- 1 つのパックに、ライセンスの違う元データを混ぜる(「違うものを混ぜない」の例外。持ち主の決定、2026-12-29)。使う元データは CC BY-SA 4.0 に取り込めるものだけで、**全体を CC BY-SA 4.0 で配る**(`build-pack --license`)。語ごとの出典は、TSV の 6 列目と、辞書の中の出典の番号に残す
+
+法律(`law`):
+
+- 法令用語日英標準対訳辞書(法務省、PDL1.0)の見出しと、JMdict の法律の印の語から選んだ **368 語**(282 語と 86 語。48 KB)。もとの表は [data/packs/law.tsv](../data/packs/law.tsv)
+- 候補の 4,425 語のうち、2,540 語は今の辞書にあり、1,410 語はもう 1 位に出る。ほかに、文に近い言い回し(「権利を有する者」など)、よみが 2 字以下の語(「図画」の「とが」は、助詞の「とが」とぶつかる)、よみの誤り([law-exclude.tsv](../data/packs/law-exclude.tsv))を外した
+- 1 位に出る語でも、足す語を中に含むものは入れる。「性交等」を足すと、「不同意性交等」が「不同意成功等」になるため
+- 底上げは −2000。0・−1000・−2000 のどれでも、ほかの問題集の結果は変わらず、−2000 がいちばん多く 1 位に出た。ふつうの語が今の 1 位なら、10 倍より多く出る語でなければ 3000 を足して負けるようにした
+
+オンにしたときの 1 位(オフのときは、全部の問題で、パックなしと同じ):
+
+| 問題集 | オフ | オン |
+|---|---:|---:|
+| `my.tsv`(146) | 76.03% | 76.03% |
+| wiki の dev・test(4000) | 55.15%・53.90% | 同じ |
+| 普段の文(Tatoeba、10000) | 69.50% | 同じ |
+| 法律の候補の語だけを打つ(1,880) | 78.19% | 94.89% |
+
+- 直る例: 「移送の裁判」(オフでは「位相の裁判」)、「違憲判断」(「意見判断」)、「更生債権」(「構成再建」)、「公判調書」(「後半調書」)
+- 直らない例: 「照会事項」(「紹介事項」)、「確知」(「各地」)。ふつうの語に負けるようにしたもので、候補には出る
+
+作り直すとき:
+
+```sh
+bash scripts/fetch/law-terms.sh; bash scripts/fetch/jmdict.sh; python3 -I scripts/packs/jmdict.py
+python3 -I scripts/packs/fields.py law --words work/packs/law-words.tsv -o work/packs/law.tsv
+# law-words.tsv を、今の辞書(法律のパックなし)の kinamoci-eval --save で work/packs/law-now.json に書く
+python3 -I scripts/packs/fields.py law --drop work/packs/law-now.json --exclude data/packs/law-exclude.tsv -o work/packs/law.tsv
 ```
 
 ### 文学(青空文庫のルビ。2026-12-27)

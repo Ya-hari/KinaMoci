@@ -199,14 +199,14 @@ class SameRecipe(unittest.TestCase):
             text = (ROOT / path).read_text("utf-8")
             joined = re.sub(r"\\\n\s*", "", text)
             found = {}
-            for line in re.findall(r"build-pack data/packs/(?:literature|otaku)\.tsv .*", joined):
+            for line in re.findall(r"build-pack data/packs/(?:literature|otaku|law)\.tsv .*", joined):
                 options = sorted(re.findall(r'--?[a-z-]+(?: (?:"[^"]*"|[^-\s]\S*|-\d+))?', line))
                 found[re.search(r"--name (\S+)", line)[1]] = options
             found["names"] = re.findall(r"NAMES_(?:TAG|SHA256): (\S+)", text)
             return found
 
         ours = recipe(".github/workflows/packs.yml")
-        self.assertEqual(sorted(ours), ["literature", "names", "otaku"])
+        self.assertEqual(sorted(ours), ["law", "literature", "names", "otaku"])
         self.assertEqual(len(ours["names"]), 2)
         for action in ("build-package", "build-linux-package"):
             self.assertEqual(recipe(f".github/actions/{action}/action.yml"), ours)

@@ -192,6 +192,10 @@ enum Command {
         /// パックの説明(META の `description`)
         #[arg(long, default_value = "")]
         description: String,
+        /// パック全体のライセンス(SPDX の式)。省くと、元データのライセンスを `AND` でつないだもの。
+        /// ライセンスの違う元データを混ぜて、1 つのライセンスで配るときに使う(分野のパック。`docs/packs.md`)
+        #[arg(long)]
+        license: Option<String>,
         /// 基本の辞書。ここにある語(読みと表記が同じ)は、パックに入れない。何度でも指定できる
         #[arg(long = "base", default_value = "build/base-mozc.kmdic")]
         bases: Vec<PathBuf>,
@@ -364,6 +368,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             name,
             domain,
             description,
+            license,
             bases,
             connection,
             extra_cost,
@@ -379,6 +384,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             name: &name,
             domain: &domain,
             description: &description,
+            license: license.as_deref(),
             bases: &bases,
             connection: &connection,
             extra_cost,
@@ -549,6 +555,7 @@ struct BuildPackArgs<'a> {
     name: &'a str,
     domain: &'a str,
     description: &'a str,
+    license: Option<&'a str>,
     bases: &'a [PathBuf],
     connection: &'a Path,
     extra_cost: i16,
@@ -582,6 +589,11 @@ fn build_pack(args: &BuildPackArgs) -> Result<(), Box<dyn Error>> {
         .map_err(|e| format!("{} を読めません: {e}", args.input.display()))?;
     let origin = args.input.display().to_string();
     let mut meta = meta;
+    if let Some(license) = args.license {
+        let mut value: serde_json::Value = serde_json::from_str(&meta)?;
+        value["license"] = license.into();
+        meta = value.to_string();
+    }
     if let Some(version) = pack::version_of(args.versions, args.name)? {
         let mut value: serde_json::Value = serde_json::from_str(&meta)?;
         value["pack_version"] = version.into();

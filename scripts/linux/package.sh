@@ -54,6 +54,7 @@ DATA_FILES=(
     names.kmdic
     literature.kmdic
     otaku.kmdic
+    law.kmdic
     mozc.kmcon
     lm.kmlm
     typed-lang.tsv

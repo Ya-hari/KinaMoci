@@ -74,6 +74,12 @@ runs:
       run: |
         target/release/kinamoci-dictool.exe build-pack data/packs/otaku.tsv --words --source otaku --name otaku --description "持ち主が手で書いた、アニメ・ゲーム・ネットの言葉" --extra-cost -5000 --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic --connection build/mozc.kmcon -o build/otaku.kmdic
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    # 法律のパック(law.kmdic。設定でオンにした人だけが使う)も、リポジトリの TSV から作る(ネットワークなし。docs/packs.md)
+    - name: 法律のパックを作る
+      shell: pwsh
+      run: |
+        target/release/kinamoci-dictool.exe build-pack data/packs/law.tsv --source law-terms --source jmdict --name law --domain law --description "法令用語日英標準対訳辞書と JMdict から選んだ、法律の言葉" --license CC-BY-SA-4.0 --extra-cost -2000 --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic --connection build/mozc.kmcon -o build/law.kmdic
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     # 英単語の辞書パック(english.kmdic)は、EJDict-hand を取得して作る。活用形と自作の技術用語(data/english/terms.txt。出典 kinamoci-terms)も、import-ejdict が足す。版はコミットの SHA で固定し、sha256 を確かめる
     # (sources.toml の [sources.ejdict]。作り方は docs/english-pack.md)
     - name: 英単語の元データを取得する

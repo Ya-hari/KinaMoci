@@ -260,6 +260,8 @@ pub struct Packs {
     pub literature: bool,
     /// オタクパック(アニメ・ゲーム・ネットの言葉。手で書いた語だけ)。既定はオン
     pub otaku: bool,
+    /// 法律のパック(法令用語の辞書と JMdict から選んだ語)。既定はオフ
+    pub law: bool,
 }
 
 impl Default for Packs {
@@ -271,19 +273,21 @@ impl Default for Packs {
             names: true,
             literature: false,
             otaku: true,
+            law: false,
         }
     }
 }
 
 impl Packs {
     /// オンオフできるパックの ID(画面に出す順)。
-    pub const IDS: [&'static str; 6] = [
+    pub const IDS: [&'static str; 7] = [
         "sudachi",
         "jmdict",
         "zipcode",
         "names",
         "literature",
         "otaku",
+        "law",
     ];
 
     /// パック `id` を使うか。オンオフできないパックなら `None`。
@@ -300,6 +304,7 @@ impl Packs {
             "names" => Some(&mut self.names),
             "literature" => Some(&mut self.literature),
             "otaku" => Some(&mut self.otaku),
+            "law" => Some(&mut self.law),
             _ => None,
         }
     }
@@ -1702,7 +1707,8 @@ mod tests {
                 Some(true),
                 Some(true),
                 Some(false),
-                Some(true)
+                Some(true),
+                Some(false)
             ]
         );
         assert_eq!(old.settings.packs.get("mozc"), None);
@@ -1719,7 +1725,7 @@ mod tests {
         // 選んだ値は、保存しても変わらない。知らないパックの値も残す
         for chosen in [false, true] {
             let mut raw = json!({"format": FORMAT, "version": 1,
-                "packs": {"sudachi": chosen, "jmdict": chosen, "zipcode": chosen, "names": chosen, "literature": chosen, "otaku": chosen, "later": false}});
+                "packs": {"sudachi": chosen, "jmdict": chosen, "zipcode": chosen, "names": chosen, "literature": chosen, "otaku": chosen, "law": chosen, "later": false}});
             let before = raw["packs"].clone();
             let loaded = Settings::from_value(&raw);
             assert!(loaded.warnings.is_empty());

@@ -367,7 +367,7 @@ mod tests {
     #[test]
     fn pack_versions_are_read_from_the_list() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/packs/versions.toml");
-        for name in ["names", "literature", "otaku"] {
+        for name in ["names", "literature", "otaku", "law"] {
             assert!(version_of(&path, name).unwrap().is_some(), "{name}");
         }
         assert_eq!(version_of(&path, "english").unwrap(), None);

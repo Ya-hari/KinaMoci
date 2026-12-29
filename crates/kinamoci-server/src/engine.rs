@@ -39,10 +39,11 @@ pub const DICTIONARY_FILES: &[(&str, &str, &str)] = &[
     ("names.kmdic", "names", "固有名詞(Wikipedia)"),
     ("literature.kmdic", "literature", "文学(青空文庫のルビ)"),
     ("otaku.kmdic", "otaku", "オタク"),
+    ("law.kmdic", "law", "法律"),
 ];
 
 /// あとから入れて、本体のものと差し替えられるパックの ID(pkg.kinamoci.app で配るもの)。
-pub const REPLACEABLE_PACKS: &[&str] = &["names", "literature", "otaku"];
+pub const REPLACEABLE_PACKS: &[&str] = &["names", "literature", "otaku", "law"];
 
 /// 言語モデルのファイル名(なくてもよい)。
 pub const LANGUAGE_MODEL_FILE: &str = "lm.kmlm";

@@ -73,6 +73,18 @@ KinaMoci のリポジトリと実行ファイルに含まれる、第三者の�
 - ライセンス: Creative Commons 表示-継承 4.0 国際(CC BY-SA 4.0)。<https://creativecommons.org/licenses/by-sa/4.0/deed.ja>。改変して配るときは、同じライセンスで配る必要があります
 - 無保証です。EDRDG の関与や許可を示すものではありません
 
+## 法令用語日英標準対訳辞書と JMdict(法律のパック `law.kmdic`)
+
+**このファイルと、もとの一覧は、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**
+
+- 対象: [data/packs/law.tsv](data/packs/law.tsv) と、そこから作った、配布するパッケージの `data\law.kmdic`
+- 中身: 次の 2 つの元データの見出しから選んだ、法律や裁判の言葉の表記とよみ。訳語・用例・英語の意味は含みません。どの語がどちらから来たかは、`law.tsv` の 6 列目にあります
+  - 「法令用語日英標準対訳辞書 19.0 版」(法務省、日本法令外国語訳データベースシステム)。<https://www.japaneselawtranslation.go.jp/ja/dicts/download>、2026 年 12 月 29 日に取得。[公共データ利用規約(第1.0版)](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0)(PDL1.0)
+  - JMdict(EDRDG)。出典と条件は、上の「JMdict」と同じ(CC BY-SA 4.0)
+- 変更: KinaMoci が加工しています。今の辞書にある語、今の変換で 1 位に出る語、文に近い言い回しを除き、品詞とコストを付けています
+- ライセンス: パックの全体を Creative Commons 表示-継承 4.0 国際(CC BY-SA 4.0)で配ります。<https://creativecommons.org/licenses/by-sa/4.0/deed.ja>
+- 無保証です。法務省や EDRDG が作ったものではなく、関与や許可を示すものでもありません
+
 ## 青空文庫(文学パック)
 
 - 対象: [data/packs/literature.tsv](data/packs/literature.tsv) と、配布するパッケージの `data\literature.kmdic`
