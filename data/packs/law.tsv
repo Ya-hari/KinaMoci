@@ -2,7 +2,7 @@
 # **全体を CC BY-SA 4.0 で配る**(KinaMoci のコードとは別のライセンス)。元データは 2 つで、語ごとの出典は 6 列目
 #   law-terms … 法令用語日英標準対訳辞書 19.0 版(法務省)を加工したもの。PDL1.0(law-terms/NOTICE.txt)
 #   jmdict    … JMdict(EDRDG)、2026-12-28。CC BY-SA 4.0(jmdict/LICENCE.txt)
-# scripts/packs/fields.py が作る(手で直さない)。外す語は law-exclude.tsv。作り方と測った結果は docs/packs.md
+# scripts/packs/fields.py が作る(手で直さない)。外す語は law-exclude.tsv。作り方と測った結果は docs/dev/packs.md
 # 読み<TAB>左ID<TAB>右ID<TAB>コスト<TAB>表記<TAB>出典の ID
 あみかすきゅりぃ	1851	1851	8733	アミカス・キュリィ	jmdict
 いぎごのはんけつ	1851	1851	8733	異議後の判決	law-terms

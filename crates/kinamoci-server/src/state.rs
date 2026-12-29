@@ -1,6 +1,6 @@
 //! サーバーの状態。設定の読み込み・読み直し・更新時刻の見張りと、終了の合図。どの OS でもテストできる。
 //!
-//! 設定の読み直しの本筋は、設定画面からの `ReloadSettings`(`docs/settings.md` の「書き込みと反映」)。
+//! 設定の読み直しの本筋は、設定画面からの `ReloadSettings`(`docs/dev/settings.md` の「書き込みと反映」)。
 //! 更新時刻の見張り(`poll_file_change`)は、送り忘れや、手で書き換えたときのための保険。
 
 use std::path::{Path, PathBuf};

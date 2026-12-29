@@ -164,8 +164,8 @@ japanese.ErrorCopy=ファイルをコピーできませんでした。登録は�
 english.ErrorCopy=Files could not be copied. The registration was not changed.
 japanese.ErrorRegister=入力方式の登録に失敗しました。元の状態に戻しています。
 english.ErrorRegister=Registering the input method failed. The previous state was restored.
-japanese.ErrorUnrecovered=入力方式の登録に失敗し、元の状態に戻せませんでした。%n%nWin+Space で Microsoft IME を選んでください。戻し方は、スタートメニューの「KinaMoci の復旧」か、GitHub の docs/recovery.md にあります。
-english.ErrorUnrecovered=Registering the input method failed, and the previous state could not be restored.%n%nPress Win+Space and choose Microsoft IME. To recover, use the KinaMoci recovery shortcut in the Start menu, or see docs/recovery.md on GitHub.
+japanese.ErrorUnrecovered=入力方式の登録に失敗し、元の状態に戻せませんでした。%n%nWin+Space で Microsoft IME を選んでください。戻し方は、スタートメニューの「KinaMoci の復旧」か、GitHub の docs/guide/recovery.md にあります。
+english.ErrorUnrecovered=Registering the input method failed, and the previous state could not be restored.%n%nPress Win+Space and choose Microsoft IME. To recover, use the KinaMoci recovery shortcut in the Start menu, or see docs/guide/recovery.md on GitHub.
 japanese.ErrorLog=詳しい記録:
 english.ErrorLog=Details (in Japanese):
 

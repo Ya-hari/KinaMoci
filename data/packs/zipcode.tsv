@@ -1,7 +1,7 @@
 # 地名パック(zipcode)に入る語。日本郵便の郵便番号データ(KEN_ALL、UTF-8 版、取得日 2026-11-30)から作った 88,480 語のうち、基本の辞書(Mozc・Sudachi)にない 298 語だけ。
 # 郵便番号データは、日本郵便が著作権を主張せず、自由な配布を認めている(sources.toml の zipcode)。毎月更新され、古い版は配られないので、リリースのビルドはこのファイルから作る(ネットワークは使わない)。
-# 作り方: kinamoci-dictool build-pack data/packs/zipcode.tsv --source zipcode --name zipcode --sources-dir data/packs -o build/zipcode.kmdic(docs/packs.md)
-# 作り直し: scripts/fetch/zipcode.sh → kinamoci-dictool import-zipcode → build-pack --write-tsv data/packs/zipcode.tsv(docs/packs.md)
+# 作り方: kinamoci-dictool build-pack data/packs/zipcode.tsv --source zipcode --name zipcode --sources-dir data/packs -o build/zipcode.kmdic(docs/dev/packs.md)
+# 作り直し: scripts/fetch/zipcode.sh → kinamoci-dictool import-zipcode → build-pack --write-tsv data/packs/zipcode.tsv(docs/dev/packs.md)
 # 読み<TAB>左ID<TAB>右ID<TAB>コスト<TAB>表記
 あいしーぱーく	1924	1924	7370	ＩＣパーク
 あかいけいけだちょう	1924	1924	7370	赤池池田町

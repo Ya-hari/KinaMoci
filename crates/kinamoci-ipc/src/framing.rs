@@ -1,5 +1,5 @@
 //! メッセージの区切り: **4 バイトの長さ(リトルエンディアン、本文のバイト数)+ 本文**(UTF-8 の JSON)。
-//! 長さの上限は 1 MiB(`docs/ipc.md`)。パイプの種類に依存しない(`Read` / `Write` なら使える)。
+//! 長さの上限は 1 MiB(`docs/dev/ipc.md`)。パイプの種類に依存しない(`Read` / `Write` なら使える)。
 
 use std::io::{self, Read, Write};
 

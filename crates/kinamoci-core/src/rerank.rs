@@ -15,7 +15,7 @@ use kinamoci_dict::ngram::NgramModel;
 use crate::converter::{Conversion, Converter};
 
 /// 対話の変換で使う重み。段階 4 の言語モデルで、自分のテストセットの 1 位が、言語モデルなしより
-/// 下がらない重みのうちで選んだ(`docs/corpus.md`)。
+/// 下がらない重みのうちで選んだ(`docs/dev/corpus.md`)。
 pub const DEFAULT_WEIGHT: f64 = 0.5;
 
 /// 対話の変換で、並べ替える候補の数。

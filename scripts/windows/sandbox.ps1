@@ -3,7 +3,7 @@
 #
 # 使い方: scripts\windows\sandbox.ps1     (先に cargo build --release -p kinamoci-tsf)
 # サンドボックスが開くと、PowerShell が登録して、メモ帳が開く。メモ帳で Win+Space を押して「日本語 - KinaMoci」を選び、
-# ローマ字を打つ(docs\windows.md の「試すこと」を参照)。
+# ローマ字を打つ(docs\dev\windows.md の「試すこと」を参照)。
 # 共有するのは、DLL・サーバー・登録のスクリプトだけを置いた target\sandbox-stage(読み取り専用)と、辞書のある build\(読み取り専用。コピーしない)。リポジトリ全体(work\ など)は渡さない。
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path

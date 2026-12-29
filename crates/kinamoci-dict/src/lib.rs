@@ -8,7 +8,7 @@
 //! - [`ngram`] … 語のつながりの統計(単語の 3-gram 言語モデル、`.kmlm`)
 //!
 //! エンジン(`kinamoci-core`)と辞書ツール(`kinamoci-dictool`)の両方から使うので、依存は最小限にする。
-//! 形式の説明は `docs/format.md` にある。
+//! 形式の説明は `docs/dev/format.md` にある。
 
 mod bytes;
 mod connection;

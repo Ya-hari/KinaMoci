@@ -11,10 +11,10 @@
 //! kinamoci-dictool lookup build/base-mozc.kmdic きょうはいいてんき --prefix
 //! kinamoci-dictool info build/base-mozc.kmdic
 //! kinamoci-dictool info build/mozc.kmcon
-//! kinamoci-dictool build-pack work/packs/x.tsv --source x --name x -o build/x.kmdic   # 元データごとのパック(docs/packs.md)
+//! kinamoci-dictool build-pack work/packs/x.tsv --source x --name x -o build/x.kmdic   # 元データごとのパック(docs/dev/packs.md)
 //! kinamoci-dictool import-zipcode                                                        # 郵便番号データから地名の TSV(work/packs/zipcode.tsv)を作る
 //! kinamoci-dictool licenses build/*.kmdic build/mozc.kmcon                              # パックのライセンスの一覧
-//! kinamoci-dictool pack-model --source zenz-xsmall -o build/zenz.gguf                    # zenz のモデルに META を付ける(docs/packs.md)
+//! kinamoci-dictool pack-model --source zenz-xsmall -o build/zenz.gguf                    # zenz のモデルに META を付ける(docs/dev/packs.md)
 //! ```
 //!
 
@@ -67,7 +67,7 @@ enum Command {
         /// scripts/fetch/ejdict.sh で取得した場所
         #[arg(long, default_value = "work/sources/ejdict")]
         source: PathBuf,
-        /// 自作の技術用語の一覧(`docs/english-pack.md`)。`--no-terms` で使わない
+        /// 自作の技術用語の一覧(`docs/dev/english-pack.md`)。`--no-terms` で使わない
         #[arg(long, default_value = "data/english/terms.txt")]
         terms: PathBuf,
         /// 自作の技術用語の一覧を使わない
@@ -169,7 +169,7 @@ enum Command {
     },
     /// 元データごとのパックを、TSV(読み・左ID・右ID・コスト・表記)から作る。基本の辞書にある語は除き、META にライセンスを入れる
     BuildPack {
-        /// 入力の TSV(`docs/packs.md`)
+        /// 入力の TSV(`docs/dev/packs.md`)
         input: PathBuf,
         /// 出力する辞書(.kmdic)
         #[arg(short, long)]
@@ -196,7 +196,7 @@ enum Command {
         #[arg(long, default_value = "")]
         description: String,
         /// パック全体のライセンス(SPDX の式)。省くと、元データのライセンスを `AND` でつないだもの。
-        /// ライセンスの違う元データを混ぜて、1 つのライセンスで配るときに使う(分野のパック。`docs/packs.md`)
+        /// ライセンスの違う元データを混ぜて、1 つのライセンスで配るときに使う(分野のパック。`docs/dev/packs.md`)
         #[arg(long)]
         license: Option<String>,
         /// 人の記事の題の一覧(1 行に 1 つ)。`--people-words` の言語モデルにある語のうち、題にあるものを、
@@ -212,7 +212,7 @@ enum Command {
         /// 連接表(品詞体系の ID を取る)
         #[arg(long, default_value = "build/mozc.kmcon")]
         connection: PathBuf,
-        /// すべての語のコストに足す値(出にくくする量)。`docs/packs.md` の決め方を見ること
+        /// すべての語のコストに足す値(出にくくする量)。`docs/dev/packs.md` の決め方を見ること
         // 負の数も渡せるように allow_hyphen_values を付ける
         #[arg(long, default_value_t = 0, allow_hyphen_values = true)]
         extra_cost: i16,

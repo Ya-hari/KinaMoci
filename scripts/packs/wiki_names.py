@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wikipedia の固有名詞の材料(docs/wiki-names.md)から、パックのもとの TSV を作る。
+"""Wikipedia の固有名詞の材料(docs/dev/wiki-names.md)から、パックのもとの TSV を作る。
 
 使い方(Linux の VM で。追加のライブラリは要らない):
   python3 -I scripts/packs/wiki_names.py add 50 work/packs/names-add.tsv   # 辞書にない語を足す

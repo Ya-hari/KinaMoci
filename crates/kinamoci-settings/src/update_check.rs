@@ -1,4 +1,4 @@
-//! 更新の確かめの入り口と、「更新」のページ(`update_page.rs`)が使う、画面に依存しない処理。決まりは docs/update.md。
+//! 更新の確かめの入り口と、「更新」のページ(`update_page.rs`)が使う、画面に依存しない処理。決まりは docs/dev/update.md。
 //!
 //! - `--check-update`: サインインのときに動く(インストーラーが Run に登録する)。
 //!   本人の `HKCU\Software\KinaMoci` の `UpdateCheck` が 0 なら、つながずに終わる。

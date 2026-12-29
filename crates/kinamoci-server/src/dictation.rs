@@ -1,4 +1,4 @@
-//! 1 つの Session の音声入力: 出している文と、キーを押したときの動き(`docs/voice-input.md`)。
+//! 1 つの Session の音声入力: 出している文と、キーを押したときの動き(`docs/dev/voice-input.md`)。
 
 use std::time::{Duration, Instant};
 

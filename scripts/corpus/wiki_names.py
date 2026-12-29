@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wikipedia のコーパスから、固有名詞の一覧(読み・表記・種類・出た回数)を作る。説明は docs/wiki-names.md。
+"""Wikipedia のコーパスから、固有名詞の一覧(読み・表記・種類・出た回数)を作る。説明は docs/dev/wiki-names.md。
 
 使い方(順に動かす。どれも、途中で止めても、同じ命令で続きから始まる):
   wiki_names.py titles <ダンプ(json.gz)>   記事の題・よみ・種類を取り出す
@@ -515,7 +515,7 @@ def main() -> None:
     p.add_argument("--sentences", type=Path, default=ROOT / "work/corpus/wiki/sentences")
     p.add_argument("--jobs", type=int, default=1, help="並べて動かす数(1 つにつき、CPU 1.5 個ほど)")
     p.add_argument("--limit", type=int, default=0, help="この数の塊だけ動かす(測るとき)")
-    p.add_argument("--words", type=Path, help="題の代わりに、この一覧(1 列目が表記)の語を数える(docs/lexicon.md)")
+    p.add_argument("--words", type=Path, help="題の代わりに、この一覧(1 列目が表記)の語を数える(docs/dev/lexicon.md)")
     p = sub.add_parser("report")
     p.add_argument("--mozc", type=Path, default=ROOT / "work/sources/mozc")
     p.add_argument("--sudachi", type=Path, default=ROOT / "work/sources/sudachi")

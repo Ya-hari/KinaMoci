@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wiktionary のダンプから、辞書パックの材料の一覧を作る。作り方は docs/lexicon.md。
+"""Wiktionary のダンプから、辞書パックの材料の一覧を作る。作り方は docs/dev/lexicon.md。
 
 使い方:
   python3 -I scripts/packs/wiktionary.py ja <jawiktionary の pages-articles.xml.bz2>   → work/packs/wiktionary-ja-words.tsv

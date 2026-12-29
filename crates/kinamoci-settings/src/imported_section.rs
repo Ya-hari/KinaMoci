@@ -1,6 +1,6 @@
 //! 「辞書パック」のページの、「取り込んだ辞書」の欄。ファイルを選んで取り込む、オン・オフ、削除。
 //!
-//! 辞書を持つのはサーバーで、ここは管理用パイプで頼むだけ(`docs/imported-dictionaries.md`)。
+//! 辞書を持つのはサーバーで、ここは管理用パイプで頼むだけ(`docs/dev/imported-dictionaries.md`)。
 //! 一覧は、サーバーの状態(`GetStatus` の `imported`)と一緒に届く。
 
 use std::path::{Path, PathBuf};

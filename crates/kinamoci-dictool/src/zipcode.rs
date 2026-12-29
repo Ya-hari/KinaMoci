@@ -1,6 +1,6 @@
 //! 日本郵便の郵便番号データ(`utf_ken_all.csv`。UTF-8 版)から、地名の語の TSV を作る(`import-zipcode`)。
 //!
-//! 辞書パックの共通の作り方(`build-pack`。`docs/packs.md`)に渡す TSV(読み・左ID・右ID・コスト・表記)を書く。
+//! 辞書パックの共通の作り方(`build-pack`。`docs/dev/packs.md`)に渡す TSV(読み・左ID・右ID・コスト・表記)を書く。
 //!
 //! CSV の列(1 始まり): 3 郵便番号(7 桁)、4〜6 都道府県・市区町村・町域のフリガナ(半角カタカナ)、7〜9 都道府県・市区町村・町域(漢字)。
 //!
@@ -241,7 +241,7 @@ pub fn import(
         std::fs::create_dir_all(parent)?;
     }
     let mut text = String::from(
-        "# 日本郵便の郵便番号データ(utf_ken_all.csv)から作った地名。`kinamoci-dictool import-zipcode` が書く(docs/packs.md)\n# 読み\t左ID\t右ID\tコスト\t表記\n",
+        "# 日本郵便の郵便番号データ(utf_ken_all.csv)から作った地名。`kinamoci-dictool import-zipcode` が書く(docs/dev/packs.md)\n# 読み\t左ID\t右ID\tコスト\t表記\n",
     );
     for name in &names {
         text.push_str(&format!(

@@ -4,10 +4,10 @@
 # 使い方(リポジトリのルートで):
 #   cargo build --release -p kinamoci-tsf -p kinamoci-server -p kinamoci-settings -p kinamoci-voice -p kinamoci-dictool
 #   (crates\kinamoci-zenz に移って)cargo build --release
-#   gh release download onnxruntime-1.32.0 --dir build\onnxruntime   (音声入力の onnxruntime.dll。docs\voice-input.md)
+#   gh release download onnxruntime-1.32.0 --dir build\onnxruntime   (音声入力の onnxruntime.dll。docs\dev\voice-input.md)
 #   (build\ に辞書を作る。README の「辞書を作る」)
-#   gh release download lm-v1 --pattern lm.kmlm --dir build   (言語モデル。docs\corpus.md の「配るモデル」)
-#   gh release download names-v1 --pattern names.kmdic --dir build   (固有名詞パック。docs\packs.md)
+#   gh release download lm-v1 --pattern lm.kmlm --dir build   (言語モデル。docs\dev\corpus.md の「配るモデル」)
+#   gh release download names-v1 --pattern names.kmdic --dir build   (固有名詞パック。docs\dev\packs.md)
 #   gh release download zenz-v1 --pattern 'zenz.gguf*' --dir build   (zenz の補正のモデル)
 #   cargo about generate --workspace --locked -o THIRD-PARTY-LICENSES.html packaging/about.hbs
 #   cargo about generate --manifest-path crates/kinamoci-zenz/Cargo.toml -c about.toml --locked -o THIRD-PARTY-LICENSES-zenz.html packaging/about.hbs
@@ -36,12 +36,16 @@ $OutDir = (Resolve-Path $OutDir).Path
 $pkg = Join-Path $OutDir $name
 if (Test-Path $pkg) { throw "すでにあります。消してから実行してください: $pkg" }
 
+# リポジトリから入れた文書。あとで、リンクを配布物の形に合わせて直す
+$documents = New-Object System.Collections.Generic.List[string]
+
 # 1 つでも足りなければ、ここで止まる
 function Add-File([string]$from, [string]$to) {
     if (-not (Test-Path -LiteralPath $from)) { throw "ファイルがありません: $from" }
     $dest = Join-Path $pkg $to
     New-Item -ItemType Directory -Force (Split-Path $dest) | Out-Null
     Copy-Item -LiteralPath $from -Destination $dest
+    if ($from.StartsWith("$root\", [StringComparison]::OrdinalIgnoreCase)) { $documents.Add("$to=$($from.Substring($root.Length + 1))") }
 }
 
 $binaries = @('kinamoci_tsf.dll', 'kinamoci-server.exe', 'kinamoci-ctl.exe', 'kinamoci-settings.exe', 'kinamoci-voice.exe' | ForEach-Object { Join-Path $BinDir $_ })
@@ -70,12 +74,12 @@ foreach ($s in 'install.ps1', 'uninstall.ps1', 'status.ps1', 'recover.ps1', 'rec
     Add-File (Join-Path $root "scripts\windows\$s") "scripts\windows\$s"
 }
 foreach ($s in 'install.cmd', 'uninstall.cmd', 'status.cmd') { Add-File (Join-Path $root "packaging\zip\$s") $s }
-Add-File (Join-Path $root 'docs\install.md') 'INSTALL.md'
+Add-File (Join-Path $root 'docs\guide\windows.md') 'INSTALL.md'
 Add-File (Join-Path $root 'assets\brand\kinamoci.ico') 'kinamoci.ico'
 # install.ps1 が、「アプリと機能」の版に使う
 [IO.File]::WriteAllText((Join-Path $pkg 'VERSION'), "$Version`n")
-Add-File (Join-Path $root 'docs\recovery.md') 'docs\recovery.md'
-Add-File (Join-Path $root 'docs\windows-safety.md') 'docs\windows-safety.md'
+Add-File (Join-Path $root 'docs\guide\recovery.md') 'docs\recovery.md'
+Add-File (Join-Path $root 'docs\dev\windows-safety.md') 'docs\windows-safety.md'
 
 Add-File (Join-Path $root 'LICENSE-MIT') 'licenses\LICENSE-MIT'
 Add-File (Join-Path $root 'LICENSE-APACHE') 'licenses\LICENSE-APACHE'
@@ -112,6 +116,10 @@ $header = @(
     'onnxruntime.dll に入っている Eigen(MPL-2.0。修正を当てたもの)のソースコード: 同じリリースの eigen-*.tar.gz',
     'https://github.com/Ya-hari/KinaMoci-ime/releases'
 ))
+
+# 文書のリンクを配布物の形に合わせて直し、開けないリンクがあれば止める(Python が要る)
+& python (Join-Path $root 'scripts\docs\package_links.py') $pkg @documents
+if ($LASTEXITCODE -ne 0) { throw '配布物の文書に、開けないリンクがあります' }
 
 $zip = Join-Path $OutDir "$name.zip"
 if (Test-Path $zip) { throw "すでにあります。消してから実行してください: $zip" }

@@ -86,7 +86,7 @@ v1(5列目が `note`)のファイルは、先頭に `# reading	expected	tags	lef
 
 [sudachi-sample.tsv](sudachi-sample.tsv) は、SudachiDict にあって Mozc の辞書にない名詞から無作為に選んだ 100 語です(タグ `sudachi`)。SudachiDict の取り込みの効果を測るためのもので、語は SudachiDict(Apache-2.0)から取っています。
 
-Wikipedia の文から作る評価セット(2000 文、タグ `wiki`)は CC BY-SA なので、リポジトリには入れず `work/corpus/wiki/eval/wiki.tsv` に作ります(作り方は [docs/corpus.md](../../docs/corpus.md))。結果の数字だけを PR などに書きます。
+Wikipedia の文から作る評価セット(2000 文、タグ `wiki`)は CC BY-SA なので、リポジトリには入れず `work/corpus/wiki/eval/wiki.tsv` に作ります(作り方は [docs/dev/corpus.md](../../docs/dev/corpus.md))。結果の数字だけを PR などに書きます。
 
 ## 指標
 
@@ -130,7 +130,7 @@ kinamoci-eval work/eval-private/my.tsv <辞書> --lm lm.kmlm --lm-weight 0.5 --z
 - `--miss-kinds` は、1 位が外れた文を、いちばん近い正解との文字の違いから、種類ごとに数えます。意味は見ない目安です。数だけを出すので、自分のテストセットでも使えます
 - **`--failures` は、文がそのまま出ます。** 自分のテストセットには付けないでください
 - `--zenz` は、答えを 300 ms まで待ちます(製品と同じ。`--zenz-limit-ms` で変えられる)。間に合う数は、測る PC の速さで変わります。大文字など、打ち方の決まらない文字のある問題は飛ばします
-- 今の基準の数字は [docs/accuracy-baseline.md](../../docs/accuracy-baseline.md) にあります
+- 今の基準の数字は [docs/dev/accuracy-baseline.md](../../docs/dev/accuracy-baseline.md) にあります
 
 ## 基準値
 

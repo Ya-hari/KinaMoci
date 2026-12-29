@@ -1,5 +1,5 @@
 # .deb と .rpm の中身(nfpm の設定)。scripts/linux/package-native.sh が、.tar.zst を展開したフォルダの中で使う。
-# src は、そのフォルダからの相対パス。説明は docs/pkg.md の 3 章
+# src は、そのフォルダからの相対パス。説明は docs/dev/pkg.md の 3 章
 name: kinamoci-ime
 arch: amd64
 platform: linux

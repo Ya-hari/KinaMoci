@@ -1,6 +1,6 @@
 # 文学パック(literature)に入る 11,387 語。青空文庫の、著作権の切れた作品(9,679 作品)のルビから作った。
 # scripts/packs/literature.py が作る(手で直さない)。外す語は literature-exclude.tsv。出どころは sources.toml の aozora と、aozora/NOTICE.txt
-# コストは、Mozc の「名詞,一般」の中央値。パックを作るときに、--extra-cost 4000 で出にくくする(docs/packs.md)
+# コストは、Mozc の「名詞,一般」の中央値。パックを作るときに、--extra-cost 4000 で出にくくする(docs/dev/packs.md)
 # 読み<TAB>左ID<TAB>右ID<TAB>コスト<TAB>表記
 ああ	1851	1851	7820	嗟乎
 ああ	1851	1851	7820	如彼

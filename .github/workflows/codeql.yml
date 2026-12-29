@@ -6,7 +6,7 @@ name: CodeQL
 # - main への push では、.rs・Cargo.toml・Cargo.lock が変わったときだけ(版の番号だけの変更は除く。
 #   .github/scripts/codeql-rust-needed.sh)。比べられないときは、解析する
 # - 週 1 回の定期実行と、手で動かしたときは、変更がなくても必ず解析する
-# マージの必須条件にはしない。代わりに、RC と正式版を出す前に、main の結果を見る(docs/release.md)。
+# マージの必須条件にはしない。代わりに、RC と正式版を出す前に、main の結果を見る(docs/dev/release.md)。
 on:
   push:
     branches: [main]

@@ -15,7 +15,7 @@ $UninstallKeyPath = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\K
 $InstalledScriptNames = @('uninstall.ps1', 'status.ps1', 'common.ps1', 'server.ps1', 'appentry.ps1')
 $RecoveryScriptNames = @('recover.ps1', 'recover.cmd')
 
-# 更新の確かめ(docs/update.md の「インストーラーが登録するもの」)。登録は全員用(管理者で書く)、確かめるかどうかは本人用
+# 更新の確かめ(docs/dev/update.md の「インストーラーが登録するもの」)。登録は全員用(管理者で書く)、確かめるかどうかは本人用
 $UpdateRunKeyPath = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
 $UpdateRunValueName = 'KinaMociUpdateCheck'
 $UpdateLinkKeyPath = 'HKLM:\SOFTWARE\Classes\kinamoci'
@@ -49,8 +49,10 @@ function Copy-InstalledFiles([string]$scriptDir, [string]$installRoot) {
     }
     foreach ($n in $InstalledScriptNames) { Copy-Into (Join-Path $scriptDir $n) (Join-Path $installRoot 'scripts') }
     foreach ($n in $RecoveryScriptNames) { Copy-Into (Join-Path $scriptDir $n) (Join-Path $installRoot 'recovery') }
-    foreach ($n in 'docs\recovery.md', 'docs\windows-safety.md') {
-        $from = Join-Path $packageRoot $n
+    # リポジトリから入れるときは、docs\guide と docs\dev にある(docs\recovery.md は、移動の案内だけ)。配布物では docs\ の直下
+    foreach ($n in 'guide\recovery.md', 'dev\windows-safety.md') {
+        $from = Join-Path $packageRoot "docs\$n"
+        if (-not (Test-Path -LiteralPath $from)) { $from = Join-Path $packageRoot "docs\$(Split-Path -Leaf $n)" }
         if (Test-Path -LiteralPath $from) { Copy-Into $from (Join-Path $installRoot 'docs') }
     }
     $licenses = Join-Path $installRoot 'licenses'

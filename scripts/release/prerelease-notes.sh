@@ -4,7 +4,7 @@
 #
 # - rc: 正式な版と同じ作り方(build-notes.sh。前の正式な版からの、PR の「リリースに載せる一文」)
 # - alpha: 前のタグ(先行版も含む)からのコミットの題の一覧
-# 先頭に、rc は「正式版の候補です」、alpha は「先行版です」の注意を入れる。説明は docs/release.md。
+# 先頭に、rc は「正式版の候補です」、alpha は「先行版です」の注意を入れる。説明は docs/dev/release.md。
 set -euo pipefail
 version=${1:?使い方: prerelease-notes.sh <版>}
 here=$(cd "$(dirname "$0")" && pwd)

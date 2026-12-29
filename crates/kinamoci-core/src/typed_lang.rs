@@ -1,4 +1,4 @@
-//! 打ったキーの 1 区切り(空白まで)が、英語か、日本語のローマ字かの見分け(`docs/english-context.md`)。
+//! 打ったキーの 1 区切り(空白まで)が、英語か、日本語のローマ字かの見分け(`docs/dev/english-context.md`)。
 //!
 //! 表(`data/english/typed-lang.tsv`)は、語と 3 文字の並びの点で、大きいほど英語らしい。
 //! 表を付けなければ([`Converter::attach_typed_lang`](crate::Converter::attach_typed_lang))、何もしない。

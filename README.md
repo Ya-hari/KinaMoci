@@ -32,10 +32,10 @@ KinaMoci (KinaMoci-IME) is a free, open-source Japanese input method (IME) for W
 
 - **必要なもの:** 64 ビット(x64)の Windows 10・11(ARM64 は対象外)。日本語の言語リストに Microsoft IME があること(なければ、何も変えずに止まります)
 - **署名:** ファイルには、まだコード署名がありません(下の[コード署名の方針](#コード署名の方針-code-signing-policy)。申請の準備をしています)。Windows が警告を出すことがあります。ダウンロードしたものは、`SHA256SUMS.txt` のハッシュと、ビルドの証明(GitHub の attestation)で確かめられます
-- **打てなくなったら:** Win+Space で Microsoft IME に戻すか、スタートメニューの「KinaMoci の復旧」を使います([docs/recovery.md](docs/recovery.md))
+- **打てなくなったら:** Win+Space で Microsoft IME に戻すか、スタートメニューの「KinaMoci の復旧」を使います([docs/guide/recovery.md](docs/guide/recovery.md))
 - **解除:** 「設定 > アプリ > インストールされているアプリ」で、KinaMoci の「アンインストール」
 
-zip 版、ハッシュの確かめ方、更新と解除の詳しいことは [docs/install.md](docs/install.md) にあります。
+zip 版、ハッシュの確かめ方、更新と解除の詳しいことは [docs/guide/windows.md](docs/guide/windows.md) にあります。
 
 ### Linux(fcitx5・実験的)
 
@@ -111,7 +111,7 @@ Linux の入力メソッド(fcitx5 のアドオン、C++)は [`frontends/fcitx5/
 `data/` には、リポジトリに入れる小さいデータ(ローマ字表、品詞の対応表、テスト用の辞書、評価用のテストセット)を置きます。
 辞書の元データや生成した辞書は大きいのでリポジトリに入れず、`work/` と `build/` に置きます(どちらも `.gitignore` で除外)。
 
-辞書は `.kmdic`、連接表は `.kmcon` という独自のバイナリ形式です。形式の説明は [docs/format.md](docs/format.md) にあります。
+辞書は `.kmdic`、連接表は `.kmcon` という独自のバイナリ形式です。形式の説明は [docs/dev/format.md](docs/dev/format.md) にあります。
 
 今後の予定は [ROADMAP.md](ROADMAP.md) にあります。
 
@@ -169,9 +169,9 @@ cargo run --release -p kinamoci-cli -- convert --dict build/mini.kmdic --connect
 
 ## Windows で使う(開発版)
 
-配布版(zip)の入れ方は [docs/install.md](docs/install.md)、リリースの作り方は [docs/release.md](docs/release.md) です。以下は、ソースから作って使う手順です。
+配布版(zip)の入れ方は [docs/guide/windows.md](docs/guide/windows.md)、リリースの作り方は [docs/dev/release.md](docs/dev/release.md) です。以下は、ソースから作って使う手順です。
 
-登録や解除の失敗で、日本語が入力できなくなるおそれがあります。先に [docs/recovery.md](docs/recovery.md)(戻し方)を読んでください。Microsoft IME が日本語の言語リストにないと、登録は止まります。
+登録や解除の失敗で、日本語が入力できなくなるおそれがあります。先に [docs/guide/recovery.md](docs/guide/recovery.md)(戻し方)を読んでください。Microsoft IME が日本語の言語リストにないと、登録は止まります。
 
 上の「辞書を作る」で `build/` に辞書を作ってから、PowerShell で実行します。
 
@@ -182,11 +182,11 @@ scripts\windows\status.ps1       # 状態を調べる
 scripts\windows\uninstall.ps1    # 登録を消す
 ```
 
-登録しても、既定の入力方式は変わりません。Win+Space で「日本語 - KinaMoci」に切り替えます。詳しくは [docs/windows.md](docs/windows.md) です。
+登録しても、既定の入力方式は変わりません。Win+Space で「日本語 - KinaMoci」に切り替えます。詳しくは [docs/dev/windows.md](docs/dev/windows.md) です。
 
 ## Linux で使う(開発版)
 
-配布版の入れ方は、上の「ダウンロードと入れ方」です。ソースから作って入れる手順(`scripts/linux/install.sh`)と、Arch 系で使える `packaging/arch/PKGBUILD` は、[docs/linux.md](docs/linux.md) にあります。
+配布版の入れ方は、上の「ダウンロードと入れ方」です。ソースから作って入れる手順(`scripts/linux/install.sh`)と、Arch 系で使える `packaging/arch/PKGBUILD` は、[docs/dev/build-linux.md](docs/dev/build-linux.md) にあります。
 
 ## 評価
 
@@ -198,7 +198,7 @@ cargo run --release -p kinamoci-eval -- --failures --compare data/eval/baseline/
 
 ## コーパスを作る
 
-Wikipedia 日本語版を Sudachi で解析し、KinaMoci の語の単位に区切り直したコーパスと、評価セットを作ります。語のつながりの統計(n-gram)と連接コストの数え直しに使います。重い処理なので Linux の VM で動かす想定で、作り方は [docs/corpus.md](docs/corpus.md) にあります。
+Wikipedia 日本語版を Sudachi で解析し、KinaMoci の語の単位に区切り直したコーパスと、評価セットを作ります。語のつながりの統計(n-gram)と連接コストの数え直しに使います。重い処理なので Linux の VM で動かす想定で、作り方は [docs/dev/corpus.md](docs/dev/corpus.md) にあります。
 
 Wikipedia の文章は CC BY-SA 4.0 なので、作ったもの(`work/corpus/`)はリポジトリに入れません。
 
@@ -216,7 +216,7 @@ Issue と Pull Request を歓迎します。貢献は、MIT OR Apache-2.0 で受
 
 リポジトリに入れている自作のテストデータ(`data/eval/sample.tsv`、`data/testdict/` など)も、コードと同じ MIT OR Apache-2.0 です。ただし、`data/eval/sudachi-sample.tsv`(SudachiDict の語)と、その語を含む `data/eval/baseline/` の評価結果は、元データである SudachiDict(Apache-2.0)のライセンスに従います([data/eval/README.md](data/eval/README.md))。
 
-辞書データには、それぞれの出典のライセンスが適用されます。出典とライセンスは [sources.toml](sources.toml) にまとめてあり、辞書ファイルの META にも同梱が必要な文書ごと入ります。パックごとのライセンスの一覧は、`kinamoci-dictool licenses <ファイル>` で出せます(使い方は [docs/packs.md](docs/packs.md))。
+辞書データには、それぞれの出典のライセンスが適用されます。出典とライセンスは [sources.toml](sources.toml) にまとめてあり、辞書ファイルの META にも同梱が必要な文書ごと入ります。パックごとのライセンスの一覧は、`kinamoci-dictool licenses <ファイル>` で出せます(使い方は [docs/dev/packs.md](docs/dev/packs.md))。
 
 | 出典 | ライセンス | 備考 |
 |---|---|---|

@@ -2,7 +2,7 @@ name: Prerelease
 
 # 先行版(Alpha・RC)を作る。手で動かしたときだけ。正式な版は release.yml。
 # 「公開する」に印を付けると、タグと、GitHub の「先行リリース」を作る(公開なので、1 回ごとに持ち主が決める)。
-# 印を付けなければ、作るだけ(実行の画面に残る)。説明は docs/release.md の「先行版」。
+# 印を付けなければ、作るだけ(実行の画面に残る)。説明は docs/dev/release.md の「先行版」。
 #
 # このファイルの名前を変えるときは、kinamoci-update の ALLOWED_SIGNERS も直す(来歴の証明の作り手の名前になる)。
 on:

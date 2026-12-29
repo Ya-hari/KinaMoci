@@ -246,7 +246,7 @@ jobs:
           overwrite: true
 
   linux-packages:
-    # .deb と .rpm を作り、コンテナで、入れる・更新する・消すを確かめる(docs/pkg.md の 3 章)。
+    # .deb と .rpm を作り、コンテナで、入れる・更新する・消すを確かめる(docs/dev/pkg.md の 3 章)。
     # ここではビルドしない。公開した 1.0.0 の .tar.zst を詰め直して、詰め方とスクリプトを確かめる
     needs: [changes, linux-base]
     if: needs.changes.outputs.linux_packages == 'true'
@@ -321,6 +321,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/docs/test_check_links.py
+      - run: python3 scripts/docs/test_package_links.py
       - run: python3 scripts/docs/check_links.py
 
   ci-ok:

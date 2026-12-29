@@ -1,4 +1,4 @@
-# zenz を、サーバーに入れる形と、別の実行ファイルにする形で比べる実験(docs/zenz-correction-plan.md の PR 1)。
+# zenz を、サーバーに入れる形と、別の実行ファイルにする形で比べる実験(docs/plans/zenz-correction-plan.md の PR 1)。
 # llama.cpp のビルド(cmake と libclang)が要るので、リポジトリの workspace には入れない。
 [workspace]
 

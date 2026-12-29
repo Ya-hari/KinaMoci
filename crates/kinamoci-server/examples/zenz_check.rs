@@ -1,5 +1,5 @@
 //! 少し遅れて出る補正(zenz)を、製品と同じ部品(エンジン・Session・別のプロセス)を通して測る
-//! (`docs/zenz-correction-plan.md`)。**出すのは数だけ**(テストセットの文字は出さない)。
+//! (`docs/plans/zenz-correction-plan.md`)。**出すのは数だけ**(テストセットの文字は出さない)。
 //!
 //! ```text
 //! cargo run --release -p kinamoci-server --example zenz_check -- <data のフォルダ> <kinamoci-zenz> <モデル.gguf> <テスト.tsv> [何問おき] [何打鍵ごとに手が止まるか]

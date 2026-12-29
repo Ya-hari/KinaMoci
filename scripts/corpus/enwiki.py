@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """英語版 Wikipedia のダンプから、英単語の辞書に足す語の一覧(data/english/wikipedia-words.tsv)を作る。
 
-説明は docs/english-pack.md の「英語版 Wikipedia の語」。できる一覧は CC BY-SA 4.0(このスクリプトはコードのライセンス)。
+説明は docs/dev/english-pack.md の「英語版 Wikipedia の語」。できる一覧は CC BY-SA 4.0(このスクリプトはコードのライセンス)。
 
   python3 -I enwiki.py count <pages-articles の .xml.bz2> <出力.tsv>     # ファイルごと。並べて回してよい
   python3 -I enwiki.py lexicon <count の出力>... --out lex.tsv

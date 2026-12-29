@@ -1,4 +1,4 @@
-//! 学習のテキストの形(`docs/learning.md` の「形」)。UTF-8、タブ区切り。ファイルの読み書きはここではしない。
+//! 学習のテキストの形(`docs/dev/learning.md` の「形」)。UTF-8、タブ区切り。ファイルの読み書きはここではしない。
 //!
 //! ```text
 //! # kinamoci-learning 1

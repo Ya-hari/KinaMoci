@@ -11,7 +11,7 @@
 //! - [`pack`][]: 辞書パックの一覧と、パックのダウンロード
 //!
 //! 入れる(setup.exe を動かす)のは、画面で持ち主が押したときだけ。この crate は動かさない。
-//! 計画は docs/update.md。
+//! 計画は docs/dev/update.md。
 
 pub mod background;
 pub mod channel;

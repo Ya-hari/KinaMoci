@@ -151,7 +151,7 @@ impl<T: Read + Write> Rpc<T> {
         if let Some(error) = response.error {
             return Err(ClientError::Server(error));
         }
-        // 読めない要求への応答は、`id` が 0 になる(`docs/ipc.md`)
+        // 読めない要求への応答は、`id` が 0 になる(`docs/dev/ipc.md`)
         if response.id != id {
             return Err(ClientError::Protocol(format!(
                 "`id` が違います(送った {id}、返ってきた {})",

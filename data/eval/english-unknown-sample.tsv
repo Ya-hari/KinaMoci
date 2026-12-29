@@ -1,7 +1,7 @@
 # reading	expected	tags	left_context	unwanted	note
 # 辞書にない英単語と、かなとして読める部分で始まる英単語を、日本語の中で打つ(作り話の文)。
 # 読みの半角の英小文字は、そのまま打つ。1 語の途中で、かなと英字に分かれず、打ったとおりの半角の英字になってほしい
-# 分かっている外れ: `lint` `sift` のあとの `は` は、ローマ字の `tha`(てゃ)になる(docs/ime.md)
+# 分かっている外れ: `lint` `sift` のあとの `は` は、ローマ字の `tha`(てゃ)になる(docs/dev/ime.md)
 きょうはneofetchをいれた	今日はneofetchを入れた	english,unknown
 ripgrepでさがす	ripgrepで探す	english,unknown
 kubectlでかくにんする	kubectlで確認する	english,unknown

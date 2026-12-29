@@ -108,7 +108,7 @@ impl AddWordView {
         cx.notify();
     }
 
-    /// サーバーへ送る。パイプの呼び出しは、画面のスレッドではしない(`docs/ipc.md`)。
+    /// サーバーへ送る。パイプの呼び出しは、画面のスレッドではしない(`docs/dev/ipc.md`)。
     fn send(&mut self, word: Word, window: &mut Window, cx: &mut Context<Self>) {
         self.busy = true;
         self.message = None;

@@ -1,6 +1,6 @@
 name: Pkg
 
-# .deb と .rpm を作り、GitHub のリリースに添付して、apt と dnf の置き場所(pkg.kinamoci.app。Cloudflare R2)に上げる。設計は docs/pkg.md。
+# .deb と .rpm を作り、GitHub のリリースに添付して、apt と dnf の置き場所(pkg.kinamoci.app。Cloudflare R2)に上げる。設計は docs/dev/pkg.md。
 # release.yml と prerelease.yml(rc だけ)が、最後に動かす。手でも動かせて、publish を付けなければ、作って確かめるだけ。
 # 同じタグでやり直してよい。もう公開したファイルは、作り直さずに、それを使う。
 #

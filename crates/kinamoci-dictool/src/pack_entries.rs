@@ -1,4 +1,4 @@
-//! pkg.kinamoci.app の一覧(docs/pkg.md)に書く、パックごとの項目を作る(`pack-entries`)。
+//! pkg.kinamoci.app の一覧(docs/dev/pkg.md)に書く、パックごとの項目を作る(`pack-entries`)。
 //!
 //! 版・ライセンス・出どころ・品詞の体系は、パックのファイルから読む(手で書くと、中身とずれるため)。
 //! 通し番号を付けて一覧にするのは `scripts/packs/index.py`。

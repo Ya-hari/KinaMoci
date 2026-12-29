@@ -1,11 +1,11 @@
 //! 設定(`kinamoci_ipc::settings::Settings`)と、画面の値の、行き来。範囲の補正も、ここ。
 //!
-//! 画面の値は、スライダーなどで範囲外にならないが、念のため、書く前に直す(`docs/settings.md`)。
+//! 画面の値は、スライダーなどで範囲外にならないが、念のため、書く前に直す(`docs/dev/settings.md`)。
 
 use kinamoci_ipc::protocol::DictionaryInfo;
 use kinamoci_ipc::settings::{Appearance, Settings, SpaceClause, Theme};
 
-/// アクセントの色の選択肢(`docs/settings.md`)。画面の色の並びも、ここから作る。
+/// アクセントの色の選択肢(`docs/dev/settings.md`)。画面の色の並びも、ここから作る。
 pub const ACCENTS: [&str; 5] = ["#8A3B3B", "#5E7A3E", "#8C5A33", "#2F4F7A", "#4A4440"];
 
 /// 見た目ページの値(画面の `Ui` と、1 対 1)。

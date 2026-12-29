@@ -1,7 +1,7 @@
 name: Packs
 
 # 辞書パック(固有名詞・文学・オタク)と、その一覧を作り、来歴の証明を付けて、GitHub のリリースと R2(pkg.kinamoci.app)に置く。
-# 決まりは docs/pkg.md、動かし方は docs/packs.md の「pkg.kinamoci.app に出す」。
+# 決まりは docs/dev/pkg.md、動かし方は docs/dev/packs.md の「pkg.kinamoci.app に出す」。
 #
 # - PR では、作って確かめるだけ。中身を変えたのに版(data/packs/versions.toml)を増やし忘れると、赤になる
 # - 公開は、main から手で動かしたときだけ

@@ -1,4 +1,4 @@
-//! 入力中の状態(Session)。キーを受け取って、入力中の文字列と、確定する文字列を決める。形と動きは `docs/ime.md`。
+//! 入力中の状態(Session)。キーを受け取って、入力中の文字列と、確定する文字列を決める。形と動きは `docs/dev/ime.md`。
 //!
 //! 状態は 3 つ: **直接**(入力中でない)、**入力**(読みを打っている)、**変換**(候補を選んでいる)。
 //! 画面やパイプには依存しない(キー → 結果の、純粋な状態機械)ので、どの OS でも、単体でテストできる。
@@ -331,7 +331,7 @@ const BREAK_CONTEXT: usize = 10;
 /// 短い英単語で切るときに、切らない読みより、これだけ点が良くなければ、切らない。
 /// 短い英単語は、日本語のローマ字にも、たまたま入っている(`gotta` の `got`、`goshitsumon` の `gosh`)。
 /// 自作の技術用語の一覧の語(`git`)と、よく使う IT の語([`COMMON_IT_WORDS`])は、短くても、この差を求めない。
-/// 値は評価で決めた(`docs/accuracy-baseline.md` の英語まじりと、Tatoeba の日本語だけの文)。
+/// 値は評価で決めた(`docs/dev/accuracy-baseline.md` の英語まじりと、Tatoeba の日本語だけの文)。
 const SHORT_WORD_MARGIN: f64 = 3000.0;
 
 /// 中の切れ目をまたぐ英単語や、続くかなの前の英単語を探すときの、打った字の長さの上限。
@@ -2517,7 +2517,7 @@ impl Session {
         }
     }
 
-    /// 送る前の誤変換の知らせ(`docs/misconversion-notice-plan.md`): 入力中の文字列のうち、間違っていそうな文節の
+    /// 送る前の誤変換の知らせ(`docs/plans/misconversion-notice-plan.md`): 入力中の文字列のうち、間違っていそうな文節の
     /// 位置(`preedit` の `text` の中の、始まりと長さ。文字の数)。迷った相手の候補も要るときは [`Session::review_notices`]。
     pub fn review_marks(&self, converter: &Converter, rule: ReviewRule) -> Vec<(usize, usize)> {
         self.review_notices(converter, rule)

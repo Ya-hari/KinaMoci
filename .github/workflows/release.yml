@@ -3,7 +3,7 @@ name: Release
 # main への push で release-please がリリースの PR を作り、その PR をマージするとリリース(タグと変更履歴)ができる。
 # リリースができたら、同じワークフローで Windows の zip と setup.exe を作って、添付する。
 # 手で実行すると(workflow_dispatch)、作るだけで、リリースには何もしない(下書きの確認用)。
-# 説明は docs/release.md。
+# 説明は docs/dev/release.md。
 on:
   push:
     branches: [main]
@@ -31,7 +31,7 @@ jobs:
     env:
       APP_ID: ${{ secrets.KINAMOCI_APP_ID }}
     steps:
-      # GitHub App「KinaMoci」の鍵で、トークンを作る。このトークンで作った PR は、CI が承認待ちにならない(docs/release.md)。
+      # GitHub App「KinaMoci」の鍵で、トークンを作る。このトークンで作った PR は、CI が承認待ちにならない(docs/dev/release.md)。
       # 鍵がない・使えないときは、次の手順で、RELEASE_PLEASE_TOKEN、なければ GITHUB_TOKEN に戻る
       - name: GitHub App のトークンを作る
         id: app
@@ -48,7 +48,7 @@ jobs:
         id: release
         with:
           # App のトークン → RELEASE_PLEASE_TOKEN → GITHUB_TOKEN の順に使う。
-          # GITHUB_TOKEN で作った PR の CI は承認待ちになる(docs/release.md)
+          # GITHUB_TOKEN で作った PR の CI は承認待ちになる(docs/dev/release.md)
           token: ${{ steps.app.outputs.token || secrets.RELEASE_PLEASE_TOKEN || github.token }}
 
   # リリース PR の本文に、リリースの説明文の下書きを書く(release-please が本文を作り直すので、そのたびに)。
@@ -99,7 +99,7 @@ jobs:
       pull-requests: read   # 関わった人を調べるため(PR の作者を読む)
       actions: read         # licenses の仕事が作ったライセンスの一覧を、待って受け取るため
     # RUSTFLAGS は設定しない。設定すると .cargo/config.toml が効かなくなり、C ランタイムが静的に取り込まれない。
-    # ビルドのキャッシュは、main で作ったものを読むだけ(build-package と docs/release.md の「ビルドのキャッシュ」)
+    # ビルドのキャッシュは、main で作ったものを読むだけ(build-package と docs/dev/release.md の「ビルドのキャッシュ」)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,7 +118,7 @@ jobs:
             dist/*.zip
             dist/*-setup.exe
       # 証明の束(sigstore の bundle)も、リリースに添付する。設定画面の更新の確かめが、GitHub に聞かずに、
-      # この束だけで本物かを確かめられるようにする(docs/release.md)。1 つの束が、zip と setup.exe の両方を含む
+      # この束だけで本物かを確かめられるようにする(docs/dev/release.md)。1 つの束が、zip と setup.exe の両方を含む
       - name: リリースに添付する
         if: needs.release-please.outputs.release_created == 'true'
         shell: bash
@@ -131,7 +131,7 @@ jobs:
           cp "$BUNDLE" "dist/KinaMoci-${TAG#v}.sigstore.json"
           gh release upload "$TAG" dist/*.zip dist/*-setup.exe dist/eigen-*.tar.gz dist/SHA256SUMS.txt dist/*.sigstore.json --repo "$GITHUB_REPOSITORY" --clobber
       # マージしたリリース PR の本文にある、説明文の下書き(持ち主が読んで、マージしたもの)を、リリースの説明文にする。
-      # 下書きがなければ(印がない)、release-please の説明文のまま、次の手順で関わった人を足す。説明は docs/release.md
+      # 下書きがなければ(印がない)、release-please の説明文のまま、次の手順で関わった人を足す。説明は docs/dev/release.md
       - name: リリースの説明文を、リリース PR の下書きにする
         if: needs.release-please.outputs.release_created == 'true'
         shell: bash
@@ -153,7 +153,7 @@ jobs:
           fi
           gh release edit "$TAG" --notes-file draft.md
           echo "#$pr の下書きを、$TAG の説明文にしました"
-      # 前のタグからこの版までにマージされた PR の作者を、説明文に足す。説明は docs/release.md。
+      # 前のタグからこの版までにマージされた PR の作者を、説明文に足す。説明は docs/dev/release.md。
       # 足せなくても、リリースは止めない(あとで手で足せる)
       - name: リリースのページに、この版に関わった人を足す
         if: needs.release-please.outputs.release_created == 'true'
@@ -165,7 +165,7 @@ jobs:
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: |
           if ! scripts/release/contributors.sh "$TAG" > contributors.md; then
-            echo "::warning::関わった人を調べられませんでした。説明文に、手で足してください(docs/release.md)"
+            echo "::warning::関わった人を調べられませんでした。説明文に、手で足してください(docs/dev/release.md)"
             exit 0
           fi
           gh release view "$TAG" --json body --jq .body > notes.md

@@ -1,4 +1,4 @@
-//! 学習: 利用者が選んだ候補を覚えて、次から上に出す(`docs/learning.md`)。
+//! 学習: 利用者が選んだ候補を覚えて、次から上に出す(`docs/dev/learning.md`)。
 //!
 //! 確定した文節ごとに、次の 2 つを覚える。
 //!
@@ -50,7 +50,7 @@ pub enum Rule {
 pub const DEFAULT_STREAK: usize = 3;
 
 impl Default for Rule {
-    /// 全体の半分より多く、または直近 [`DEFAULT_STREAK`] 回が同じ(docs/learning.md)。
+    /// 全体の半分より多く、または直近 [`DEFAULT_STREAK`] 回が同じ(docs/dev/learning.md)。
     fn default() -> Rule {
         Rule::MajorityOrStreak(DEFAULT_STREAK)
     }

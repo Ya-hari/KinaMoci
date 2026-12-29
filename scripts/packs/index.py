@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pkg.kinamoci.app のパックの一覧と、GitHub のリリースに添付するものを作る(.github/workflows/packs.yml。決まりは docs/pkg.md)。
+"""pkg.kinamoci.app のパックの一覧と、GitHub のリリースに添付するものを作る(.github/workflows/packs.yml。決まりは docs/dev/pkg.md)。
 
     python3 scripts/packs/index.py --track rc|stable --entries entries.json --files build \\
         --previous <前の一覧のフォルダ> --released 1.1.0 --out dist

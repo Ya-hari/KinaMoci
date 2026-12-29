@@ -7,7 +7,7 @@ description: ビルドして、辞書を作り、zip・setup.exe・Eigen のソ�
 #
 # RUSTFLAGS は設定しない。設定すると .cargo/config.toml が効かなくなり、C ランタイムが静的に取り込まれない。
 #
-# 時間を縮めるため、2 つのことをしている(docs/release.md の「ビルドのキャッシュ」):
+# 時間を縮めるため、2 つのことをしている(docs/dev/release.md の「ビルドのキャッシュ」):
 # - Rust のビルドは、main で作ったキャッシュを読むだけで使う(windows-rust-build)。保存は、main の build-cache.yml だけが行う。
 #   KinaMoci 自身の crate は、毎回ソースからビルドする
 # - 依存している crate のライセンスの一覧は、同じワークフローの licenses の仕事(Linux)が作る。ここでは、それを待って受け取る。
@@ -50,19 +50,19 @@ runs:
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         target/release/kinamoci-dictool.exe import-sudachi
     # 地名パック(zipcode.kmdic)は、リポジトリの TSV から作る(ネットワークなし。郵便番号データは毎月更新され、古い版は配られないため)。
-    # 基本の辞書にある語を除くので、--base に 2 つとも渡す(docs/packs.md)
+    # 基本の辞書にある語を除くので、--base に 2 つとも渡す(docs/dev/packs.md)
     - name: 地名パックを作る
       shell: pwsh
       run: |
         target/release/kinamoci-dictool.exe build-pack data/packs/zipcode.tsv --source zipcode --name zipcode --description "日本郵便 郵便番号データ(地名)" --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic --connection build/mozc.kmcon -o build/zipcode.kmdic
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    # ふつうの言葉のパック(jmdict.kmdic。CC BY-SA)も、リポジトリの TSV から作る(ネットワークなし。docs/packs.md)
+    # ふつうの言葉のパック(jmdict.kmdic。CC BY-SA)も、リポジトリの TSV から作る(ネットワークなし。docs/dev/packs.md)
     - name: ふつうの言葉の辞書パックを作る
       shell: pwsh
       run: |
         target/release/kinamoci-dictool.exe build-pack data/packs/jmdict.tsv --source jmdict --name jmdict --description "JMdict から選んだ、ほかの辞書にない言葉" --extra-cost 1000 --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic --base build/zipcode.kmdic --connection build/mozc.kmcon -o build/jmdict.kmdic
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    # 文学パック(literature.kmdic。設定でオンにした人だけが使う)も、リポジトリの TSV から作る(ネットワークなし。docs/packs.md)
+    # 文学パック(literature.kmdic。設定でオンにした人だけが使う)も、リポジトリの TSV から作る(ネットワークなし。docs/dev/packs.md)
     - name: 文学パックを作る
       shell: pwsh
       run: |
@@ -74,14 +74,14 @@ runs:
       run: |
         target/release/kinamoci-dictool.exe build-pack data/packs/otaku.tsv --words --source otaku --name otaku --description "持ち主が手で書いた、アニメ・ゲーム・ネットの言葉" --extra-cost -5000 --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic --connection build/mozc.kmcon -o build/otaku.kmdic
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    # 法律のパック(law.kmdic。設定でオンにした人だけが使う)も、リポジトリの TSV から作る(ネットワークなし。docs/packs.md)
+    # 法律のパック(law.kmdic。設定でオンにした人だけが使う)も、リポジトリの TSV から作る(ネットワークなし。docs/dev/packs.md)
     - name: 法律のパックを作る
       shell: pwsh
       run: |
         target/release/kinamoci-dictool.exe build-pack data/packs/law.tsv --source law-terms --source jmdict --name law --domain law --description "法令用語日英標準対訳辞書と JMdict から選んだ、法律の言葉" --license CC-BY-SA-4.0 --extra-cost -2000 --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic --connection build/mozc.kmcon -o build/law.kmdic
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     # 英単語の辞書パック(english.kmdic)は、EJDict-hand を取得して作る。活用形と自作の技術用語(data/english/terms.txt。出典 kinamoci-terms)も、import-ejdict が足す。版はコミットの SHA で固定し、sha256 を確かめる
-    # (sources.toml の [sources.ejdict]。作り方は docs/english-pack.md)
+    # (sources.toml の [sources.ejdict]。作り方は docs/dev/english-pack.md)
     - name: 英単語の元データを取得する
       shell: bash
       run: scripts/fetch/ejdict.sh
@@ -92,7 +92,7 @@ runs:
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         target/release/kinamoci-dictool.exe build-pack work/packs/ejdict.tsv --source ejdict --source kinamoci-terms --name english --description "EJDict-hand(CC0)の見出しの英単語と活用形、自作の技術用語" -o build/english.kmdic
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    # 英語版 Wikipedia の語(english-wiki.kmdic。CC BY-SA)は、リポジトリの一覧から作る(ネットワークなし。docs/english-pack.md)
+    # 英語版 Wikipedia の語(english-wiki.kmdic。CC BY-SA)は、リポジトリの一覧から作る(ネットワークなし。docs/dev/english-pack.md)
     - name: 英語版 Wikipedia の語の辞書パックを作る
       shell: pwsh
       run: |
@@ -108,12 +108,12 @@ runs:
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         target/release/kinamoci-dictool.exe build-pack work/packs/english-wiktionary.tsv --source wiktionary-en --name english-wiktionary --description "英語版 Wiktionary のふつうの英単語と変化形" --extra-cost 1500 -o build/english-wiktionary.kmdic
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    # 英語の文の見分けの表(typed-lang.tsv)は、リポジトリにあるものを、そのまま入れる(作り方は docs/english-context.md)
-    # 英語のつづりの表(wikipedia-spellings.tsv。CC BY-SA)も同じ(docs/english-pack.md)
+    # 英語の文の見分けの表(typed-lang.tsv)は、リポジトリにあるものを、そのまま入れる(作り方は docs/dev/english-context.md)
+    # 英語のつづりの表(wikipedia-spellings.tsv。CC BY-SA)も同じ(docs/dev/english-pack.md)
     - name: 英語の見分けの表と、つづりの表を置く
       shell: bash
       run: cp data/english/typed-lang.tsv data/english/wikipedia-spellings.tsv build/
-    # 固有名詞パック(names.kmdic)は、CI では作れない(Wikipedia のコーパスが要る)ので、専用のリリースから取る(docs/packs.md)
+    # 固有名詞パック(names.kmdic)は、CI では作れない(Wikipedia のコーパスが要る)ので、専用のリリースから取る(docs/dev/packs.md)
     - name: 固有名詞パックを取得して、照合する
       shell: bash
       env:
@@ -127,7 +127,7 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
-        # docs/corpus.md の「配るモデル」と同じ値。モデルを替えるときは、タグと一緒に直す
+        # docs/dev/corpus.md の「配るモデル」と同じ値。モデルを替えるときは、タグと一緒に直す
         LM_TAG: lm-v1
         LM_SHA256: e3e6e20bc6383570ce5224a0bef09da38211b698525f79fba142f5271694d3dc
       run: |
@@ -145,7 +145,7 @@ runs:
         gh release download "$ZENZ_TAG" --repo "$GITHUB_REPOSITORY" --pattern 'zenz.gguf*' --dir build
         cd build
         printf '%s' "$ZENZ_SHA256" | sha256sum --check --strict -
-    # 音声入力(既定オフ)の onnxruntime.dll。onnxruntime.yml で作って、専用のリリースに置いたもの(docs/voice-input.md)。
+    # 音声入力(既定オフ)の onnxruntime.dll。onnxruntime.yml で作って、専用のリリースに置いたもの(docs/dev/voice-input.md)。
     # 中の Eigen は MPL-2.0 なので、修正を当てたソースを、KinaMoci のリリースにも一緒に付ける
     - name: ONNX Runtime を取得して、照合する
       shell: bash

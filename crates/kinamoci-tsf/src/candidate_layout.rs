@@ -32,7 +32,7 @@ pub fn page(count: usize, selected: usize, page_size: usize) -> Range<usize> {
 pub enum Style {
     /// 変換中。数字キーで選ぶ番号を付けて、ページに分ける
     Conversion,
-    /// 入力中。前に変換候補、`prediction_start` から後ろに予測を並べる(`docs/prediction.md`)。
+    /// 入力中。前に変換候補、`prediction_start` から後ろに予測を並べる(`docs/dev/prediction.md`)。
     /// 番号は付けない(入力中の数字キーは、文字として打つため)
     Input { prediction_start: usize },
     /// 短い知らせ(1 行。番号もキーも付けない)
@@ -191,7 +191,7 @@ pub fn lines(items: &[String], selected: Option<usize>, style: Style, page_size:
     }
 }
 
-/// 「もしかして」の行の、頭に付ける言葉(送る前の誤変換の知らせ。`docs/misconversion-notice-plan.md`)。
+/// 「もしかして」の行の、頭に付ける言葉(送る前の誤変換の知らせ。`docs/plans/misconversion-notice-plan.md`)。
 pub const SUGGESTION_LABEL: &str = "もしかして";
 
 /// `lines` の一番上に、「もしかして」の行を足す。Tab の 1 回目で、これを選ぶ(右に「Tab」を出す)ので、ほかの行の

@@ -65,7 +65,7 @@ struct EngineArgs {
     #[arg(long)]
     lm: Option<PathBuf>,
 
-    /// 言語モデルの重み(既定の 1 は、自分のテストセットが言語モデルなしより下がらない値。docs/corpus.md を参照)
+    /// 言語モデルの重み(既定の 1 は、自分のテストセットが言語モデルなしより下がらない値。docs/dev/corpus.md を参照)
     #[arg(long, default_value_t = 1.0)]
     lm_weight: f64,
 

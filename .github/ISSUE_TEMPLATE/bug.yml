@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **日本語が打てなくなったときは、先に [復旧の手順](https://github.com/Ya-hari/KinaMoci-ime/blob/main/docs/recovery.md) で戻してください。**
+        **日本語が打てなくなったときは、先に [復旧の手順](https://github.com/Ya-hari/KinaMoci-ime/blob/main/docs/guide/recovery.md) で戻してください。**
         変換の結果がおかしいときは「変換がおかしい報告」、打ち間違いが直らないときは「打ち間違いの報告」を使ってください。
         パスワード、個人的な文、他人の名前や連絡先は、書かないでください。
   - type: textarea

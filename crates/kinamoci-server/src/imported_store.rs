@@ -1,4 +1,4 @@
-//! 利用者がファイルから取り込んだ辞書の、置き場所と、オン・オフ・削除。設計は `docs/imported-dictionaries.md`。
+//! 利用者がファイルから取り込んだ辞書の、置き場所と、オン・オフ・削除。設計は `docs/dev/imported-dictionaries.md`。
 //!
 //! 置き場所は `%LOCALAPPDATA%\KinaMoci\dictionaries`(PC の中だけ。外には送らない)。1 つの辞書は、3 つのファイル:
 //! - `<id>.tsv`: 取り込んだ語(読み・表記・品詞)。これが元で、更新では変わらない

@@ -128,7 +128,7 @@ systemctl --user status kinamoci-server.service
 
 - **KinaMoci が一覧に出ない:** 環境変数を足してから、ログインし直したかを確かめます。`fcitx5 -r -d --verbose='*=5'` で起動し直すと、アドオンを読んだかがログに出ます
 - **「準備中」のまま変わらない:** `kinamoci-ctl status` でサーバーが動いているかを見ます。動いていなければ、`~/.local/state/kinamoci/log/server.log` を見てください
-- **作り済みのアドオンが読めない(上の表にないディストリ):** ソースからビルドしてください。手順は [docs/linux.md](https://github.com/Ya-hari/KinaMoci-ime/blob/main/docs/linux.md) にあります。Arch 系では、`packaging/arch/PKGBUILD` でもビルドできます
+- **作り済みのアドオンが読めない(上の表にないディストリ):** ソースからビルドしてください。手順は [docs/dev/build-linux.md](https://github.com/Ya-hari/KinaMoci-ime/blob/main/docs/dev/build-linux.md) にあります。Arch 系では、`packaging/arch/PKGBUILD` でもビルドできます
 
 ## ソースとライセンス
 

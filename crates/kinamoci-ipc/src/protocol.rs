@@ -1,4 +1,4 @@
-//! 要求・応答・エラーの型。形は `docs/ipc.md`。
+//! 要求・応答・エラーの型。形は `docs/dev/ipc.md`。
 //!
 //! メッセージは JSON で、要求は `{ "id", "method", "params" }`、応答は `{ "id", "result" }` か `{ "id", "error" }`。
 
@@ -195,7 +195,7 @@ pub enum ZenzState {
     Unknown,
 }
 
-/// `GetEffectiveSettings` の結果。`settings` は、`docs/settings.md` の形(version 1)。
+/// `GetEffectiveSettings` の結果。`settings` は、`docs/dev/settings.md` の形(version 1)。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EffectiveSettings {
     pub settings: Value,

@@ -230,7 +230,7 @@ def main():
         f.write(
             f"# 文学パック(literature)に入る {len(pairs):,} 語。青空文庫の、著作権の切れた作品({len(jobs):,} 作品)のルビから作った。\n"
             "# scripts/packs/literature.py が作る(手で直さない)。外す語は literature-exclude.tsv。出どころは sources.toml の aozora と、aozora/NOTICE.txt\n"
-            "# コストは、Mozc の「名詞,一般」の中央値。パックを作るときに、--extra-cost 4000 で出にくくする(docs/packs.md)\n"
+            "# コストは、Mozc の「名詞,一般」の中央値。パックを作るときに、--extra-cost 4000 で出にくくする(docs/dev/packs.md)\n"
             "# 読み<TAB>左ID<TAB>右ID<TAB>コスト<TAB>表記\n"
         )
         for reading, surface in pairs:

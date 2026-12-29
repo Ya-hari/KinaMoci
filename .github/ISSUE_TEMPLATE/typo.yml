@@ -8,7 +8,7 @@ body:
         ## ⚠ 個人的な文を、貼らないでください
         **個人的な文、仕事の文、他人の名前、パスワードは、書かないでください。** Issue は、だれでも読めます。
         **同じ直り方をする、短い作り話の文に置き換えて**書いてください。
-        打ち間違いの直し方は、完全ではありません。「Esc で打ったとおりに戻せる」ことは、[説明](https://github.com/Ya-hari/KinaMoci-ime/blob/main/docs/ime.md)にあります。
+        打ち間違いの直し方は、完全ではありません。「Esc で打ったとおりに戻せる」ことは、[説明](https://github.com/Ya-hari/KinaMoci-ime/blob/main/docs/dev/ime.md)にあります。
   - type: dropdown
     id: kind
     attributes:

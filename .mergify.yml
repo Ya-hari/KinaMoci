@@ -1,4 +1,4 @@
-# Mergify の設定。説明は docs/merge-queue.md。
+# Mergify の設定。説明は docs/dev/merge-queue.md。
 # 「ready」のラベルを付けた PR だけを、マージキューに自動で入れる(merge_protections_settings.auto_merge_conditions)。
 # キューでは、main に載せ直して CI を回し、通ったら squash でマージする。
 # ぶつかったら、キューから外れる(Mergify が理由を PR に書く)。PR のブランチは、勝手に直さない。

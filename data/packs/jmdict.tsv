@@ -1,6 +1,6 @@
 # ふつうの言葉のパック(jmdict)に入る語。JMdict(2026-12-28)から選んだ 4,606 語と、その活用した形。
 # **CC BY-SA 4.0**(KinaMoci のコードとは別のライセンス)。出どころは sources.toml の jmdict と、jmdict/LICENCE.txt
-# scripts/packs/words.py が作る(手で直さない)。外す語は jmdict-exclude.tsv。作り方と測った結果は docs/packs.md
+# scripts/packs/words.py が作る(手で直さない)。外す語は jmdict-exclude.tsv。作り方と測った結果は docs/dev/packs.md
 # 読み<TAB>左ID<TAB>右ID<TAB>コスト<TAB>表記
 ああむじょう	1851	1851	10540	ああ無情
 あいきどうか	1851	1851	7566	合気道家

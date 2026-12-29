@@ -27,7 +27,7 @@ mod zenz_section;
 
 fn main() {
     // 更新の確かめ(`--check-update`)と、通知のボタンのリンク(`--link`)。画面を作るのは、リンクの「開く」だけ。
-    // リンクはどのアプリからも開けるので、ほかの引数より先に調べる(docs/update.md)
+    // リンクはどのアプリからも開けるので、ほかの引数より先に調べる(docs/dev/update.md)
     if let Some(request) = update_check::from_args(std::env::args_os().skip(1)) {
         if let Some(page) = update_check::run(request) {
             window::run(page);

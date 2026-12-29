@@ -18,7 +18,7 @@
 #   aligned/oov-NN.tsv          辞書になかった語と出現回数
 #   eval/wiki-dev.tsv           取り置いた記事の半分から作った評価セット(調整用)
 #   eval/wiki-test.tsv          残りの半分から作った評価セット(結果を測る用)
-#   eval/wiki-open-dev.tsv      辞書にない語を含む文から作った評価セット(調整用。docs/corpus.md)
+#   eval/wiki-open-dev.tsv      辞書にない語を含む文から作った評価セット(調整用。docs/dev/corpus.md)
 #   eval/wiki-open-test.tsv     同じく、結果を測る用
 set -euo pipefail
 

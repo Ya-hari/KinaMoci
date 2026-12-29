@@ -155,10 +155,17 @@ KinaMoci ${VERSION} のソースコード(依存の版は Cargo.lock):
 https://github.com/Ya-hari/KinaMoci-ime/tree/v${VERSION}
 EOF
 
-# 配布物だけで入れられるように、入れる・解除のスクリプトと、配布物向けの説明を入れる(ソースからのビルドは docs/linux.md)
+# 配布物だけで入れられるように、入れる・解除のスクリプトと、配布物向けの説明を入れる(ソースからのビルドは docs/dev/build-linux.md)
 install -m 0644 "${REPO_ROOT}/packaging/linux/README.md" "${STAGE}/README-linux.md"
 install -m 0755 "${REPO_ROOT}/packaging/linux/install.sh" "${STAGE}/install.sh"
 install -m 0755 "${REPO_ROOT}/packaging/linux/uninstall.sh" "${STAGE}/uninstall.sh"
+
+# 文書のリンクを配布物の形に合わせて直し、開けないリンクがあれば止める
+python3 "${REPO_ROOT}/scripts/docs/package_links.py" "${STAGE}" \
+    "README-linux.md=packaging/linux/README.md" \
+    "usr/share/licenses/kinamoci/THIRD-PARTY-NOTICES.md=THIRD-PARTY-NOTICES.md" \
+    "usr/share/licenses/kinamoci/LICENSE-MIT=LICENSE-MIT" \
+    "usr/share/licenses/kinamoci/LICENSE-APACHE=LICENSE-APACHE"
 
 tar -C "${REPO_ROOT}/dist" -cf - "${PKG_NAME}" | zstd -T0 -19 -f -o "${ARCHIVE}"
 (cd "${REPO_ROOT}/dist" && sha256sum "${PKG_NAME}.tar.zst" > "${PKG_NAME}.tar.zst.sha256")

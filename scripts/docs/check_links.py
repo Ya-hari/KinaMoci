@@ -29,6 +29,7 @@ IGNORE_PATHS_IN = {
     "CHANGELOG.md",
     ".github/scripts/test-classify-changes.sh",
     "scripts/docs/test_check_links.py",
+    "scripts/docs/test_package_links.py",
 }
 
 FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")

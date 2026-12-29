@@ -14,7 +14,7 @@ use kinamoci_core::session::{Key, KeyEvent, LiveOptions, Session};
 use crate::testset::Case;
 use crate::timing::percentile;
 
-/// 目安: 1 打鍵の反応(`docs/concept.md`)。
+/// 目安: 1 打鍵の反応(`docs/dev/concept.md`)。
 const TARGET_MS: f64 = 30.0;
 
 /// ひらがな 1 字分(か 2 文字のまとまり)のローマ字。小さい「っ」は、あとで次の子音を重ねる。

@@ -7,7 +7,7 @@ experiments/zenz-train/prepare.py(A)を写して、次を足したもの:
 - --train 0 で、候補を全部使う(Tatoeba などの小さな材料)
 - --source-name と --license を meta.json と README.md に書く
 
-- 入力: <corpus>/sentences/sentences-NN.tsv と aligned/aligned-NN.tsv.gz(docs/corpus.md。ほかの材料は sources.py と build_sources.sh で同じ形にする)。
+- 入力: <corpus>/sentences/sentences-NN.tsv と aligned/aligned-NN.tsv.gz(docs/dev/corpus.md。ほかの材料は sources.py と build_sources.sh で同じ形にする)。
   文は通し番号で NN に順に振り分けてあるので、8 つを順に読んで元の並びに戻し、前の文を左の文脈にする
 - `train` の記事だけを使う。`held`(評価セットの元)は読み飛ばす
 - 評価セットと my.tsv の表記を含む文は除く。出すのは除いた数だけで、文字は出さない。
