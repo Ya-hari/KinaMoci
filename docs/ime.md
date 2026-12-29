@@ -457,7 +457,7 @@ Windows の仮想キーコードには、依存しない形で送る(DLL が、`
 
 ## サーバーが、エンジンを読み込むこと(3a)
 
-- 辞書は、`kinamoci-server.exe` の隣の `..\data\` の `base-mozc.kmdic`・`sudachi.kmdic`・`zipcode.kmdic`(地名のパック。あれば読む)・`names.kmdic`(固有名詞パック。あれば読む。設定 `packs.names` で切れる)・`literature.kmdic`(文学パック。あれば読み、設定 `packs.literature` がオンのときだけ使う)・`otaku.kmdic`(オタクパック。同じく `packs.otaku`)・`mozc.kmcon`(`--data-dir` で変えられる)。mmap で開くので、読み込みは速い(辞書だけで、起動 0.06 秒・メモリ 74MB という測定がある)
+- 辞書は、`kinamoci-server.exe` の隣の `..\data\` の `base-mozc.kmdic`・`sudachi.kmdic`・`jmdict.kmdic`(ふつうの言葉のパック。あれば読む。設定 `packs.jmdict` で切れる)・`zipcode.kmdic`(地名のパック。あれば読む)・`names.kmdic`(固有名詞パック。あれば読む。設定 `packs.names` で切れる)・`literature.kmdic`(文学パック。あれば読み、設定 `packs.literature` がオンのときだけ使う)・`otaku.kmdic`(オタクパック。同じく `packs.otaku`)・`mozc.kmcon`(`--data-dir` で変えられる)。mmap で開くので、読み込みは速い(辞書だけで、起動 0.06 秒・メモリ 74MB という測定がある)
 - **あとから入れた辞書パック**(`names`・`literature`・`otaku` だけ)は、`%LOCALAPPDATA%\KinaMoci\packs\<ID>\<版>\<ID>.kmdic`(Linux は `~/.local/share/kinamoci/packs/`。`--packs` で変えられる)にあり、本体のものより版(META の `pack_version`。なければ 1)が新しいときだけ、本体のものの代わりに使う。同じ版なら本体のもの。ID・版・品詞の体系が合わないものと、開けないものは、ログに書いて飛ばし、次に新しいもの、それもなければ本体のものを使う(入れたパックのせいで、変換は止まらない)。読むのは起動のときだけなので、入れたあとはサーバーを起動し直す
 - 起動したら、別のスレッドで読み込む。読み込み中は `engine: "loading"`、できたら `"running"`、読めなかったら `"error"`(`GetStatus` と IME 用の `Hello` に出る)。読み込み中でも、入力(読みを打つこと)はできる。変換だけが、`engine_not_ready` になる
 - **起動の直後の変換が遅くならないように**、辞書を開いたあとと、言語モデルを付けたあとに、決まった短い文を何度か変換して温める(`engine::warm_up`)。温めないと、最初の数回の変換が 100〜400 ms かかり、DLL の待つ上限(200 ms)を超えて、ひらがなだけの動きに切り替わっていた(#101)。測り方は `cargo run --release -p kinamoci-server --example cold_start -- <data のフォルダ> [--warm]`(温めると、2〜4 ms)

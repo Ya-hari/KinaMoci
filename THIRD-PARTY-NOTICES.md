@@ -62,6 +62,17 @@ KinaMoci のリポジトリと実行ファイルに含まれる、第三者の�
 - 一部の語の表記とよみは、SudachiDict(Apache-2.0、BSD-3-Clause)のものです。文書は、ファイルの META に入っています
 - 無保証です。Wikipedia や執筆者の関与や許可を示すものではありません
 
+## JMdict(ふつうの言葉のパック `jmdict.kmdic`)
+
+**このファイルと、もとの一覧は、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**
+
+- 対象: [data/packs/jmdict.tsv](data/packs/jmdict.tsv) と、そこから作った、配布するパッケージの `data\jmdict.kmdic`
+- 中身: JMdict の見出しから選んだ、日本語の言葉の表記・よみ・品詞。英語の意味は含みません
+- 出典: This package uses the [JMdict/EDICT](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project) dictionary files. These files are the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/), and are used in conformance with the Group's [licence](https://www.edrdg.org/edrdg/licence.html). 2026-12-28 の版
+- 変更: 今の辞書にある語、古い語、まれな語、専門の語、性や差別に関わる語、Wikipedia の文に出た回数の少ない語を除き、活用した形とコストを付けています
+- ライセンス: Creative Commons 表示-継承 4.0 国際(CC BY-SA 4.0)。<https://creativecommons.org/licenses/by-sa/4.0/deed.ja>。改変して配るときは、同じライセンスで配る必要があります
+- 無保証です。EDRDG の関与や許可を示すものではありません
+
 ## 青空文庫(文学パック)
 
 - 対象: [data/packs/literature.tsv](data/packs/literature.tsv) と、配布するパッケージの `data\literature.kmdic`

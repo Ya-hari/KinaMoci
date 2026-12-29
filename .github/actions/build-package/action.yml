@@ -56,6 +56,12 @@ runs:
       run: |
         target/release/kinamoci-dictool.exe build-pack data/packs/zipcode.tsv --source zipcode --name zipcode --description "日本郵便 郵便番号データ(地名)" --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic --connection build/mozc.kmcon -o build/zipcode.kmdic
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    # ふつうの言葉のパック(jmdict.kmdic。CC BY-SA)も、リポジトリの TSV から作る(ネットワークなし。docs/packs.md)
+    - name: ふつうの言葉の辞書パックを作る
+      shell: pwsh
+      run: |
+        target/release/kinamoci-dictool.exe build-pack data/packs/jmdict.tsv --source jmdict --name jmdict --description "JMdict から選んだ、ほかの辞書にない言葉" --extra-cost 1000 --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic --base build/zipcode.kmdic --connection build/mozc.kmcon -o build/jmdict.kmdic
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     # 文学パック(literature.kmdic。設定でオンにした人だけが使う)も、リポジトリの TSV から作る(ネットワークなし。docs/packs.md)
     - name: 文学パックを作る
       shell: pwsh

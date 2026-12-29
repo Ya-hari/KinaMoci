@@ -46,6 +46,7 @@ done
 DATA_FILES=(
     base-mozc.kmdic
     sudachi.kmdic
+    jmdict.kmdic
     zipcode.kmdic
     english.kmdic
     english-wiki.kmdic

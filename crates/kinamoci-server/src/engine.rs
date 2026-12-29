@@ -23,6 +23,7 @@ pub const CONNECTION_FILE: &str = "mozc.kmcon";
 pub const DICTIONARY_FILES: &[(&str, &str, &str)] = &[
     ("base-mozc.kmdic", "mozc", "Mozc"),
     ("sudachi.kmdic", "sudachi", "Sudachi(名詞)"),
+    ("jmdict.kmdic", "jmdict", "ふつうの言葉(JMdict)"),
     ("zipcode.kmdic", "zipcode", "地名(郵便番号)"),
     ("english.kmdic", "english", "英単語(EJDict-hand)"),
     (

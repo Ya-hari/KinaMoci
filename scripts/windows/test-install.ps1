@@ -132,7 +132,7 @@ try {
     [IO.File]::AppendAllText((Join-Path $pkg 'scripts\windows\appentry.ps1'), $mocks, (New-Object Text.UTF8Encoding $false))
     foreach ($f in 'bin\kinamoci_tsf.dll', 'bin\kinamoci-server.exe', 'bin\kinamoci-ctl.exe', 'bin\kinamoci-settings.exe',
         'bin\kinamoci-voice.exe', 'bin\onnxruntime.dll', 'bin\kinamoci-zenz.exe',
-        'data\base-mozc.kmdic', 'data\sudachi.kmdic', 'data\zipcode.kmdic', 'data\english.kmdic', 'data\english-wiki.kmdic', 'data\english-wiktionary.kmdic', 'data\names.kmdic', 'data\literature.kmdic', 'data\otaku.kmdic', 'data\mozc.kmcon', 'data\lm.kmlm', 'data\typed-lang.tsv', 'data\wikipedia-spellings.tsv', 'data\zenz.gguf', 'data\zenz.gguf.meta.json', 'docs\recovery.md', 'licenses\data\NOTICE', 'SOURCE.txt', 'kinamoci.ico') {
+        'data\base-mozc.kmdic', 'data\sudachi.kmdic', 'data\jmdict.kmdic', 'data\zipcode.kmdic', 'data\english.kmdic', 'data\english-wiki.kmdic', 'data\english-wiktionary.kmdic', 'data\names.kmdic', 'data\literature.kmdic', 'data\otaku.kmdic', 'data\mozc.kmcon', 'data\lm.kmlm', 'data\typed-lang.tsv', 'data\wikipedia-spellings.tsv', 'data\zenz.gguf', 'data\zenz.gguf.meta.json', 'docs\recovery.md', 'licenses\data\NOTICE', 'SOURCE.txt', 'kinamoci.ico') {
         Set-Content -LiteralPath (Join-Path $pkg $f) -Value $f -Encoding ASCII
     }
     Set-Content -LiteralPath (Join-Path $pkg 'VERSION') -Value '9.8.7' -Encoding ASCII
@@ -173,7 +173,7 @@ try {
     Check (($entry.NoModify -eq 1) -and ($entry.NoRepair -eq 1) -and ($entry.EstimatedSize -ge 1)) '変更と修復は出さない。大きさがある'
     Check ($entry.DisplayIcon -eq (Join-Path $installRoot 'kinamoci.ico')) 'アイコン'
     foreach ($f in 'scripts\uninstall.ps1', 'scripts\status.ps1', 'scripts\common.ps1', 'scripts\server.ps1', 'scripts\appentry.ps1',
-        'recovery\recover.cmd', 'recovery\recover.ps1', 'docs\recovery.md', 'licenses\data\NOTICE', 'licenses\SOURCE.txt', 'data\sudachi.kmdic', 'data\zipcode.kmdic', 'data\english.kmdic', 'data\english-wiki.kmdic', 'data\english-wiktionary.kmdic', 'data\names.kmdic', 'data\literature.kmdic', 'data\otaku.kmdic', 'data\lm.kmlm', 'data\typed-lang.tsv', 'data\wikipedia-spellings.tsv', 'data\zenz.gguf', 'data\zenz.gguf.meta.json') {
+        'recovery\recover.cmd', 'recovery\recover.ps1', 'docs\recovery.md', 'licenses\data\NOTICE', 'licenses\SOURCE.txt', 'data\sudachi.kmdic', 'data\jmdict.kmdic', 'data\zipcode.kmdic', 'data\english.kmdic', 'data\english-wiki.kmdic', 'data\english-wiktionary.kmdic', 'data\names.kmdic', 'data\literature.kmdic', 'data\otaku.kmdic', 'data\lm.kmlm', 'data\typed-lang.tsv', 'data\wikipedia-spellings.tsv', 'data\zenz.gguf', 'data\zenz.gguf.meta.json') {
         Check (Test-Path -LiteralPath (Join-Path $installRoot $f)) "コピーした: $f"
     }
     $dll = Get-Content -LiteralPath (Join-Path $tmp 'registered.txt') -TotalCount 1
@@ -269,7 +269,7 @@ try {
     Check (Test-Path -LiteralPath (Join-Path $tmp 'KinaMoci-setup.log')) '記録が残る'
     Check ($script:output -match '\[admin\]') '記録に、昇格した側の分も入る'
     $details = Get-Details
-    foreach ($line in 'LOG check-files', 'LOG check-ime', 'LOG admin-ok', 'LOG same kinamoci_tsf.dll', 'DATA 1/15, LOG same base-mozc.kmdic', 'DATA 11/15, LOG same lm.kmlm', 'DATA 15/15, LOG same zenz.gguf.meta.json',
+    foreach ($line in 'LOG check-files', 'LOG check-ime', 'LOG admin-ok', 'LOG same kinamoci_tsf.dll', 'DATA 1/16, LOG same base-mozc.kmdic', 'DATA 12/16, LOG same lm.kmlm', 'DATA 16/16, LOG same zenz.gguf.meta.json',
         'LOG reg-com, LOG reg-tip, LOG reg-profile, LOG reg-category', 'LOG task-on', 'LOG entry', 'LOG shortcut-recovery, LOG shortcut-settings', 'LOG server-running') {
         Check ($details.Contains($line)) "記録の欄: $line"
     }
@@ -404,7 +404,7 @@ try {
     Check ((Get-Details).Contains('LOG old-removed 3')) "消した数を知らせる: $(Get-Details)"
     Check (@($notVersions | Where-Object { -not (Test-Path -LiteralPath $_) }).Count -eq 0) '版のフォルダでないものは残す'
     Remove-Item -LiteralPath $notVersions -Recurse -Force
-    Check (@('data\sudachi.kmdic', 'scripts\uninstall.ps1', 'recovery\recover.ps1', 'docs\recovery.md', 'licenses\data\NOTICE' | Where-Object { -not (Test-Path -LiteralPath (Join-Path $installRoot $_)) }).Count -eq 0) '辞書・解除・復旧・文書・ライセンスは残る'
+    Check (@('data\sudachi.kmdic', 'data\jmdict.kmdic', 'scripts\uninstall.ps1', 'recovery\recover.ps1', 'docs\recovery.md', 'licenses\data\NOTICE' | Where-Object { -not (Test-Path -LiteralPath (Join-Path $installRoot $_)) }).Count -eq 0) '辞書・解除・復旧・文書・ライセンスは残る'
 
     # 使用中の版。読み込まれている DLL と同じで、読めるが、書き換えられない
     $used = New-OldVersion '0123456789ab' 9
