@@ -20,6 +20,7 @@ use std::path::Path;
 
 use kinamoci_core::imported::{Cost, MAX_READING_CHARS, MAX_SURFACE_CHARS};
 use kinamoci_core::ranked::RankedWord;
+use kinamoci_dict::ngram::NgramModel;
 use kinamoci_dict::{Connection, Dictionary, DictionaryBuilder, Entry, kana};
 
 /// パックの版の一覧(`data/packs/versions.toml`)から、`name` の版を読む。書かれていなければ `None`。
@@ -352,6 +353,19 @@ pub fn build(
     Ok(report)
 }
 
+/// `titles`(人の記事の題)にある表記の、言語モデルの語。`読み<TAB>表記` の形で、順番を固定して返す。
+pub fn people_in(titles: &std::collections::HashSet<&str>, model: &NgramModel) -> Vec<String> {
+    model.prepare_reading_index();
+    let mut found: Vec<String> = model
+        .words_with_reading_prefix("")
+        .filter(|w| titles.contains(w.surface))
+        .map(|w| format!("{}\t{}", w.reading, w.surface))
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -362,6 +376,21 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn people_are_the_words_with_a_person_title() {
+        let words = [("架空太郎", "かくうたろう"), ("天気", "てんき")];
+        let mut vocab = ["<unk>", "<s>", "</s>"].map(String::from).to_vec();
+        vocab.extend(
+            words
+                .iter()
+                .map(|(s, r)| kinamoci_dict::ngram::vocab_key(s, r)),
+        );
+        let builder = kinamoci_dict::ngram::NgramBuilder::new(vocab).unwrap();
+        let model = NgramModel::from_bytes(builder.build().unwrap()).unwrap();
+        let titles = ["架空太郎", "架空花子"].into_iter().collect();
+        assert_eq!(people_in(&titles, &model), ["かくうたろう\t架空太郎"]);
     }
 
     #[test]

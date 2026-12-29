@@ -34,6 +34,7 @@ use std::error::Error;
 use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
+use kinamoci_dict::ngram::NgramModel;
 use kinamoci_dict::{Connection, ConnectionBuilder, Dictionary, DictionaryBuilder, Entry, kana};
 
 /// KinaMoci の辞書を作る・調べる
@@ -45,6 +46,8 @@ struct Cli {
 }
 
 #[derive(Subcommand)]
+// 1 回だけ作る値なので、大きさはそのままにする
+#[allow(clippy::large_enum_variant)]
 enum Command {
     /// Mozc の辞書から、基本の辞書(base-mozc.kmdic)と連接表(mozc.kmcon)を作る
     ImportMozc {
@@ -196,6 +199,13 @@ enum Command {
         /// ライセンスの違う元データを混ぜて、1 つのライセンスで配るときに使う(分野のパック。`docs/packs.md`)
         #[arg(long)]
         license: Option<String>,
+        /// 人の記事の題の一覧(1 行に 1 つ)。`--people-words` の言語モデルにある語のうち、題にあるものを、
+        /// META の `people` に入れる。予測は、この人名を出さない(固有名詞パックで使う)
+        #[arg(long, value_name = "FILE", requires = "people_words")]
+        people: Option<PathBuf>,
+        /// `--people` と突き合わせる言語モデル(.kmlm)
+        #[arg(long, value_name = "FILE")]
+        people_words: Option<PathBuf>,
         /// 基本の辞書。ここにある語(読みと表記が同じ)は、パックに入れない。何度でも指定できる
         #[arg(long = "base", default_value = "build/base-mozc.kmdic")]
         bases: Vec<PathBuf>,
@@ -369,6 +379,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             domain,
             description,
             license,
+            people,
+            people_words,
             bases,
             connection,
             extra_cost,
@@ -385,6 +397,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             domain: &domain,
             description: &description,
             license: license.as_deref(),
+            people: people.as_deref().zip(people_words.as_deref()),
             bases: &bases,
             connection: &connection,
             extra_cost,
@@ -556,6 +569,7 @@ struct BuildPackArgs<'a> {
     domain: &'a str,
     description: &'a str,
     license: Option<&'a str>,
+    people: Option<(&'a Path, &'a Path)>,
     bases: &'a [PathBuf],
     connection: &'a Path,
     extra_cost: i16,
@@ -592,6 +606,17 @@ fn build_pack(args: &BuildPackArgs) -> Result<(), Box<dyn Error>> {
     if let Some(license) = args.license {
         let mut value: serde_json::Value = serde_json::from_str(&meta)?;
         value["license"] = license.into();
+        meta = value.to_string();
+    }
+    if let Some((titles, model)) = args.people {
+        let titles = std::fs::read_to_string(titles)
+            .map_err(|e| format!("{} を読めません: {e}", titles.display()))?;
+        let model = NgramModel::open(model)
+            .map_err(|e| format!("{} を開けません: {e}", model.display()))?;
+        let people = pack::people_in(&titles.lines().collect(), &model);
+        println!("予測に出さない人名     {}", people.len());
+        let mut value: serde_json::Value = serde_json::from_str(&meta)?;
+        value["people"] = people.into();
         meta = value.to_string();
     }
     if let Some(version) = pack::version_of(args.versions, args.name)? {

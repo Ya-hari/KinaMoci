@@ -144,6 +144,38 @@ def titles(args) -> None:
     print(f"使える題 {articles} 記事 → {len(best)} 語(よみあり {sum(1 for v in best.values() if v[1])})")
 
 
+# 成人向けの出演者の分類。当たった分類は adult.tsv の 2 列目に書くので、増やすときは目で見る
+ADULT = re.compile(r"AV女優|AV男優|ポルノ女優|ポルノ男優|ポルノ俳優|アダルトモデル|ストリッパー|アダルトビデオ(関連)?の?人物")
+
+
+def adult_part(out: Path) -> None:
+    """標準入力の記事から、成人向けの出演者の項目の題と、当たった分類を書き出す。"""
+    import json
+
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        for line in sys.stdin:
+            if '"category"' not in line:
+                continue
+            doc = json.loads(line)
+            title = doc.get("namespace") == 0 and clean_title(doc["title"])
+            found = [c for c in doc.get("category") or [] if ADULT.search(c)]
+            if title and found:
+                f.write(f"{title}\t{','.join(found)}\n")
+
+
+def adult(args) -> None:
+    parts = args.out / "adult-parts"
+    parts.mkdir(parents=True, exist_ok=True)
+    filter_command = f"{sys.executable} {__file__} --out {args.out} adult-part {parts}/$FILE"
+    with subprocess.Popen(["zcat", str(args.dump)], stdout=subprocess.PIPE) as zcat:
+        subprocess.run(["split", "-n", f"r/{args.jobs | 1}", "--filter", filter_command, "-", "a"], stdin=zcat.stdout, check=True)
+    if zcat.returncode != 0:
+        sys.exit("ダンプを最後まで読めませんでした")
+    lines = sorted({line for path in parts.iterdir() for line in open(path, encoding="utf-8")})
+    (args.out / "adult.tsv").write_text("".join(lines), encoding="utf-8", newline="\n")
+    print(f"成人向けの出演者の項目: {len(lines)}")
+
+
 # ---- 数える
 
 TITLES: set = set()
@@ -474,6 +506,11 @@ def main() -> None:
     p.add_argument("--jobs", type=int, default=7)
     p = sub.add_parser("titles-part")
     p.add_argument("path", type=Path)
+    p = sub.add_parser("adult")
+    p.add_argument("dump", type=Path)
+    p.add_argument("--jobs", type=int, default=7)
+    p = sub.add_parser("adult-part")
+    p.add_argument("path", type=Path)
     p = sub.add_parser("count")
     p.add_argument("--sentences", type=Path, default=ROOT / "work/corpus/wiki/sentences")
     p.add_argument("--jobs", type=int, default=1, help="並べて動かす数(1 つにつき、CPU 1.5 個ほど)")
@@ -491,6 +528,10 @@ def main() -> None:
         titles(args)
     elif args.command == "titles-part":
         titles_part(args.path)
+    elif args.command == "adult":
+        adult(args)
+    elif args.command == "adult-part":
+        adult_part(args.path)
     elif args.command == "count":
         count(args)
     elif args.command == "report":

@@ -104,11 +104,23 @@ def main() -> None:
     p.add_argument("--mozc", type=pathlib.Path, default=ROOT / "work/sources/mozc/src/data/dictionary_oss")
     p.add_argument("--drop", type=pathlib.Path, nargs="*", default=[], help="入れない語。よみ<TAB>表記 の一覧か、kinamoci-eval --save の結果(1 位に出た語を外す)")
     p.add_argument("--exclude", type=pathlib.Path, default=ROOT / "data/packs/names-exclude.tsv", help="性に関する語の一覧(表記<TAB>基準)")
+    p.add_argument("--adult", type=pathlib.Path, help="入れない成人向けの出演者(scripts/corpus/wiki_names.py adult の adult.tsv。add で必須)")
+    p.add_argument("--people", type=pathlib.Path, help="人の記事の題の一覧を書く(build-pack --people に渡す)")
+    p.add_argument("--jmdict", type=pathlib.Path, default=ROOT / "work/packs/jmdict-words.tsv", help="--people で、人名と見ない普通の語(scripts/packs/jmdict.py の結果)")
     p.add_argument("--words", type=pathlib.Path, help="書いた語を、kinamoci-eval に渡すテストセットの形でも書く")
     p.add_argument("--misread", type=pathlib.Path, help="読みが違うと見て外した語を、理由と一緒に書く")
     p.add_argument("--same-reading", type=int, default=0, help="add で、同じ読みの語が今の辞書にある語のコストに足す値(有名な人の名前が、同じ読みの別の人に負けないように)")
     p.add_argument("--without-other", action="store_true", help="種類の分からない語(そのほか・種類なし)を入れない")
     args = p.parse_args()
+    if args.what == "add" and not args.adult:
+        p.error("add には --adult が要る(成人向けの出演者を入れないため)")
+    adult = {r[0] for r in rows(args.adult)} if args.adult else set()
+    if args.people:
+        # 芸名と同じ字の普通の語(「くじら」など)は、人名と見ない
+        common = {r[0] for r in rows(args.jmdict) if "固有名詞" not in r[2]}
+        # 出演者の記事は、グループ名のように、人名に分類されないものも入れる
+        people = {r[0] for r in rows(args.data / "titles.tsv") if r[2] == "人名"} | adult
+        args.people.write_text("".join(t + "\n" for t in sorted(people - common)), encoding="utf-8", newline="\n")
 
     names = [line.split(" ", 1) for line in open(args.mozc / "id.def", encoding="utf-8")]
     find = lambda head: next(number for number, name in names if name.startswith(head))
@@ -141,6 +153,9 @@ def main() -> None:
             if args.without_other and kind not in POS and kind != "作品名":
                 continue
             if int(n) >= args.cut and not doubt and (reading, surface) not in drop:
+                if surface in adult:
+                    excluded["成人向けの出演者"] += 1
+                    continue
                 if surface in exclude:
                     excluded[exclude[surface]] += 1
                     continue
@@ -169,7 +184,7 @@ def main() -> None:
     if args.misread:
         with open(args.misread, "w", encoding="utf-8", newline="\n") as f:
             f.writelines("\t".join(r) + "\n" for r in wrong)
-    print(f"性に関する語として外した語: {sum(excluded.values())} {dict(excluded)}")
+    print(f"性に関する語と出演者として外した語: {sum(excluded.values())} {dict(excluded)}")
     print(f"読みが違うと見て外した語: {len(wrong)} {dict(collections.Counter(r[0] for r in wrong))}")
     print(f"{args.what} {args.cut} 回以上: {len(out)} 語")
 
