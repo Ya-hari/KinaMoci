@@ -86,7 +86,7 @@ kinamoci-dictool licenses build/*.kmdic --notices-dir dist/notices   # 同梱が
 
 ## これから使う元データのライセンス
 
-1.1.0 で使う予定([計画](dictionary-plan-110.md))の Wiktionary と JMdict の条件(2026-12-28 に、配布元のページを読んで確かめた)。**データは、まだ取り込んでいない。** 法律の専門家には見てもらっていない。
+1.1.0 で使う予定([計画](dictionary-plan-110.md))の Wiktionary と JMdict の条件(2026-12-28 に、配布元のページを読んで確かめた)。取り込む道具は [lexicon.md](lexicon.md)。**辞書パックには、まだ入れていない。** 法律の専門家には見てもらっていない。
 
 | | Wiktionary | JMdict |
 |---|---|---|

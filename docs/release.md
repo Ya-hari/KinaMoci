@@ -3,7 +3,7 @@
 ## 流れ
 
 1. `main` にマージすると、[release-please](https://github.com/googleapis/release-please) がリリースの PR を作る(または更新する)。版と `CHANGELOG.md` は、Conventional Commits の題から決まる
-   - **マイナー版(1.2.0、1.3.0…)を出す前に、JMdict を最新の版に新しくする**(JMdict を取り込んだあとの版から。ライセンスの条件。[packs.md](packs.md#これから使う元データのライセンス))
+   - **マイナー版(1.2.0、1.3.0…)を出す前に、JMdict を最新の版に新しくする**(JMdict を取り込んだあとの版から。ライセンスの条件。[packs.md](packs.md#これから使う元データのライセンス)。取得は `JMDICT_UPDATE=1 bash scripts/fetch/jmdict.sh`、作り方は [lexicon.md](lexicon.md))
 2. その PR をマージすると、タグとリリースができる(0.x でも、Pre-release にしない正式なリリース。`release-please-config.json` の `prerelease`)
 3. 同じワークフロー([release.yml](../.github/workflows/release.yml))が、Windows でビルドして、zip・`setup.exe`・`SHA256SUMS.txt`・ビルドの証明を付ける。証明の束(sigstore の bundle)も `KinaMoci-<版>.sigstore.json` として添付する(1 つの束が zip と setup.exe の両方を含む)。設定画面の更新の確かめ(0.6.0 から)は、GitHub に聞かずに、この束で本物かを確かめる
 4. 同じワークフローの `package-linux` が、Ubuntu でビルドして、Linux 版(`kinamoci-<版>-linux-x86_64.tar.zst` と `.tar.zst.sha256`)とビルドの証明を付ける。作り方は [build-linux-package](../.github/actions/build-linux-package/action.yml)
