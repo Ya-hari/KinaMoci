@@ -221,6 +221,37 @@ notices = ["NOTICE.txt"]
 # - PDL1.0 は CC BY 4.0 と互換と書かれているので、CC BY-SA 4.0 の JMdict と混ぜて、全体を CC BY-SA 4.0 で配れる
 # - SPDX の PDL-1.0 は別のライセンス(Public Documentation License)なので、LicenseRef を付けて書く
 
+[sources.wikidata]
+name = "Wikidata(薬・病気・体の部位・検査の、日本語の名前だけを使う)"
+homepage = "https://www.wikidata.org/"
+revision = "2026-12-29"  # 毎日変わるので、取った日
+license = "CC0-1.0"
+attribution = """
+Wikidata(https://www.wikidata.org/)の、薬・病気・体の部位・検査の項目の日本語の名前。CC0 1.0。
+名前を取り出し、選んで、KinaMoci の辞書の形に加工した。"""
+notices = ["NOTICE.txt"]
+
+[sources.mhlw-ippan]
+name = "一般名処方マスタ(厚生労働省。薬の成分名だけを使う)"
+homepage = "https://www.mhlw.go.jp/seisakunitsuite/bunya/kenkou_iryou/iryouhoken/shohosen_260401.html"
+revision = "2026-12-04"  # sha256 は scripts/fetch/medical.sha256
+license = "LicenseRef-PDL-1.0"
+attribution = """
+出典: 「処方箋に記載する一般名処方の標準的な記載(一般名処方マスタ)」(厚生労働省、2026-12-04 版と、バイオ後続品の 2026-11-13 版。https://www.mhlw.go.jp/)を加工して作成
+公共データ利用規約(第1.0版)(PDL1.0。https://www.digital.go.jp/resources/open_data/public_data_license_v1.0)
+成分名だけを取り出し、剤形・量・塩や水和物の名前を外して、KinaMoci の辞書の形に加工した。"""
+notices = ["NOTICE.txt"]
+
+[sources.manbyo]
+name = "万病辞書(信頼度 A・B の語だけを使う)"
+homepage = "https://sociocom.naist.jp/manbyou-dic/"
+revision = "2021-06"  # sha256 は scripts/fetch/medical.sha256
+license = "CC-BY-4.0"
+attribution = """
+万病辞書 2021-06 版(奈良先端科学技術大学院大学 ソーシャル・コンピューティング研究室。https://sociocom.naist.jp/manbyou-dic/)。CC BY 4.0。
+信頼度 A・B の語のうち、よみがほかの元データと合うものを選んで、KinaMoci の辞書の形に加工した。"""
+notices = ["NOTICE.txt"]
+
 [sources.wiktionary-ja]
 name = "Wiktionary 日本語版(pages-articles のダンプ。見出し・よみ・品詞だけを使う)"
 homepage = "https://dumps.wikimedia.org/jawiktionary/"

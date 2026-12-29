@@ -224,6 +224,7 @@ Issue と Pull Request を歓迎します。貢献は、MIT OR Apache-2.0 で受
 | SudachiDict(core の small_lex・core_lex) | Apache-2.0(UniDic の一部は BSD-3-Clause) | 配布するときは、LICENSE-2.0.txt と LEGAL の文面を同梱する。LEGAL には UniDic・NEologd とその元データ(はてなキーワード・郵便番号データなど)の表示がある |
 | Wikipedia 英語版(語の一覧とつづりの表) | CC-BY-SA-4.0 | よく使われる語の一覧(`data/english/wikipedia-words.tsv`)と、その辞書パック `english-wiki`、英語のつづりの表(`data/english/wikipedia-spellings.tsv`。日本語版の題も使う)。コードや、ほかの英単語の辞書とは別のファイルにする |
 | JMdict(EDRDG) | CC-BY-SA-4.0 | ふつうの言葉の一覧(`data/packs/jmdict.tsv`)と IT の言葉の一覧(`data/packs/it.tsv`)と、その辞書パック `jmdict`・`it`。ほかの辞書とは別のファイルにする |
+| Wikidata・一般名処方マスタ・万病辞書 | CC0-1.0・PDL1.0・CC-BY-4.0 | JMdict の医学の語と合わせた一覧(`data/packs/medical.tsv`)と、その辞書パック `medical`。パックの全体は CC BY-SA 4.0 で配る |
 | 法令用語日英標準対訳辞書(法務省) | PDL1.0(公共データ利用規約) | JMdict の法律の語と合わせた一覧(`data/packs/law.tsv`)と、その辞書パック `law`。パックの全体は CC BY-SA 4.0 で配る |
 | Wiktionary 英語版(英単語の一覧) | CC-BY-SA-4.0 | ふつうの英単語と変化形の一覧(`data/english/wiktionary-words.tsv`)と、その辞書パック `english-wiktionary`。ほかの英単語の辞書とは別のファイルにする |
 | Wikipedia 日本語版(CirrusSearch のダンプ) | CC-BY-SA-4.0 | ここから作るデータ(n-gram、固有名詞パックなど)も CC BY-SA として扱い、base とは別のパックにする。コーパスと評価セットは、リポジトリに入れない。配布するときは、執筆者の表示(sources.toml の attribution)を同梱する |

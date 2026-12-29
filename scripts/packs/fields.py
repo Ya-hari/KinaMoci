@@ -20,12 +20,13 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import medical  # noqa: E402
 from lexicon import KANA, ROOT, full_width, hiragana, read_words  # noqa: E402
 from words import BAD, CLEARLY, KANJI, POS, SAME_READING, cost_line, load_counts, mozc_words, variant  # noqa: E402
 
 # 名詞でない終わり方(「〜する」「〜により」など)
 PHRASE = re.compile(r"(?:[うくすつぬぶむるただなにはのとでがを]|ない|から|より|して|及び|又は|場合|限り|者は)$")
-FIELDS = {"law": "law", "it": "it"}  # パックの ID → JMdict の分野の印
+FIELDS = {"law": "law", "it": "it", "medical": "medical"}  # パックの ID → JMdict の分野の印
 
 
 def law_terms(path) -> dict:
@@ -46,6 +47,9 @@ def main() -> None:
     p.add_argument("--words", type=pathlib.Path, help="書いた語を、kinamoci-eval に渡す形でも書く")
     p.add_argument("--jmdict", type=pathlib.Path, default=ROOT / "work/packs/jmdict-words.tsv")
     p.add_argument("--law-terms", type=pathlib.Path, default=ROOT / "work/sources/law-terms/law-terms.csv")
+    p.add_argument("--medical", type=pathlib.Path, default=ROOT / "work/sources/medical", help="scripts/fetch/medical.sh の出力先")
+    p.add_argument("--wiktionary", type=pathlib.Path, nargs="*", default=[ROOT / "work/packs/wiktionary-ja-words.tsv", ROOT / "work/packs/wiktionary-en-words.tsv"])
+    p.add_argument("--titles", type=pathlib.Path, default=ROOT / "work/corpus/wiki-names/titles.tsv", help="Wikipedia の題とよみ")
     p.add_argument("--counts", type=pathlib.Path, default=ROOT / "work/corpus/lexicon/counts")
     p.add_argument("--mozc", type=pathlib.Path, default=ROOT / "work/sources/mozc/src/data/dictionary_oss")
     p.add_argument("--sudachi", type=pathlib.Path, default=ROOT / "work/sources/sudachi")
@@ -77,6 +81,8 @@ def main() -> None:
     jmdict = read_words(args.jmdict)
     why: collections.Counter = collections.Counter()
     words = law_terms(args.law_terms) if args.what == "law" else {}
+    if args.what == "medical":
+        words = medical.readings(args.medical, args.jmdict, args.wiktionary, args.titles, known)
     for key, (pos, flags, fields) in jmdict.items():
         if FIELDS[args.what] in fields and "固有名詞" not in pos and not BAD & set(flags) and {"名詞", "サ変"} & set(pos):
             words.setdefault(key, "jmdict")

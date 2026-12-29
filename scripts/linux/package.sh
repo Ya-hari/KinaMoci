@@ -56,6 +56,7 @@ DATA_FILES=(
     otaku.kmdic
     law.kmdic
     it.kmdic
+    medical.kmdic
     mozc.kmcon
     lm.kmlm
     typed-lang.tsv

@@ -117,6 +117,8 @@ scripts/release/insert-contributors.sh notes.md contributors.md > notes-new.md
 
 IT のパック(`it.kmdic`)も、`data/packs/it.tsv` から同じように作る(`--source jmdict` だけ。`--extra-cost -2000`)。
 
+医療のパック(`medical.kmdic`)も、`data/packs/medical.tsv` から作る(`--source` を `jmdict`・`wikidata`・`mhlw-ippan`・`manbyo` の 4 つと、`--license CC-BY-SA-4.0`・`--extra-cost -2000`)。
+
 英単語の辞書パック(`english.kmdic`)は、リリースのビルドで、EJDict-hand を取得して作る(`scripts/fetch/ejdict.sh` → `kinamoci-dictool import-ejdict` → `build-pack`)。活用形と、自作の技術用語(`data/english/terms.txt`)も入るので、`build-pack` には `--source ejdict --source kinamoci-terms` の 2 つを渡す。版は `sources.toml` のコミットの SHA で固定し、sha256 を確かめるので、毎回同じものになる。作り方は [english-pack.md](english-pack.md)。
 
 英語版 Wikipedia の語(`english-wiki.kmdic`)と英語版 Wiktionary の語(`english-wiktionary.kmdic`)は、リポジトリの `data/english/wikipedia-words.tsv` と `wiktionary-words.tsv` から作る(ネットワークなし。[english-pack.md](english-pack.md))。

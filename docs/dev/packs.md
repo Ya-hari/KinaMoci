@@ -20,7 +20,7 @@
 
 ### パックの版
 
-あとから入れられるパック(`names`・`literature`・`otaku`・`law`・`it`)の版は、`data/packs/versions.toml` に書く。`build-pack` が、`--name` の版を META の `pack_version` に入れる。書かれていない META は、版 1 と読む(版を足す前に作った `names-v1` の `names.kmdic`)。
+あとから入れられるパック(`names`・`literature`・`otaku`・`law`・`it`・`medical`)の版は、`data/packs/versions.toml` に書く。`build-pack` が、`--name` の版を META の `pack_version` に入れる。書かれていない META は、版 1 と読む(版を足す前に作った `names-v1` の `names.kmdic`)。
 
 **中身(語・コスト・作り方)を変えたら、版を 1 増やす。** サーバーは、本体のものと、あとから入れたもの([pkg.md](pkg.md))の、版の新しいほうを使う。増やし忘れると、本体を更新しても、同じ版のどちらが新しいかがわからない。
 
@@ -262,11 +262,11 @@ scripts/corpus/oov-report.sh          # VM で。work/oov-report-<名前>.txt �
 python3 -I scripts/packs/words.py jmdict --cut 10 --drop work/packs/now*.json --exclude data/packs/jmdict-exclude.tsv -o work/packs/jmdict.tsv
 ```
 
-### 分野のパック(法律・IT。2026-12-29)
+### 分野のパック(法律・IT・医療。2026-12-29)
 
 決まり(どの分野も同じ):
 
-- **既定はオフ。** 分野ごとに別のパックで、使う人だけがオンにする(設定 `packs.law`・`packs.it`)。オフの間、変換器はこのパックを引かない。打ち間違いを直す処理は、オンでも使わない
+- **既定はオフ。** 分野ごとに別のパックで、使う人だけがオンにする(設定 `packs.law`・`packs.it`・`packs.medical`)。オフの間、変換器はこのパックを引かない。打ち間違いを直す処理は、オンでも使わない
 - 1 つのパックに、ライセンスの違う元データを混ぜる(「違うものを混ぜない」の例外。持ち主の決定、2026-12-29)。使う元データは CC BY-SA 4.0 に取り込めるものだけで、**全体を CC BY-SA 4.0 で配る**(`build-pack --license`)。語ごとの出典は、TSV の 6 列目と、辞書の中の出典の番号に残す
 
 法律(`law`):
@@ -317,6 +317,41 @@ IT(`it`):
 - 直る例: 「隠線消去」(オフでは「飲泉消去」)、「机上検査」(「騎乗検査」)、「干渉電力」(「鑑賞電力」)、「入出力節」(「入出力説」)、「右大括弧」(「右大かっこ」)
 - 速さ(300 問、交互に 3 回)は、差がない(p99 は 15.4〜17.6 ms で重なる)
 - 作り直し方は、法律と同じで、`fields.py it`(`--exclude` はなし)
+
+医療(`medical`):
+
+- JMdict の医学の語、Wikidata の薬・病気・体の部位・検査の名前、一般名処方マスタの成分名、万病辞書の信頼度 A・B の語から選んだ **3,594 語**(約 340 KB)。内訳は Wikidata 2,297、JMdict 786、万病辞書 474、一般名処方 37。もとの表は [data/packs/medical.tsv](../../data/packs/medical.tsv)
+- **よみは、自動で付けたものをそのまま使わない。** かなだけの名前か、別々の元データの 2 つ以上が同じよみか、1 つの元データのよみが今の辞書の語をつないだよみと同じときだけ使う([medical.py](../../scripts/packs/medical.py))
+- Wikidata は正式な名前だけを使う(別名には、俗語や差別の言葉が混ざった)。生き物の分類の名前(「〜科」)と、万病辞書の所見の言い回し(「下痢なし」)は外す
+- ふつうの語に勝ってしまう語などは、[medical-exclude.tsv](../../data/packs/medical-exclude.tsv) で外す
+- 打ち間違いの直しは、このパックの語を直し先にしない。薬と病名を別の名前に変えない守り(`data/medical/names.tsv`)も、そのまま効く
+
+オンにしたときの 1 位(オフのときは、全部の問題で、パックなしと同じ):
+
+| 問題集 | オフ | オン |
+|---|---:|---:|
+| `my.tsv`(146) | 76.03% | 76.03% |
+| wiki の dev(2000)・test(2000) | 55.15%・53.90% | 55.15%・53.95% |
+| 普段の文(Tatoeba、10000) | 69.50% | 同じ |
+| 英語まじり(397)・日本語(323) | 79.60%・91.33% | 同じ |
+| 医療の問題集(手で書いた 200 問) | 変わらない | 変わらない |
+| 医療の候補の語だけを打つ(8,373) | 57.73% | 95.35% |
+
+- **手で書いた医療の問題集では、1 位も順位も 1 問も変わらない。** 効くのは、薬の成分名や体の部位のような、細かい名前
+- 直る例: 「意図振戦」(オフでは「いと新鮮」)、「冠状静脈」(「感情静脈」)、「抗血液凝固薬」(「抗血液凝固役」)、「ランドルト環」(「ランドルト感」)
+- 悪くなった例: dev の 1 問で「納会」が「脳回」になった(もとも、正解の「能解」ではない)
+- 打ち間違いの問題(50 問)は、出る文字がオンとオフで同じ。パックの語を正しく打った 1,000 語で、別の薬の名前が出た例はない(違う字が出た 15 件は、「肺腺癌」と「肺腺がん」のような書き方の違いと、近い語)
+- 速さ(300 問、交互に 3 回)は、差がない(p99 は 15.5〜18.1 ms で重なる)
+
+作り直すとき:
+
+```sh
+bash scripts/fetch/medical.sh; bash scripts/fetch/jmdict.sh; python3 -I scripts/packs/jmdict.py
+# Wiktionary の語の一覧と、Wikipedia の題とよみ(work/corpus/wiki-names/titles.tsv)も要る
+python3 -I scripts/packs/fields.py medical --words work/packs/medical-words.tsv -o work/packs/medical.tsv
+# medical-words.tsv を、今の辞書の kinamoci-eval --save で work/packs/medical-now.json に書く
+python3 -I scripts/packs/fields.py medical --drop work/packs/medical-now.json --exclude data/packs/medical-exclude.tsv -o work/packs/medical.tsv
+```
 
 ### 文学(青空文庫のルビ。2026-12-27)
 

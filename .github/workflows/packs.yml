@@ -108,6 +108,10 @@ jobs:
             --source jmdict --name it --domain it --description "JMdict から選んだ、IT の言葉" \
             --extra-cost -2000 --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic \
             --connection build/mozc.kmcon -o build/it.kmdic
+          target/release/kinamoci-dictool build-pack data/packs/medical.tsv \
+            --source jmdict --source wikidata --source mhlw-ippan --source manbyo --name medical --domain medical --description "薬・病気・体の部位・検査の名前" \
+            --license CC-BY-SA-4.0 --extra-cost -2000 --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic \
+            --connection build/mozc.kmcon -o build/medical.kmdic
       # CI では作れない(Wikipedia のコーパスが要る)ので、専用のリリースと同じものを取る。
       # リリースから落とすとダウンロード数に混ざるので、成果物があれば、それを使う(scripts/release/get_assets.py)
       - name: 固有名詞パックを取得して、照合する
@@ -151,7 +155,7 @@ jobs:
         id: index
         run: |
           set -euo pipefail
-          target/release/kinamoci-dictool pack-entries build/names.kmdic build/literature.kmdic build/otaku.kmdic build/law.kmdic build/it.kmdic > entries.json
+          target/release/kinamoci-dictool pack-entries build/names.kmdic build/literature.kmdic build/otaku.kmdic build/law.kmdic build/it.kmdic build/medical.kmdic > entries.json
           python3 scripts/packs/index.py --track "$TRACK" --entries entries.json --files build --previous previous \
             --released "$RELEASED" --out dist --notes notes.md | tee -a "$GITHUB_OUTPUT"
           cat dist/index.json

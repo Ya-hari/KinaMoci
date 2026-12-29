@@ -92,6 +92,22 @@ KinaMoci のリポジトリと実行ファイルに含まれる、第三者の�
 - 出典と条件は、上の「JMdict」と同じ(EDRDG。CC BY-SA 4.0。**KinaMoci のコードとは別のライセンス**)。KinaMoci が加工しています
 - 無保証です。EDRDG の関与や許可を示すものではありません
 
+## 医療のパック(`medical.kmdic`)
+
+**このファイルと、もとの一覧は、KinaMoci のコード(MIT OR Apache-2.0)とは別のライセンスです。**
+
+- 対象: [data/packs/medical.tsv](data/packs/medical.tsv) と、そこから作った、配布するパッケージの `data\medical.kmdic`
+- 中身: 薬・病気・体の部位・検査の名前の、表記とよみ。どの語がどこから来たかは、`medical.tsv` の 6 列目にあります
+- 元データ:
+  - JMdict(EDRDG)。出典と条件は、上の「JMdict」と同じ(CC BY-SA 4.0)
+  - Wikidata(<https://www.wikidata.org/>)の日本語の名前。[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/deed.ja)。2026-12-29 に取得
+  - 「処方箋に記載する一般名処方の標準的な記載(一般名処方マスタ)」(厚生労働省、2026-12-04 版と 2026-11-13 版。<https://www.mhlw.go.jp/>)を加工して作成。[公共データ利用規約(第1.0版)](https://www.digital.go.jp/resources/open_data/public_data_license_v1.0)
+  - 万病辞書 2021-06 版(奈良先端科学技術大学院大学 ソーシャル・コンピューティング研究室。<https://sociocom.naist.jp/manbyou-dic/>)の信頼度 A・B の語。[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.ja)
+- よみは、今の辞書、JMdict、Wiktionary、Wikipedia の題、万病辞書を突き合わせて確かめています
+- 変更: KinaMoci が加工しています。今の辞書にある語、今の変換で 1 位に出る語などを除き、品詞とコストを付けています
+- ライセンス: パックの全体を Creative Commons 表示-継承 4.0 国際(CC BY-SA 4.0)で配ります。<https://creativecommons.org/licenses/by-sa/4.0/deed.ja>
+- 診療や調剤の判断に使うものではありません。無保証です。元データの作者や厚生労働省の関与や許可を示すものではありません
+
 ## 青空文庫(文学パック)
 
 - 対象: [data/packs/literature.tsv](data/packs/literature.tsv) と、配布するパッケージの `data\literature.kmdic`
