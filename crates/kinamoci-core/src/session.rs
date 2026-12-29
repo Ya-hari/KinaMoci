@@ -334,6 +334,12 @@ const BREAK_CONTEXT: usize = 10;
 /// 値は評価で決めた(`docs/accuracy-baseline.md` の英語まじりと、Tatoeba の日本語だけの文)。
 const SHORT_WORD_MARGIN: f64 = 3000.0;
 
+/// 中の切れ目をまたぐ英単語や、続くかなの前の英単語を探すときの、打った字の長さの上限。
+const LONG_WORD: usize = 16;
+
+/// 前の切れ目をやめて長い英単語にするのに要る、点の差(前の切れ目のあとが、かなだけで読めるとき)。
+const LONG_WORD_MARGIN: f64 = 5000.0;
+
 /// よく使う IT の英単語(`root` `set`)の一覧。英単語の辞書に、もとからある語。
 const COMMON_IT_WORDS: &str = include_str!("../../../data/english/common-it.txt");
 
@@ -554,7 +560,7 @@ impl InputBuffer {
             return;
         }
         let saved = std::mem::take(&mut self.fix);
-        let typing_english = self.english_tail(converter).is_some();
+        let typing_english = self.typed_tail(converter).is_some();
         self.fix = saved;
         if typing_english {
             self.clear_fix();
@@ -1038,7 +1044,9 @@ impl InputBuffer {
         let mut pending = pending_of(self);
         let mut scored = false;
         // 英単語を打っている途中なら、その中では切らない(`test|in` と切ると、`testing` にならない)
-        let typing = self.english_tail(converter).map(|(start, _)| start);
+        let typing = self.typed_tail(converter).map(|(start, _)| start);
+        // その部分が、できている英単語の中から始まるなら、その語の終わりまでは切ってよい(`advanced|dayo`)
+        let inside = typing.and_then(|start| self.starts_inside_word(converter, start));
         for p in from..len {
             if !pending[p]
                 || !self.raw[p - 1].is_ascii_lowercase()
@@ -1070,10 +1078,11 @@ impl InputBuffer {
                     ends
                 }
             };
-            if !ends {
+            let long = self.word_over_breaks(converter, &pending, p);
+            if !ends && long.is_none() {
                 continue;
             }
-            if let Some(start) = typing {
+            if let Some(start) = typing.filter(|_| long.is_none() && inside.is_none_or(|e| p > e)) {
                 let at = compose(&self.table, &self.raw[..p], &self.breaks, 0)
                     .kana()
                     .chars()
@@ -1082,6 +1091,17 @@ impl InputBuffer {
                     continue;
                 }
             }
+            // 長い英単語の途中から比べない(`inaugurated` を `naugurated` にしない)。前の切れ目で終わる語も同じ
+            let word_end = self
+                .breaks
+                .iter()
+                .copied()
+                .find(|&b| start < b && b < p)
+                .unwrap_or(p);
+            let start = (p.saturating_sub(LONG_WORD)..start)
+                .filter(|&s| s == 0 || !pending[s] || self.breaks.contains(&s))
+                .find(|&s| self.is_typed_word(converter, s..word_end))
+                .unwrap_or(start);
             // 比べる読みは、ローマ字の途中で終わらせない。途中だと、末尾に残る英字のせいで、英単語に切るほうが
             // 良く見える(`ごちゃごt` より `gotやごt`)
             let Some(end) = (p + 1..=len.min(p + BREAK_AFTER))
@@ -1096,7 +1116,17 @@ impl InputBuffer {
                 continue;
             }
             let mut with = self.breaks.clone();
+            // 前の切れ目のあとが、かなだけで読めるなら、短い英単語のほうかもしれない(`difficult|やる`)
+            let mut long_margin = 0.0;
+            if let Some(s) = long {
+                let inner = with.iter().copied().find(|&b| s < b && b < p);
+                if inner.is_some_and(|b| self.reads_as_kana(b, end)) {
+                    long_margin = LONG_WORD_MARGIN;
+                }
+                with.retain(|&b| b <= s || b > p);
+            }
             with.push(p);
+            with.sort_unstable();
             let tail = |breaks: &[usize]| {
                 let mut c = compose(&self.table, &self.raw[start..end], breaks, start);
                 c.flush();
@@ -1133,7 +1163,11 @@ impl InputBuffer {
                         && !converter.english_word_ends(&word.0, &word.1, true)
                         && !converter.technical_term_ends(&word.0)
                         && !ends_with_common_it_word(&word.1);
-                    let margin = if doubtful { SHORT_WORD_MARGIN } else { 0.0 };
+                    let margin = if doubtful {
+                        SHORT_WORD_MARGIN
+                    } else {
+                        long_margin
+                    };
                     let better = split_score + margin < plain_score;
                     let found = (better, !better && split_score < plain_score);
                     self.break_cache.scores.insert(key, found);
@@ -1155,6 +1189,89 @@ impl InputBuffer {
         if scored || self.breaks != before {
             self.publish_keys();
         }
+    }
+
+    /// 打った `from..end` が、英字を残さずに、かなだけで読めるか。
+    fn reads_as_kana(&self, from: usize, end: usize) -> bool {
+        let mut rest = compose(&self.table, &self.raw[from..end], &[], 0);
+        rest.flush();
+        let kana = rest.kana();
+        !kana.is_empty() && !kana.chars().any(|c| c.is_ascii_alphabetic())
+    }
+
+    /// 打った `range` が、小文字だけの英単語か(中の切れ目は使わない)。
+    fn is_typed_word(&self, converter: &Converter, range: std::ops::Range<usize>) -> bool {
+        let keys = &self.raw[range];
+        keys.iter().all(char::is_ascii_lowercase) && {
+            let mut word = compose(&self.table, keys, &[], 0);
+            word.flush();
+            converter.is_english_word(&fullwidth_letters(&word.kana()))
+        }
+    }
+
+    /// 打った `start` 字目からが、どれかの英単語の辞書の語の頭か(`squarespa` は `squarespace` の頭)。
+    fn may_become_word(&self, converter: &Converter, start: usize) -> bool {
+        let word = compose(&self.table, &self.raw[start..], &[], 0);
+        let typed = format!("{}{}", word.kana(), word.pending());
+        converter.english_prefix_of_any(&fullwidth_letters(&typed))
+    }
+
+    /// 打った `end` 字までで終わり、もう入れた切れ目をまたぐ英単語があれば、その始まり(`play|ed`)。
+    fn word_over_breaks(
+        &self,
+        converter: &Converter,
+        pending: &[bool],
+        end: usize,
+    ) -> Option<usize> {
+        let first = *self
+            .breaks
+            .iter()
+            .find(|&&b| b < end && end - b < LONG_WORD)?;
+        let long = (end.saturating_sub(LONG_WORD)..end.saturating_sub(3))
+            .filter(|&s| s == 0 || !pending[s] || self.breaks.contains(&s))
+            .filter(|&s| s < first || self.breaks.iter().any(|&b| s < b && b < end))
+            .find(|&s| self.is_typed_word(converter, s..end))?;
+        // 切れ目の前の英単語の、途中から始まる語は使わない(`advocates|ham` の `sham`)
+        let inner = *self.breaks.iter().find(|&&b| long < b)?;
+        let middle = (inner.saturating_sub(LONG_WORD)..long)
+            .any(|s| self.is_typed_word(converter, s..inner));
+        (!middle).then_some(long)
+    }
+
+    /// 末尾の部分(かなの `start` 文字目から)が、それより前から始まる英単語の途中から始まり、その語のあとが、
+    /// かなだけで読めるなら、その語の終わり(打った字の位置)。続くかなが別の英単語の頭に見えても、
+    /// 打っている途中の英単語とはみなさない。
+    fn starts_inside_word(&self, converter: &Converter, start: usize) -> Option<usize> {
+        let len = self.raw.len();
+        // 打った i 字までの、かなの文字数と、保留中のローマ字があるか
+        let mut composer = Composer::new(Arc::clone(&self.table));
+        let mut at = vec![(0, false)];
+        let mut count = 0;
+        for (i, &c) in self.raw.iter().enumerate() {
+            if i > 0 && self.breaks.contains(&i) {
+                composer.flush();
+            }
+            composer.push(c);
+            let pending = !composer.pending().is_empty();
+            if !pending {
+                count = composer.kana().chars().count();
+            }
+            at.push((count, pending));
+        }
+        (len.saturating_sub(LONG_WORD)..len)
+            .filter(|&e| e >= 3 && at[e].0 >= start)
+            .filter(|&e| {
+                // 末尾の保留中のローマ字は、数えない
+                let rest = compose(&self.table, &self.raw[e..], &[], 0).kana();
+                !rest.is_empty() && !rest.chars().any(|c| c.is_ascii_alphabetic())
+            })
+            .find(|&e| {
+                (e.saturating_sub(LONG_WORD)..=e - 3)
+                    .filter(|&s| at[s].0 < start)
+                    .any(|s| {
+                        self.is_typed_word(converter, s..e) && !self.may_become_word(converter, s)
+                    })
+            })
     }
 
     /// 打った `end` 字までの末尾が、かなの `start` 文字目より前から始まる英単語か。
@@ -1185,6 +1302,17 @@ impl InputBuffer {
     /// 保留中のローマ字を除いた読みの中の、始まりの文字の位置と、その部分の打ったキーを返す。
     /// 日本語だけの入力では、確定した英字は残らないので、見つからない。
     fn english_tail(&self, converter: &Converter) -> Option<(usize, String)> {
+        let (start, keys) = self.typed_tail(converter)?;
+        // 末尾の部分だけで英単語になっている(`tais` のあとの `snow`)なら、そちらを使う
+        let composer = self.composer(&self.raw);
+        let kana: String = composer.kana().chars().skip(start).collect();
+        let whole = fullwidth_letters(&format!("{kana}{}", composer.pending()));
+        (converter.is_english_word(&whole) || self.starts_inside_word(converter, start).is_none())
+            .then_some((start, keys))
+    }
+
+    /// [`InputBuffer::english_tail`] の、できている英単語の途中から始まるかを見ない版。
+    fn typed_tail(&self, converter: &Converter) -> Option<(usize, String)> {
         if !self.after.is_empty() || self.literal_from.is_some() || !self.fix.is_empty() {
             return None;
         }
@@ -3681,6 +3809,65 @@ mod tests {
         type_str(&mut s, "latestha", Some(&engine));
         let text = key(&mut s, Key::Enter, Some(&engine)).committed.unwrap();
         assert_eq!(text, "latestは");
+    }
+
+    /// `live_session` で `text` を打って、Enter の前に見えている文字と、確定した文字。
+    fn shown_and_committed(engine: &Converter, text: &str) -> (String, String) {
+        let mut s = live_session(SpaceClause::Last);
+        let shown = preedit_text(&type_str(&mut s, text, Some(engine)));
+        let out = key(&mut s, Key::Enter, Some(engine));
+        (shown, out.committed.unwrap_or_default())
+    }
+
+    /// 英単語のあとのかなが、別の英単語の頭に見えても(`set|no` の `tno`)、打っている途中の英単語とはみなさない。
+    #[test]
+    fn kana_after_a_finished_word_is_not_taken_for_the_start_of_another_word() {
+        use crate::testutil::mini_with_english;
+        let words = [("せｔ", "set"), ("ｔのｚ", "tnoz")];
+        let engine = mini_with_english("english", &words);
+        let (shown, committed) = shown_and_committed(&engine, "setno");
+        assert_eq!((shown.as_str(), committed.as_str()), ("setの", "setの"));
+        // できている英単語がなければ、これまでどおり、打ったキーのまま見せる
+        let engine = mini_with_english("english", &words[1..]);
+        assert!(shown_and_committed(&engine, "setno").0.ends_with("tno"));
+        // 末尾の部分だけで英単語になれば、そちら
+        let engine = mini_with_english("english", &[words[0], words[1], ("ｔの", "tno")]);
+        assert!(shown_and_committed(&engine, "setno").0.ends_with("tno"));
+    }
+
+    /// 短い英単語(`play`)で先に切れていても、続きが長い英単語(`played`)になれば、切り直す。
+    #[test]
+    fn a_longer_word_replaces_the_cut_after_a_shorter_one() {
+        use crate::testutil::mini_with_words_and_packs;
+        // `play` + 「えっで」と読むほうが、切る前より良いので、先に `play` で切れる
+        let engine = mini_with_words_and_packs(
+            &[("えっで", 1, 1, 20000, "えっで")],
+            &[
+                ("english", &[("ｐぁｙ", "play")]),
+                ("english-wiki", &[("ｐぁいぇｄ", "played")]),
+            ],
+        );
+        for (keys, text) in [("playedde", "playedで"), ("playde", "playで")] {
+            assert_eq!(shown_and_committed(&engine, keys).1, text, "{keys}");
+        }
+    }
+
+    /// 長い英単語(`squares`)の中の短い語は出にくくするが、次の英単語へ続く分け方(`square` + `space`)は残す。
+    #[test]
+    fn two_words_side_by_side_win_over_a_longer_word_and_kana() {
+        use crate::testutil::mini_with_english;
+        let engine = mini_with_english(
+            "english",
+            &[
+                ("ｓくあれ", "square"),
+                ("ｓぱせ", "space"),
+                ("ｓくあれｓ", "squares"),
+            ],
+        );
+        let (_, committed) = shown_and_committed(&engine, "squarespaceno");
+        assert!(committed.starts_with("squarespace"), "{committed}");
+        let (_, committed) = shown_and_committed(&engine, "squaresno");
+        assert!(committed.starts_with("squares"), "{committed}");
     }
 
     #[test]
