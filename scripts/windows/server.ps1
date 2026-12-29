@@ -31,7 +31,7 @@ function Assert-ServerSources([string]$serverExe, [string]$ctlExe, [string]$data
     foreach ($n in $DataFileNames) {
         if (Test-Path -LiteralPath (Join-Path $dataDir $n)) { continue }
         if ($n -eq 'lm.kmlm') { $missing += "言語モデル: $(Join-Path $dataDir $n)(gh release download lm-v1 --repo Ya-hari/KinaMoci-ime --pattern lm.kmlm --dir build)" }
-        elseif ($n -eq 'names.kmdic') { $missing += "固有名詞パック: $(Join-Path $dataDir $n)(gh release download names-v1 --repo Ya-hari/KinaMoci-ime --pattern names.kmdic --dir build)" }
+        elseif ($n -eq 'names.kmdic') { $missing += "固有名詞パック: $(Join-Path $dataDir $n)(gh release download names-v2 --repo Ya-hari/KinaMoci-ime --pattern names.kmdic --dir build)" }
         elseif ($n -like 'zenz.*') { $missing += "zenz の補正のモデル: $(Join-Path $dataDir $n)(gh release download zenz-v1 --repo Ya-hari/KinaMoci-ime --pattern $n --dir build)" }
         else { $missing += "辞書: $(Join-Path $dataDir $n)" }
     }

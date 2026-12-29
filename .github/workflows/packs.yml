@@ -110,8 +110,8 @@ jobs:
         id: names
         env:
           GH_TOKEN: ${{ github.token }}
-          NAMES_TAG: names-v1
-          NAMES_SHA256: 9d39a8d6203e051a798fcd7b65d853d5719fbd87e2ee7a49c45ec04fa8841e68
+          NAMES_TAG: names-v2
+          NAMES_SHA256: 21dcc7b9b126ff15381c88f5cdfa829b0f3c8cdd61d5b3ccbcbb84b1f49a39d5
         run: |
           set -euo pipefail
           python3 scripts/release/get_assets.py "$NAMES_TAG" build names.kmdic
@@ -120,7 +120,7 @@ jobs:
         if: steps.names.outputs.from_release == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-names-v1
+          name: release-names-v2
           path: build/names.kmdic
           if-no-files-found: error
           retention-days: 90
@@ -279,7 +279,7 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: dist/*
-      # 「最新のリリース」にならないように、先行リリースの印を付ける(names-v1 と同じ)
+      # 「最新のリリース」にならないように、先行リリースの印を付ける(names-v2 と同じ)
       - name: 添付するものをそろえる
         env:
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}

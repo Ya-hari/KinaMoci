@@ -419,17 +419,17 @@ python3 -I scripts/corpus/wiki_names.py adult <ダンプ>.json.gz --jobs 6
 
 `people` は、言語モデルの語彙にある語だけなので、言語モデルを作り直したら、パックも作り直す。
 
-配るファイル(`names-v1`):
+配るファイル(`names-v2`。2026-12-29 から。`names-v1` から成人向けの出演者を外し、予測に出さない人名の一覧を足した):
 
 | 項目 | 値 |
 |---|---|
 | ファイル名 | `names.kmdic` |
-| 大きさ | 12,075,921 バイト |
-| SHA-256 | `9d39a8d6203e051a798fcd7b65d853d5719fbd87e2ee7a49c45ec04fa8841e68` |
+| 大きさ | 12,969,622 バイト(145,534 語) |
+| SHA-256 | `21dcc7b9b126ff15381c88f5cdfa829b0f3c8cdd61d5b3ccbcbb84b1f49a39d5` |
 | 元のデータ | Wikipedia 日本語版の 2025-12-29 のダンプと、SudachiDict(20261015)のよみ |
 | ライセンス | CC BY-SA 4.0(SudachiDict の分は Apache-2.0・BSD-3-Clause。表示は、ファイルの中と [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md)) |
 
-CI では作れないので、言語モデル(`lm-v1`)と同じように、専用の GitHub リリース `names-v1`(プレリリース)に置く。ビルドは、SHA-256 を照合してから入れる。作り直したら `names-v2` にして、同じリリースのファイルは差し替えない。
+CI では作れないので、言語モデル(`lm-v1`)と同じように、専用の GitHub リリース `names-v2`(プレリリース)に置く。ビルドは、SHA-256 を照合してから入れる。作り直したら `names-v3` にして、同じリリースのファイルは差し替えない。
 
 作り方(Linux の VM。`work/corpus/wiki-names/` が要る):
 

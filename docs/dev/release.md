@@ -121,7 +121,7 @@ scripts/release/insert-contributors.sh notes.md contributors.md > notes-new.md
 
 英語の見分けの表(`typed-lang.tsv`)は、リポジトリの `data/english/typed-lang.tsv` を、そのまま `build/` に写して入れる([english-context.md](english-context.md))。英語のつづりの表(`wikipedia-spellings.tsv`)も同じ([english-pack.md](english-pack.md))。
 
-固有名詞パック(`names.kmdic`)も、ここでは作らない(Wikipedia のコーパスが要る)。専用のリリース `names-v1` から取得して、SHA-256 を照合してから入れる([packs.md](packs.md) の「固有名詞」)。
+固有名詞パック(`names.kmdic`)も、ここでは作らない(Wikipedia のコーパスが要る)。専用のリリース `names-v2` から取得して、SHA-256 を照合してから入れる([packs.md](packs.md) の「固有名詞」)。
 
 言語モデル(`lm.kmlm`)は、ここでは作らない。モデル専用のリリース `lm-v1` から取得して、SHA-256 を照合してから入れる([corpus.md](corpus.md) の「配るモデル」。値は、ビルドの手順 [build-package](../../.github/actions/build-package/action.yml) にもある)。
 
@@ -177,7 +177,7 @@ Windows 版のビルド(Rust)の時間を縮めるため、依存の crate の�
 cargo build --release -p kinamoci-tsf -p kinamoci-server -p kinamoci-settings -p kinamoci-dictool
 # 辞書を build\ に作る(README の「辞書を作る」)
 gh release download lm-v1 --repo Ya-hari/KinaMoci-ime --pattern lm.kmlm --dir build   # 言語モデル
-gh release download names-v1 --repo Ya-hari/KinaMoci-ime --pattern names.kmdic --dir build   # 固有名詞パック
+gh release download names-v2 --repo Ya-hari/KinaMoci-ime --pattern names.kmdic --dir build   # 固有名詞パック
 cp data/english/typed-lang.tsv data/english/wikipedia-spellings.tsv build/   # 英語の見分けの表と、つづりの表
 cargo about generate --workspace --locked --fail -o THIRD-PARTY-LICENSES.html packaging/about.hbs   # cargo install cargo-about --version 0.9.3 --locked --features cli
 packaging\package.ps1 -Version 0.1.0 -ThirdPartyLicenses THIRD-PARTY-LICENSES.html          # dist\ にできる

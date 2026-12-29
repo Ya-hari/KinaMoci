@@ -10,7 +10,7 @@ inputs:
     required: false
     default: ''
   token:
-    description: 言語モデルと固有名詞パック(lm-v1・names-v1 のリリース)を取得するためのトークン
+    description: 言語モデルと固有名詞パック(lm-v1・names-v2 のリリース)を取得するためのトークン
     required: false
     default: ${{ github.token }}
 
@@ -92,8 +92,8 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
-        NAMES_TAG: names-v1
-        NAMES_SHA256: 9d39a8d6203e051a798fcd7b65d853d5719fbd87e2ee7a49c45ec04fa8841e68
+        NAMES_TAG: names-v2
+        NAMES_SHA256: 21dcc7b9b126ff15381c88f5cdfa829b0f3c8cdd61d5b3ccbcbb84b1f49a39d5
       run: |
         gh release download "$NAMES_TAG" --repo "$GITHUB_REPOSITORY" --pattern names.kmdic --dir build
         echo "$NAMES_SHA256  build/names.kmdic" | sha256sum --check --strict -
