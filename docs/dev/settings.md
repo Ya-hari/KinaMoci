@@ -119,7 +119,7 @@
 ### 辞書パック
 
 ```json
-{ "packs": { "sudachi": true, "jmdict": true, "zipcode": true, "names": true, "literature": false, "otaku": true, "law": false } }
+{ "packs": { "sudachi": true, "jmdict": true, "zipcode": true, "names": true, "literature": false, "otaku": true, "law": false, "it": false } }
 ```
 
 | キー | 型・値 | 既定値 |
@@ -131,6 +131,7 @@
 | `packs.literature` | 真偽。文学パック(`literature.kmdic`。青空文庫のルビから作った、小説の古い表記。[packs.md](packs.md))を使う。小説を書く人向け | `false` |
 | `packs.otaku` | 真偽。オタクパック(`otaku.kmdic`。手で書いた、アニメ・ゲーム・ネットの言葉。[packs.md](packs.md))を使う。候補のほか、予測にも出る。設定ファイルに書いていなければオン | `true` |
 | `packs.law` | 真偽。法律のパック(`law.kmdic`。法令用語の辞書と JMdict から選んだ、法律や裁判の言葉。[packs.md](packs.md))を使う。仕事や勉強で使う人向け | `false` |
+| `packs.it` | 真偽。IT のパック(`it.kmdic`。JMdict から選んだ、IT の言葉)を使う。仕事や勉強で使う人向け | `false` |
 
 - オフにしたパックは、変換器が引かない(パックのファイルがないときと同じ変換になる)。言語モデルと学習は、そのまま使う
 - 基本の辞書(Mozc)は、いつも使う。英単語の辞書は、`conversion.english_detect` で決める。どちらも、ここには書けない

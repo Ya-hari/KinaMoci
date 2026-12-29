@@ -4,7 +4,7 @@
 # 置き場所(docs\dev\ime.md):
 #   %ProgramFiles%\KinaMoci\<ハッシュ>\kinamoci_tsf.dll・kinamoci-server.exe・kinamoci-ctl.exe   ← 作り直すたびに、別のフォルダ
 #   (同じフォルダに、あれば、設定画面・音声入力(kinamoci-voice.exe・onnxruntime.dll)・zenz の補正(kinamoci-zenz.exe)。サーバーが、自分の隣から使う)
-#   %ProgramFiles%\KinaMoci\data\base-mozc.kmdic・sudachi.kmdic・jmdict.kmdic・zipcode.kmdic・english.kmdic・english-wiki.kmdic・english-wiktionary.kmdic・names.kmdic・literature.kmdic・otaku.kmdic・law.kmdic・mozc.kmcon・lm.kmlm・typed-lang.tsv・wikipedia-spellings.tsv・zenz.gguf・zenz.gguf.meta.json            ← 辞書とモデルは共通(約 290MB)
+#   %ProgramFiles%\KinaMoci\data\base-mozc.kmdic・sudachi.kmdic・jmdict.kmdic・zipcode.kmdic・english.kmdic・english-wiki.kmdic・english-wiktionary.kmdic・names.kmdic・literature.kmdic・otaku.kmdic・law.kmdic・it.kmdic・mozc.kmcon・lm.kmlm・typed-lang.tsv・wikipedia-spellings.tsv・zenz.gguf・zenz.gguf.meta.json            ← 辞書とモデルは共通(約 290MB)
 # サーバーは、自分の隣の ..\data を、辞書の場所として使う。
 #
 # 注意: このファイルは「BOM 付きの UTF-8」で保存すること(install.ps1 の説明を参照)。
@@ -12,7 +12,7 @@
 $RunKeyPath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 # 値の中に、`kinamoci-server` が入る(recover.ps1 の段 1 が、この名前で見つけて外す)
 $RunValueName = 'KinaMociServer'
-$DataFileNames = @('base-mozc.kmdic', 'sudachi.kmdic', 'jmdict.kmdic', 'zipcode.kmdic', 'english.kmdic', 'english-wiki.kmdic', 'english-wiktionary.kmdic', 'names.kmdic', 'literature.kmdic', 'otaku.kmdic', 'law.kmdic', 'mozc.kmcon', 'lm.kmlm', 'typed-lang.tsv', 'wikipedia-spellings.tsv', 'zenz.gguf', 'zenz.gguf.meta.json')
+$DataFileNames = @('base-mozc.kmdic', 'sudachi.kmdic', 'jmdict.kmdic', 'zipcode.kmdic', 'english.kmdic', 'english-wiki.kmdic', 'english-wiktionary.kmdic', 'names.kmdic', 'literature.kmdic', 'otaku.kmdic', 'law.kmdic', 'it.kmdic', 'mozc.kmcon', 'lm.kmlm', 'typed-lang.tsv', 'wikipedia-spellings.tsv', 'zenz.gguf', 'zenz.gguf.meta.json')
 
 # サーバーの隣に置く、なくても動くもの。あるものだけを入れる
 $OptionalProgramNames = @('kinamoci-settings.exe', 'kinamoci-voice.exe', 'onnxruntime.dll', 'kinamoci-zenz.exe')

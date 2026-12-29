@@ -25,7 +25,7 @@ from words import BAD, CLEARLY, KANJI, POS, SAME_READING, cost_line, load_counts
 
 # 名詞でない終わり方(「〜する」「〜により」など)
 PHRASE = re.compile(r"(?:[うくすつぬぶむるただなにはのとでがを]|ない|から|より|して|及び|又は|場合|限り|者は)$")
-FIELDS = {"law": "law"}  # パックの ID → JMdict の分野の印
+FIELDS = {"law": "law", "it": "it"}  # パックの ID → JMdict の分野の印
 
 
 def law_terms(path) -> dict:
@@ -93,6 +93,8 @@ def main() -> None:
             reason = "今の辞書にある"
         elif not KANJI.search(surface) and not re.search("[ァ-ヶ]", surface) or len(surface) < 2 or len(reading) < 3:
             reason = "ひらがなだけ・1 字・よみが 2 字以下"  # 「図画/とが」が、助詞の「とが」に勝たないように
+        elif re.search(r"[・＝=]", surface):
+            reason = "中黒などの書き方"  # 「ハード・ディスク」は、「ハードディスク」より上に出さない
         elif re.search(r"[Ａ-Ｚａ-ｚ０-９]", surface):
             reason = "英数字"
         elif re.search(r"を|する|した|べき|又は|及び|若しくは", surface):

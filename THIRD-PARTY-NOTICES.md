@@ -85,6 +85,13 @@ KinaMoci のリポジトリと実行ファイルに含まれる、第三者の�
 - ライセンス: パックの全体を Creative Commons 表示-継承 4.0 国際(CC BY-SA 4.0)で配ります。<https://creativecommons.org/licenses/by-sa/4.0/deed.ja>
 - 無保証です。法務省や EDRDG が作ったものではなく、関与や許可を示すものでもありません
 
+## JMdict(IT のパック `it.kmdic`)
+
+- 対象: [data/packs/it.tsv](data/packs/it.tsv) と、そこから作った、配布するパッケージの `data\it.kmdic`
+- 中身: JMdict の IT の印の語から選んだ、表記とよみ。英語の意味は含みません
+- 出典と条件は、上の「JMdict」と同じ(EDRDG。CC BY-SA 4.0。**KinaMoci のコードとは別のライセンス**)。KinaMoci が加工しています
+- 無保証です。EDRDG の関与や許可を示すものではありません
+
 ## 青空文庫(文学パック)
 
 - 対象: [data/packs/literature.tsv](data/packs/literature.tsv) と、配布するパッケージの `data\literature.kmdic`
