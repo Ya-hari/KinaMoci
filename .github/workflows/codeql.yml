@@ -1,8 +1,12 @@
 name: CodeQL
 
 # 詳細のセットアップ。リポジトリの「既定のセットアップ」は、無効にしておく(有効だと、結果を受け付けない)。
-# PR では、Rust の解析(十数分かかる)は、.rs・Cargo.toml・Cargo.lock が変わったときだけ。
-# main への push と週 1 回の定期実行では、必ず解析する。マージの必須条件にはしない。
+# Rust の解析は十数分かかるので、動かす場面を絞る。actions の解析は、いつも動かす。
+# - PR では、Rust を解析しない
+# - main への push では、.rs・Cargo.toml・Cargo.lock が変わったときだけ(版の番号だけの変更は除く。
+#   .github/scripts/codeql-rust-needed.sh)。比べられないときは、解析する
+# - 週 1 回の定期実行と、手で動かしたときは、変更がなくても必ず解析する
+# マージの必須条件にはしない。代わりに、RC と正式版を出す前に、main の結果を見る(docs/release.md)。
 on:
   push:
     branches: [main]
@@ -10,6 +14,7 @@ on:
     branches: [main]
   schedule:
     - cron: '43 18 * * 0' # 月曜の 3:43(日本時間)
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -20,22 +25,27 @@ concurrency:
 
 jobs:
   changes:
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       rust: ${{ steps.filter.outputs.rust }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
       - id: filter
-        shell: bash # pipefail が効く。git diff が失敗したら、何も動かさずに通ることがないようにする
+        shell: bash
         name: Rust の解析が要るかを決める
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
-          rust=true
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            rust="$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD | bash .github/scripts/classify-changes.sh | sed -n 's/^codeql_rust=//p')"
+          result=rust=true
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            # push の前のコミットと、いまの main の先頭。取れなければ、解析するほうに倒れる
+            git fetch --quiet --no-tags --depth=1 origin "$BEFORE" || echo "::notice::push の前のコミットを取れません。解析します"
+            tip="$(git ls-remote origin refs/heads/main | cut -f1)" || tip=''
+            if [ -n "$tip" ]; then git fetch --quiet --no-tags --depth=1 origin "$tip" || tip=''; fi
+            result="$(bash .github/scripts/codeql-rust-needed.sh "$BEFORE" "$GITHUB_SHA" "$tip")"
           fi
-          echo "rust=$rust" | tee -a "$GITHUB_OUTPUT"
+          echo "$result" | tee -a "$GITHUB_OUTPUT"
 
   actions:
     name: codeql (actions)
@@ -57,6 +67,10 @@ jobs:
     name: codeql (rust)
     needs: changes
     if: needs.changes.outputs.rust == 'true'
+    # 新しい解析が始まったら、同じブランチの古い解析を止める。解析しない push では、動いている解析を止めない
+    concurrency:
+      group: codeql-rust-${{ needs.changes.outputs.rust == 'true' && github.ref || github.run_id }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     permissions:
       contents: read
