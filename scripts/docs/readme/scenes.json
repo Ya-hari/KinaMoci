@@ -1,0 +1,79 @@
+{
+  "hero": {
+    "alt": "キーを打ち間違えても「今日はいい天気ですね」に変換され、候補を選んで確定するまでの 3 つの場面",
+    "steps": [
+      { "keys": "kyouhaiitenkidseune", "expect": {"text": "今日はいい天気ですね", "candidates": []} },
+      {
+        "keys": "kyouhaiitenkidseune<space>",
+        "expect": {
+          "text": "今日はいい天気ですね",
+          "candidates": ["天気ですね", "転機ですね", "転記ですね", "転帰ですね", "てんきですね"],
+          "selected": 0,
+          "clause": [5, 5],
+          "count": 17
+        }
+      },
+      {
+        "keys": "kyouhaiitenkidseune<space><enter>",
+        "expect": { "text": "", "committed": "今日はいい天気ですね" }
+      }
+    ]
+  },
+  "typo": {
+    "alt": "osewaninarimsu と打ち間違えても「お世話になります」になる",
+    "steps": [{"keys": "osewaninarimsu", "expect": {"text": "お世話になります", "candidates": []}}]
+  },
+  "english": {
+    "alt": "ローマ字の中の merge が、英字のまま残って「会議が終わったらmergeします」になる",
+    "steps": [
+      {
+        "keys": "kaigigaowattaramergeshimasu<enter>",
+        "expect": { "text": "", "committed": "会議が終わったらmergeします" }
+      }
+    ]
+  },
+  "live": {
+    "alt": "打っている途中で漢字に変わり、続きの予測「お疲れ様」が出ている",
+    "steps": [
+      {
+        "keys": "otsukaresa",
+        "expect": {
+          "text": "お疲れさ",
+          "candidates": ["お疲れ様", "おつかれさま", "お疲れさま"],
+          "selected": null,
+          "kind": "input",
+          "prediction_start": 0,
+          "count": 3
+        }
+      }
+    ]
+  },
+  "notice": {
+    "alt": "「熱い本を読む」の「熱い」に波線が付き、「もしかして 厚い」と出ている",
+    "steps": [
+      {
+        "keys": "atsuihonwoyomu<review>",
+        "expect": {
+          "text": "熱い本を読む",
+          "candidates": [],
+          "marks": [{"start": 0, "len": 2, "suggestion": {"start": 0, "len": 2, "text": "厚い"}}]
+        }
+      }
+    ]
+  },
+  "packs": {
+    "alt": "固有名詞パックがあると、「手島美術館」ではなく「豊島美術館」になる",
+    "steps": [
+      { "keys": "teshimabijutsukan<space><enter>", "expect": {"committed": "豊島美術館"} },
+      {
+        "keys": "teshimabijutsukan<space><enter>",
+        "without_pack": "names",
+        "expect": { "committed": "手島美術館" }
+      }
+    ]
+  },
+  "voice": {
+    "alt": "Ctrl+Alt+H で始めると、カーソルのそばに「聞いています」と出る",
+    "steps": []
+  }
+}

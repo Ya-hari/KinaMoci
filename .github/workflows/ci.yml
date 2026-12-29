@@ -323,6 +323,8 @@ jobs:
       - run: python3 scripts/docs/test_check_links.py
       - run: python3 scripts/docs/test_package_links.py
       - run: python3 scripts/docs/check_links.py
+      # README の画像が、元のファイル(例文・色・フォント)とずれていないか
+      - run: python3 scripts/docs/readme/shoot.py --check
 
   ci-ok:
     # マージの必須条件。飛ばしたジョブは成功と扱い、失敗か中止があれば失敗する
