@@ -409,7 +409,7 @@ Windows の仮想キーコードには、依存しない形で送る(DLL が、`
 - 打っている途中の英単語: 読みの末尾が、かなにならずに残った英字を含み、英単語の頭として辞書にある間は、その部分を打ったキーのまま見せ、打ち間違いの吸収もしない(`testi` を `て措置` にしない)。英字が残らない語(`meeting` の途中の `めえち`)は、日本語と見分けられないので、最後まで打つまで日本語で見える
 - 全部かなとして読める綴りのサービス名(`youtube` → `ようつべ`)は、その綴りを打ったときだけ英語が 1 位(`YouTube`)。読みでなく打ったキーで引くので、`furu`(降る)は `Hulu` にならない
 
-**打ち間違いの吸収**(設定 `conversion.typo_absorption`。既定はオン。計画は [typo-absorption-plan.md](typo-absorption-plan.md)、実験は [typo-experiment.md](typo-experiment.md))
+**打ち間違いの吸収**(設定 `conversion.typo_absorption`。既定はオン。計画は [typo-absorption-plan.md](typo-absorption-plan.md)、実験は [typo-experiment.md](https://github.com/Ya-hari/KinaMoci-ime/blob/5d38956c9b70e7eefcbd812ef8e7a7fe1db54ec6/docs/typo-experiment.md))
 
 入力中の読みのうち、打った字(ASCII)が残っている末尾の 30 打ほどを、`kinamoci_core::typo::TypoCorrector` に渡す。いまの変換の結果に、怪しい語(辞書にない語・英字が残った語・1 字あたりのコストが高い語)があるときだけ、その近くで、隣のキー・抜け・余計な 1 文字・入れ替え・JIS の「^」を、1 つの語に 2 か所まで直した読みも試す。直した並びのほうが良ければ、その語の読みを、直した読みに置き換える。
 

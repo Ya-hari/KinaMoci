@@ -1,6 +1,6 @@
 # 0.4: 打ち間違いの吸収を製品に入れる計画
 
-実験(`experiment/typo` ブランチ、[typo-experiment.md](typo-experiment.md))の A(ルール)を、製品に入れる計画です。**計画だけで、コードはまだ変えていません。**
+実験(`experiment/typo` ブランチ、[typo-experiment.md](https://github.com/Ya-hari/KinaMoci-ime/blob/5d38956c9b70e7eefcbd812ef8e7a7fe1db54ec6/docs/typo-experiment.md))の A(ルール)を、製品に入れる計画です。**計画だけで、コードはまだ変えていません。**
 
 ## 決まっていること(持ち主の決定)
 

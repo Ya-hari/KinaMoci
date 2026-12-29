@@ -17,6 +17,7 @@ expect() {
 }
 
 expect "" README.md docs/ci.md ROADMAP.md assets/brand/og.png
+expect "" scripts/docs/check_links.py
 expect "installer" LICENSE-MIT
 expect "installer" LICENSE-APACHE
 expect "" CHANGELOG.md .release-please-manifest.json
