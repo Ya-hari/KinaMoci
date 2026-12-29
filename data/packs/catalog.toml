@@ -21,3 +21,8 @@ ime_min = "1.1.0"
 name = "法律"
 description = "法律や裁判の言葉"
 ime_min = "1.1.0"
+
+[it]
+name = "IT"
+description = "IT の言葉"
+ime_min = "1.1.0"

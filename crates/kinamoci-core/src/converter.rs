@@ -141,7 +141,7 @@ const LONG_ENGLISH_READING: usize = 4;
 
 /// 設定(`packs.<名前>`)でオンオフできる辞書パックの名前(META の `name`)と、既定で使うか。
 /// 基本の辞書はいつも使い、英単語の辞書は [`Converter::set_english_enabled`] で決める。
-pub const SWITCHABLE_PACKS: [(&str, bool); 7] = [
+pub const SWITCHABLE_PACKS: [(&str, bool); 8] = [
     ("sudachi", true),
     (JMDICT, true),
     ("zipcode", true),
@@ -149,6 +149,7 @@ pub const SWITCHABLE_PACKS: [(&str, bool); 7] = [
     (LITERATURE, false),
     (OTAKU, true),
     (LAW, false),
+    (IT, false),
 ];
 
 /// ふつうの言葉のパック(JMdict)の名前。
@@ -165,6 +166,9 @@ const NAMES: &str = "names";
 
 /// 法律のパックの名前。
 const LAW: &str = "law";
+
+/// IT のパックの名前。
+const IT: &str = "it";
 
 /// オンオフできる辞書パックの、辞書の番号(渡されていなければ `None`)と、使うかどうか。
 struct PackSwitch {
@@ -363,7 +367,7 @@ impl Converter {
 
     /// 打ち間違いを直した先に使わない辞書か(JMdict・文学・オタク・分野のパック。直した語を、あまり使わない語、古い表記、あだ名の正式名、専門の語にしない)。
     pub(crate) fn never_corrects(&self, index: usize) -> bool {
-        [JMDICT, LITERATURE, OTAKU, LAW]
+        [JMDICT, LITERATURE, OTAKU, LAW, IT]
             .iter()
             .any(|name| self.switch_of(name).and_then(|s| s.index) == Some(index))
     }
@@ -1151,6 +1155,7 @@ mod tests {
             ("literature", &[("ほげ", "帆影")]),
             ("otaku", &[("ほげ", "ホゲ太郎")]),
             ("law", &[("ほげ", "保解")]),
+            ("it", &[("ほげ", "保外")]),
             ("more-1", &[("ほげ", "歩毛")]),
             ("more-2", &[("ほげ", "穂毛")]),
             ("more-3", &[("きょうは", "今日は")]),

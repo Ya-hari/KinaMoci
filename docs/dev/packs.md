@@ -20,7 +20,7 @@
 
 ### パックの版
 
-あとから入れられるパック(`names`・`literature`・`otaku`・`law`)の版は、`data/packs/versions.toml` に書く。`build-pack` が、`--name` の版を META の `pack_version` に入れる。書かれていない META は、版 1 と読む(版を足す前に作った `names-v1` の `names.kmdic`)。
+あとから入れられるパック(`names`・`literature`・`otaku`・`law`・`it`)の版は、`data/packs/versions.toml` に書く。`build-pack` が、`--name` の版を META の `pack_version` に入れる。書かれていない META は、版 1 と読む(版を足す前に作った `names-v1` の `names.kmdic`)。
 
 **中身(語・コスト・作り方)を変えたら、版を 1 増やす。** サーバーは、本体のものと、あとから入れたもの([pkg.md](pkg.md))の、版の新しいほうを使う。増やし忘れると、本体を更新しても、同じ版のどちらが新しいかがわからない。
 
@@ -262,11 +262,11 @@ scripts/corpus/oov-report.sh          # VM で。work/oov-report-<名前>.txt �
 python3 -I scripts/packs/words.py jmdict --cut 10 --drop work/packs/now*.json --exclude data/packs/jmdict-exclude.tsv -o work/packs/jmdict.tsv
 ```
 
-### 分野のパック(法律。2026-12-29)
+### 分野のパック(法律・IT。2026-12-29)
 
 決まり(どの分野も同じ):
 
-- **既定はオフ。** 分野ごとに別のパックで、使う人だけがオンにする(法律は、設定 `packs.law`)。オフの間、変換器はこのパックを引かない。打ち間違いを直す処理は、オンでも使わない
+- **既定はオフ。** 分野ごとに別のパックで、使う人だけがオンにする(設定 `packs.law`・`packs.it`)。オフの間、変換器はこのパックを引かない。打ち間違いを直す処理は、オンでも使わない
 - 1 つのパックに、ライセンスの違う元データを混ぜる(「違うものを混ぜない」の例外。持ち主の決定、2026-12-29)。使う元データは CC BY-SA 4.0 に取り込めるものだけで、**全体を CC BY-SA 4.0 で配る**(`build-pack --license`)。語ごとの出典は、TSV の 6 列目と、辞書の中の出典の番号に残す
 
 法律(`law`):
@@ -296,6 +296,27 @@ python3 -I scripts/packs/fields.py law --words work/packs/law-words.tsv -o work/
 # law-words.tsv を、今の辞書(法律のパックなし)の kinamoci-eval --save で work/packs/law-now.json に書く
 python3 -I scripts/packs/fields.py law --drop work/packs/law-now.json --exclude data/packs/law-exclude.tsv -o work/packs/law.tsv
 ```
+
+IT(`it`):
+
+- JMdict の IT の印(comp・internet・telec)の名詞から選んだ **1,615 語**(約 170 KB)。もとの表は [data/packs/it.tsv](../../data/packs/it.tsv)
+- 候補の 13,597 語のうち、2,862 語は今の辞書にあり、5,890 語はもう 1 位に出る。中黒などの付いた書き方(「ハード・ディスク」の形)2,579 語も外した
+- 辞書の 1 つの語に勝って 1 位が変わるのは、候補の語を打ったときで 1 件(「遅延ひずみ」→「遅延歪み」)
+- Wikipedia と Wiktionary のカテゴリからの語は、まだ足していない
+
+オンにしたときの 1 位(オフのときは、全部の問題で、パックなしと同じ):
+
+| 問題集 | オフ | オン |
+|---|---:|---:|
+| `my.tsv`(146) | 76.03% | 76.03% |
+| wiki の dev・test(4000) | 55.15%・53.90% | 同じ |
+| 普段の文(Tatoeba、10000) | 69.50% | 同じ |
+| 英語まじり(397)・日本語(323) | 79.60%・91.33% | 同じ |
+| IT の候補の語だけを打つ(10,217) | 60.33% | 72.67% |
+
+- 直る例: 「隠線消去」(オフでは「飲泉消去」)、「机上検査」(「騎乗検査」)、「干渉電力」(「鑑賞電力」)、「入出力節」(「入出力説」)、「右大括弧」(「右大かっこ」)
+- 速さ(300 問、交互に 3 回)は、差がない(p99 は 15.4〜17.6 ms で重なる)
+- 作り直し方は、法律と同じで、`fields.py it`(`--exclude` はなし)
 
 ### 文学(青空文庫のルビ。2026-12-27)
 

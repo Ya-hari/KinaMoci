@@ -80,6 +80,12 @@ runs:
       run: |
         target/release/kinamoci-dictool.exe build-pack data/packs/law.tsv --source law-terms --source jmdict --name law --domain law --description "法令用語日英標準対訳辞書と JMdict から選んだ、法律の言葉" --license CC-BY-SA-4.0 --extra-cost -2000 --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic --connection build/mozc.kmcon -o build/law.kmdic
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    # IT のパック(it.kmdic。設定でオンにした人だけが使う)も、同じ
+    - name: IT のパックを作る
+      shell: pwsh
+      run: |
+        target/release/kinamoci-dictool.exe build-pack data/packs/it.tsv --source jmdict --name it --domain it --description "JMdict から選んだ、IT の言葉" --extra-cost -2000 --sources-dir data/packs --base build/base-mozc.kmdic --base build/sudachi.kmdic --connection build/mozc.kmcon -o build/it.kmdic
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     # 英単語の辞書パック(english.kmdic)は、EJDict-hand を取得して作る。活用形と自作の技術用語(data/english/terms.txt。出典 kinamoci-terms)も、import-ejdict が足す。版はコミットの SHA で固定し、sha256 を確かめる
     # (sources.toml の [sources.ejdict]。作り方は docs/dev/english-pack.md)
     - name: 英単語の元データを取得する
