@@ -89,6 +89,12 @@ fn runtime_dir_from(
     {
         return dir.join("kinamoci");
     }
+    #[cfg(target_os = "macos")]
+    let base = {
+        let _ = tmpdir;
+        std::path::PathBuf::from("/tmp")
+    };
+    #[cfg(not(target_os = "macos"))]
     let base = tmpdir
         .filter(|v| !v.is_empty())
         .map(std::path::PathBuf::from)
@@ -236,9 +242,14 @@ mod tests {
             ),
             PathBuf::from("/run/user/1000/kinamoci")
         );
+        #[cfg(target_os = "macos")]
+        let expected_fallback = PathBuf::from("/tmp/kinamoci-1000");
+        #[cfg(not(target_os = "macos"))]
+        let expected_fallback = PathBuf::from("/var/tmp/kinamoci-1000");
+
         assert_eq!(
             runtime_dir_from(None, Some(OsStr::new("/var/tmp")), 1000),
-            PathBuf::from("/var/tmp/kinamoci-1000")
+            expected_fallback
         );
         assert_eq!(
             runtime_dir_from(
@@ -246,7 +257,7 @@ mod tests {
                 Some(OsStr::new("/var/tmp")),
                 1000
             ),
-            PathBuf::from("/var/tmp/kinamoci-1000")
+            expected_fallback
         );
         assert_eq!(
             runtime_dir_from(Some(OsStr::new("")), Some(OsStr::new("")), 1000),

@@ -6,6 +6,7 @@
 |---|---|
 | 入れる、新しくする、解除する(Windows) | [Windows での入れ方](windows.md) |
 | 入れる、新しくする、解除する(Linux。実験的) | [Linux 版の説明](../../packaging/linux/README.md)、[Windows 版との違い](linux.md) |
+| 入れる、新しくする、解除する(macOS。実験的) | [macOS での使い方](macos.md) |
 | 打つ、変換する、候補を選ぶ。キーの一覧を見る | [打ち方と変換](typing.md) |
 | 打ち間違いや誤変換を直してもらう。英語を混ぜて打つ | [自動で直す・知らせる](corrections.md) |
 | ひらがなと英数を切り替える。切り替えのキーを変える | [入力モード](modes.md) |
