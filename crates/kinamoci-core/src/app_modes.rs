@@ -6,7 +6,7 @@
 //! | 種類 | 例 | 意味 |
 //! |---|---|---|
 //! | `exe` | `exe:code` | Windows。実行ファイル名を小文字にして、`.exe` を外したもの。場所は見ない(入力モードの初期値だけに使い、安全の判断には使わない) |
-//! | `bundle` | `bundle:com.apple.terminal` | Mac(将来)。バンドル ID |
+//! | `bundle` | `bundle:com.apple.terminal` | Mac。バンドル ID |
 //! | `app` | `app:org.gnome.terminal` | Linux(将来)。アプリ ID |
 
 use crate::session::Mode;
@@ -91,6 +91,21 @@ const BUILTIN_DIRECT: &[&str] = &[
     "app:sublime_text",
     "app:neovide",
     "app:nvim-qt",
+    // macOS ターミナル
+    "bundle:com.apple.terminal",
+    "bundle:com.googlecode.iterm2",
+    "bundle:com.github.wez.wezterm",
+    "bundle:com.mitchellh.ghostty",
+    "bundle:org.alacritty",
+    "bundle:net.kovidgoyal.kitty",
+    "bundle:dev.warp.warp-stable",
+    // macOS コードエディター
+    "bundle:com.microsoft.vscode",
+    "bundle:com.microsoft.vscodeinsiders",
+    "bundle:com.vscodium",
+    "bundle:com.todesktop.230313mzl4w4u92",
+    "bundle:dev.zed.zed",
+    "bundle:com.apple.dt.xcode",
 ];
 
 /// 組み込みの一覧。
@@ -121,6 +136,11 @@ pub fn exe_app_id(file_name: &str) -> String {
 pub fn linux_app_id(program: &str) -> String {
     let base = program.rsplit('/').next().unwrap_or(program);
     format!("app:{}", base.to_ascii_lowercase())
+}
+
+/// macOS のバンドル ID(`com.apple.Terminal` など)から、アプリの名前(`bundle:com.apple.terminal`)を作る。
+pub fn macos_app_id(bundle_id: &str) -> String {
+    format!("bundle:{}", bundle_id.to_ascii_lowercase())
 }
 
 #[cfg(test)]
@@ -232,5 +252,20 @@ mod tests {
             assert_eq!(builtin(&linux_app_id(program)), Mode::Direct, "{program}");
         }
         assert_eq!(builtin(&linux_app_id("firefox")), Mode::Hiragana);
+    }
+
+    #[test]
+    fn macos_terminals_and_editors_start_in_direct_mode() {
+        for bundle in [
+            "com.apple.Terminal",
+            "com.googlecode.iterm2",
+            "com.mitchellh.ghostty",
+            "com.microsoft.VSCode",
+            "dev.zed.Zed",
+            "com.apple.dt.Xcode",
+        ] {
+            assert_eq!(builtin(&macos_app_id(bundle)), Mode::Direct, "{bundle}");
+        }
+        assert_eq!(builtin(&macos_app_id("com.apple.Safari")), Mode::Hiragana);
     }
 }

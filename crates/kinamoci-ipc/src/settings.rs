@@ -505,13 +505,20 @@ pub struct Loaded {
     pub warnings: Vec<Warning>,
 }
 
-/// 設定ファイルを置くディレクトリ(Windows: `%APPDATA%\KinaMoci`、Unix: `$XDG_CONFIG_HOME/kinamoci` または `$HOME/.config/kinamoci`)。
+/// 設定ファイルを置くディレクトリ(Windows: `%APPDATA%\KinaMoci`、macOS: `~/Library/Application Support/KinaMoci`、Linux: `$XDG_CONFIG_HOME/kinamoci`)。
 pub fn config_dir() -> Option<PathBuf> {
     #[cfg(windows)]
     {
         std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join("KinaMoci"))
     }
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
+    {
+        macos_dir(
+            "XDG_CONFIG_HOME",
+            &["Library", "Application Support", "KinaMoci"],
+        )
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
     {
         xdg_dir("XDG_CONFIG_HOME", ".config")
     }
@@ -521,13 +528,20 @@ pub fn config_dir() -> Option<PathBuf> {
     }
 }
 
-/// 学習・記録などのデータを置くディレクトリ(Windows: `%LOCALAPPDATA%\KinaMoci`、Unix: `$XDG_DATA_HOME/kinamoci` または `$HOME/.local/share/kinamoci`)。
+/// 学習・記録などのデータを置くディレクトリ(Windows: `%LOCALAPPDATA%\KinaMoci`、macOS: `~/Library/Application Support/KinaMoci`、Linux: `$XDG_DATA_HOME/kinamoci`)。
 pub fn data_dir() -> Option<PathBuf> {
     #[cfg(windows)]
     {
         std::env::var_os("LOCALAPPDATA").map(|dir| PathBuf::from(dir).join("KinaMoci"))
     }
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
+    {
+        macos_dir(
+            "XDG_DATA_HOME",
+            &["Library", "Application Support", "KinaMoci"],
+        )
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
     {
         xdg_dir("XDG_DATA_HOME", ".local/share")
     }
@@ -547,13 +561,17 @@ pub fn packs_dir() -> Option<PathBuf> {
     data_dir().map(|dir| dir.join("packs"))
 }
 
-/// ログなどの状態ファイルを置くディレクトリ(Windows: `%LOCALAPPDATA%\KinaMoci`、Unix: `$XDG_STATE_HOME/kinamoci` または `$HOME/.local/state/kinamoci`)。
+/// ログなどの状態ファイルを置くディレクトリ(Windows: `%LOCALAPPDATA%\KinaMoci`、macOS: `~/Library/Logs/KinaMoci`、Linux: `$XDG_STATE_HOME/kinamoci`)。
 pub fn state_dir() -> Option<PathBuf> {
     #[cfg(windows)]
     {
         std::env::var_os("LOCALAPPDATA").map(|dir| PathBuf::from(dir).join("KinaMoci"))
     }
-    #[cfg(unix)]
+    #[cfg(target_os = "macos")]
+    {
+        macos_dir("XDG_STATE_HOME", &["Library", "Logs", "KinaMoci"])
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
     {
         xdg_dir("XDG_STATE_HOME", ".local/state")
     }
@@ -582,6 +600,10 @@ pub fn installed_data_dir() -> PathBuf {
                 .join("kinamoci")
                 .join("data"),
         ];
+        #[cfg(target_os = "macos")]
+        {
+            dirs.insert(0, exe_dir.join("..").join("Resources").join("data"));
+        }
         if let Some(user_data) = data_dir() {
             dirs.push(user_data.join("data"));
         }
@@ -620,7 +642,23 @@ pub fn zenz_model_dir() -> Option<PathBuf> {
     data_dir().map(|dir| dir.join("zenz-model"))
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
+fn macos_dir(xdg_env_key: &str, fallback_components: &[&str]) -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os(xdg_env_key).filter(|v| !v.is_empty()) {
+        return Some(PathBuf::from(dir).join("kinamoci"));
+    }
+    std::env::var_os("HOME")
+        .filter(|v| !v.is_empty())
+        .map(|home| {
+            let mut path = PathBuf::from(home);
+            for comp in fallback_components {
+                path.push(comp);
+            }
+            path
+        })
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
 fn xdg_dir(env_key: &str, fallback_under_home: &str) -> Option<PathBuf> {
     if let Some(dir) = std::env::var_os(env_key).filter(|v| !v.is_empty()) {
         return Some(PathBuf::from(dir).join("kinamoci"));
@@ -634,7 +672,7 @@ fn xdg_dir(env_key: &str, fallback_under_home: &str) -> Option<PathBuf> {
         })
 }
 
-/// 設定ファイルの標準の場所(Windows: `%APPDATA%\KinaMoci\settings.json`、Unix: `$XDG_CONFIG_HOME/kinamoci/settings.json`)。
+/// 設定ファイルの標準の場所(Windows: `%APPDATA%\KinaMoci\settings.json`、macOS: `~/Library/Application Support/KinaMoci/settings.json`、Linux: `$XDG_CONFIG_HOME/kinamoci/settings.json`)。
 pub fn default_path() -> Option<PathBuf> {
     config_dir().map(|dir| dir.join("settings.json"))
 }

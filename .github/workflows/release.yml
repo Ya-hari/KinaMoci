@@ -291,3 +291,42 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: gh workflow run pkg.yml --repo "$GITHUB_REPOSITORY" --ref main -f "tag=$TAG" -f publish=true
+
+  package-macos:
+    needs: release-please
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+    runs-on: macos-14
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name || github.sha }}
+          persist-credentials: false
+      - name: Rust を用意する
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - name: Mozc 辞書を取得してビルドする
+        run: |
+          bash scripts/fetch/mozc.sh
+          cargo run --release --locked -p kinamoci-dictool -- import-mozc
+      - name: macOS 向け .dmg / .zip を作る
+        env:
+          VERSION: ${{ needs.release-please.outputs.version }}
+        run: |
+          if [ -n "$VERSION" ]; then
+            bash scripts/macos/package.sh --version "$VERSION"
+          else
+            bash scripts/macos/package.sh
+          fi
+      - name: 作ったものを残す(手で実行したとき)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: KinaMoci-macos-universal
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.sha256
+          retention-days: 7
